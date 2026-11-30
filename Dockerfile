@@ -9,7 +9,7 @@ COPY . .
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative
 
 # --- PHP-FPM application ------------------------------------------------------
-FROM php:8.4-fpm-bookworm AS app
+FROM php:8.6-fpm-bookworm AS app
 
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions pdo_sqlite opcache
