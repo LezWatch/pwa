@@ -165,6 +165,9 @@ class CatalogueSync
         $this->check('catalogue', AppCatalogueContract::catalogueViolations($catalogue));
 
         $records = $catalogue['shows'];
+        if (! $force) {
+            $this->guardShrink(count($records), Show::count());
+        }
         $incomingIds = array_column($records, 'id');
 
         [$added, $updated, $removed] = DB::transaction(function () use ($catalogue, $records, $incomingIds) {
@@ -235,6 +238,25 @@ class CatalogueSync
         $this->store(CatalogueSnapshot::AVAILABILITY, $availability, $catalogueSnapshot->data_version);
 
         return ['version' => $version, 'changed' => true, 'dropped' => $dropped];
+    }
+
+    /**
+     * A response can pass the contract and still be a half-built export. Refuse
+     * an empty catalogue, or one that loses more than lwtv.max_shrink of the
+     * shows held now. An empty table (the first sync) is never blocked.
+     *
+     * @throws SyncRefused
+     */
+    private function guardShrink(int $incoming, int $existing): void
+    {
+        if ($existing === 0) {
+            return;
+        }
+
+        $lost = $existing - $incoming;
+        if ($incoming === 0 || $lost > $existing * (float) config('lwtv.max_shrink')) {
+            throw new SyncRefused("catalogue has {$incoming} shows, down from {$existing}; run lwtv:sync --force to accept it");
+        }
     }
 
     /**

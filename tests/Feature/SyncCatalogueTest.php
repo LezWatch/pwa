@@ -132,4 +132,18 @@ class SyncCatalogueTest extends TestCase
         $lock->release();
         $this->assertSame(0, Show::count());
     }
+
+    public function test_force_option_accepts_a_big_drop(): void
+    {
+        $this->fakeSource();
+        $this->artisan('lwtv:sync')->assertExitCode(0);
+
+        $this->fakeSource($this->catalogueWithout([90008, 90009]));
+        $this->artisan('lwtv:sync')
+            ->expectsOutput('Catalogue sync failed: catalogue has 7 shows, down from 9; run lwtv:sync --force to accept it')
+            ->assertExitCode(1);
+        $this->artisan('lwtv:sync --force')->assertExitCode(0);
+
+        $this->assertSame(7, Show::count());
+    }
 }

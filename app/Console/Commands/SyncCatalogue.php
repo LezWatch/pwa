@@ -9,7 +9,9 @@ use Illuminate\Console\Command;
 
 class SyncCatalogue extends Command
 {
-    protected $signature = 'lwtv:sync {--trigger=cli : Recorded on the sync run (cli or schedule)}';
+    protected $signature = 'lwtv:sync
+        {--trigger=cli : Recorded on the sync run (cli or schedule)}
+        {--force : Accept a catalogue that shrank by more than lwtv.max_shrink}';
 
     protected $description = 'Fetch the LezWatch.TV show list and update the local cache';
 
@@ -18,7 +20,7 @@ class SyncCatalogue extends Command
         $trigger = $this->option('trigger') === 'schedule' ? 'schedule' : 'cli';
 
         try {
-            $run = $sync->run($trigger);
+            $run = $sync->run($trigger, (bool) $this->option('force'));
         } catch (SyncAlreadyRunning) {
             $this->error('Catalogue sync skipped: another sync is already running.');
 

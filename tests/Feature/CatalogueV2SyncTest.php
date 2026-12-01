@@ -218,4 +218,89 @@ class CatalogueV2SyncTest extends TestCase
         $this->assertSame(9, Show::count());
         $this->assertSame($before, [CatalogueSnapshot::of('catalogue')->body, CatalogueSnapshot::of('availability')->body]);
     }
+
+    private function seedShows(int $count): void
+    {
+        for ($id = 1; $id <= $count; $id++) {
+            Show::create(['id' => 80000 + $id, 'title' => "Old {$id}", 'slug' => "old-{$id}", 'url' => "https://lwtv.local/show/old-{$id}/", 'on_air' => false]);
+        }
+    }
+
+    public function test_empty_catalogue_fails_and_keeps_everything(): void
+    {
+        $this->fakeSource();
+        $this->sync();
+
+        $empty = $this->catalogueWithout(range(90001, 90009));
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($empty));
+        $this->fakeSource($empty);
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertSame('catalogue has 0 shows, down from 9; run lwtv:sync --force to accept it', $run->error);
+        $this->assertSame(9, Show::count());
+        $this->assertSame('sample-catalogue-1', CatalogueSnapshot::of('catalogue')->data_version);
+    }
+
+    public function test_drop_over_ten_percent_fails(): void
+    {
+        $this->fakeSource();
+        $this->sync();
+
+        $this->fakeSource($this->catalogueWithout([90009]));
+        $this->availabilityCalls = 0;
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertSame('catalogue has 8 shows, down from 9; run lwtv:sync --force to accept it', $run->error);
+        $this->assertSame(9, Show::count());
+        $this->assertSame(0, $this->availabilityCalls);
+    }
+
+    public function test_drop_of_exactly_ten_percent_passes(): void
+    {
+        $this->seedShows(10);
+        $this->fakeSource();
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $this->assertSame(9, Show::count());
+    }
+
+    public function test_force_accepts_a_big_drop(): void
+    {
+        $this->fakeSource();
+        $this->sync();
+
+        $this->fakeSource($this->catalogueWithout(range(90001, 90009)));
+        $run = $this->sync(force: true);
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $this->assertSame(0, Show::count());
+    }
+
+    public function test_first_sync_over_v1_rows_writes_everything(): void
+    {
+        foreach (range(90001, 90009) as $id) {
+            Show::create(['id' => $id, 'title' => "v1 {$id}", 'slug' => "v1-{$id}", 'url' => "https://lwtv.local/show/v1-{$id}/", 'on_air' => false]);
+        }
+        $this->fakeSource();
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $this->assertTrue($run->catalogue_changed);
+        $this->assertSame([9, 0, 9, 0], [$run->total, $run->added, $run->updated, $run->removed]);
+        $this->assertSame('gold', Show::find(90001)->star);
+        $this->assertSame('The Lantern Years', Show::find(90001)->title);
+    }
+
+    public function test_empty_table_is_never_blocked(): void
+    {
+        $this->fakeSource($this->catalogueWithout(range(90002, 90009)));
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $this->sync()->status);
+        $this->assertSame(1, Show::count());
+    }
 }
