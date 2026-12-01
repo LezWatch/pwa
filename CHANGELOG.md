@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.5] - 2026-12-01
+
+### Added
+
+- Sync the catalogue and streaming availability from LezWatch.TV's app routes (`lwtv/v2/app/catalogue` and `/availability`), in place of `lwtv/v1/list/shows`.
+- Serve availability at `/api/availability`. It and `/api/shows` send an ETag, so a phone downloads a file only when it changed.
+- Refuse a response that breaks the contract, a catalogue that is empty or more than 10% smaller, or an availability file that is empty or mostly unknown shows, and keep the last good copy. `lwtv:sync --force` accepts one once.
+
+### Changed
+
+- `/api/shows` now returns the catalogue in the agreed contract's shape, with term dictionaries and full show records.
+- Say in the sync summary when a route was unchanged, and show each run's route versions in the admin sync log.
+- Use `https://pwa.lezwatchtv.com` as the app's address.
+
+## [0.0.4] - 2026-12-01
+
+### Added
+
+- Add the on-device store: settings, the watched list, ratings and an anonymous Ed25519 key, kept in IndexedDB on the phone and never sent to the server.
+- Add an encrypted backup export, and an all-or-nothing import that warns before replacing the device's key.
+- Add a panic wipe that clears the store in every open tab.
+- Add TypeScript and Vitest, with `npm test` and `npm run typecheck`, run in CI.
+
+### Changed
+
+- Update PHP to 8.6, nginx to 1.31 and Laravel to 13.44.1.
+
 ## [0.0.3] - 2026-11-24
 
 ### Added
