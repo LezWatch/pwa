@@ -2,10 +2,10 @@
 
 namespace Tests\Unit;
 
+use App\Catalogue\AppCatalogueContract;
 use Closure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use App\Catalogue\AppCatalogueContract;
 
 /**
  * Holds the sample files in tests/Fixtures/app/ to docs/api/app-catalogue-v1.md.

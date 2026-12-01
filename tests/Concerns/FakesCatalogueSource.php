@@ -3,33 +3,93 @@
 namespace Tests\Concerns;
 
 use App\Catalogue\CatalogueSource;
-use App\Catalogue\ShowRecord;
 use Throwable;
 
 trait FakesCatalogueSource
 {
-    /** @param  list<ShowRecord>|Throwable  $result */
-    protected function fakeSource(array|Throwable $result): void
-    {
-        $this->app->instance(CatalogueSource::class, new class($result) implements CatalogueSource
-        {
-            public function __construct(private array|Throwable $result) {}
+    /** How many times the fake's availability() was called. */
+    protected int $availabilityCalls = 0;
 
-            public function shows(): array
+    /**
+     * Bind a source that returns the given responses. null means the fixture.
+     *
+     * @param  array<string, mixed>|Throwable|null  $catalogue
+     * @param  array<string, mixed>|Throwable|null  $availability
+     */
+    protected function fakeSource(array|Throwable|null $catalogue = null, array|Throwable|null $availability = null): void
+    {
+        $catalogue ??= $this->catalogueFixture();
+        $availability ??= $this->availabilityFixture();
+        $calls = &$this->availabilityCalls;
+
+        $this->app->instance(CatalogueSource::class, new class($catalogue, $availability, $calls) implements CatalogueSource
+        {
+            /** @param  array<string, mixed>|Throwable  $catalogue
+             *  @param  array<string, mixed>|Throwable  $availability */
+            public function __construct(private array|Throwable $catalogue, private array|Throwable $availability, private int &$calls) {}
+
+            public function catalogue(): array
             {
-                if ($this->result instanceof Throwable) {
-                    throw $this->result;
+                return $this->give($this->catalogue);
+            }
+
+            public function availability(): array
+            {
+                $this->calls++;
+
+                return $this->give($this->availability);
+            }
+
+            private function give(array|Throwable $result): array
+            {
+                if ($result instanceof Throwable) {
+                    throw $result;
                 }
 
-                return $this->result;
+                return $result;
             }
         });
     }
 
-    protected function record(int $id, string $title, bool $onAir = false): ShowRecord
+    /** @return array<string, mixed> */
+    protected function catalogueFixture(): array
     {
-        $slug = str($title)->slug()->toString();
+        return json_decode(file_get_contents(base_path('tests/Fixtures/app/catalogue.json')), true);
+    }
 
-        return new ShowRecord($id, $title, $slug, "https://lwtv.local/show/{$slug}/", $onAir);
+    /** @return array<string, mixed> */
+    protected function availabilityFixture(): array
+    {
+        return json_decode(file_get_contents(base_path('tests/Fixtures/app/availability.json')), true);
+    }
+
+    /**
+     * The catalogue fixture without the given shows, under a new data_version.
+     * Drops them from other shows' `similar`, their terms no other show uses,
+     * so the result still passes the contract.
+     *
+     * @param  list<int>  $ids
+     * @return array<string, mixed>
+     */
+    protected function catalogueWithout(array $ids, string $version = 'sample-catalogue-2'): array
+    {
+        $catalogue = $this->catalogueFixture();
+        $catalogue['data_version'] = $version;
+        $catalogue['shows'] = array_values(array_filter($catalogue['shows'], fn ($show) => ! in_array($show['id'], $ids, true)));
+        foreach ($catalogue['shows'] as &$show) {
+            $show['similar'] = array_values(array_diff($show['similar'], $ids));
+        }
+        unset($show);
+
+        foreach (array_keys($catalogue['terms']) as $field) {
+            $used = array_unique(array_merge([], ...array_column($catalogue['shows'], $field)));
+            $catalogue['terms'][$field] = array_filter(
+                $catalogue['terms'][$field],
+                fn ($id) => in_array((int) $id, $used, true),
+                ARRAY_FILTER_USE_KEY,
+            );
+        }
+
+        return $catalogue;
     }
 }
