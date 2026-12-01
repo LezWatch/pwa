@@ -80,7 +80,7 @@ No PHP is needed on the host; everything runs in the containers.
 1. Copy `.env.example` to `.env` and keep its production defaults:
    `APP_ENV=production`, `APP_DEBUG=false`,
    `LWTV_API_URL=https://lezwatchtv.com`, `LWTV_API_VERIFY_TLS=true`.
-   Set `APP_URL` to the public address, for example `https://app.lezwatchtv.com`.
+   Set `APP_URL` to the public address, `https://pwa.lezwatchtv.com`.
 
 2. Build, then generate an app key and paste it into `.env` as `APP_KEY=`:
 
