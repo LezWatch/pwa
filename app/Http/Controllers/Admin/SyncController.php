@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Catalogue\CatalogueSync;
+use App\Catalogue\RunSummary;
 use App\Catalogue\SyncAlreadyRunning;
 use App\Http\Controllers\Controller;
 use App\Models\SyncRun;
@@ -36,8 +37,9 @@ class SyncController extends Controller
 
     public function sync(CatalogueSync $sync): RedirectResponse
     {
-        // One HTTP fetch (30 s timeout) plus an upsert; give it room.
-        set_time_limit(120);
+        // Two routes, each with a 30 s timeout and up to three tries, plus the
+        // writes: about 200 s at worst. Give it room.
+        set_time_limit(300);
 
         $back = redirect()->route('admin.dashboard');
 
@@ -56,9 +58,6 @@ class SyncController extends Controller
             return $back->with('admin.error', 'Sync failed: '.$run->error);
         }
 
-        return $back->with('admin.status', sprintf(
-            'Synced %d shows (%d added, %d updated, %d removed).',
-            $run->total, $run->added, $run->updated, $run->removed,
-        ));
+        return $back->with('admin.status', RunSummary::for($run));
     }
 }

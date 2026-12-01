@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Support;
+namespace App\Catalogue;
 
 /**
  * Checks a response against docs/api/app-catalogue-v1.md.

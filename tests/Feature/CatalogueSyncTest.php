@@ -30,15 +30,15 @@ class CatalogueSyncTest extends TestCase
 
     public function test_success_records_counts(): void
     {
-        Show::create(['id' => 1, 'title' => 'Old', 'slug' => 'old', 'url' => 'https://lwtv.local/show/old/', 'on_air' => false]);
+        Show::create(['id' => 90001, 'title' => 'Old', 'slug' => 'old', 'url' => 'https://lwtv.local/show/old/', 'on_air' => false]);
         Show::create(['id' => 9, 'title' => 'Gone', 'slug' => 'gone', 'url' => 'https://lwtv.local/show/gone/', 'on_air' => false]);
-        $this->fakeSource([$this->record(1, 'Alpha'), $this->record(2, 'Beta')]);
+        $this->fakeSource();
 
         $run = $this->sync()->run('admin');
 
         $this->assertSame('admin', $run->trigger);
         $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
-        $this->assertSame([2, 1, 1, 1], [$run->total, $run->added, $run->updated, $run->removed]);
+        $this->assertSame([9, 8, 1, 1], [$run->total, $run->added, $run->updated, $run->removed]);
         $this->assertNotNull($run->finished_at);
         $this->assertNull($run->error);
         $this->assertSame(1, SyncRun::count());
@@ -82,7 +82,7 @@ class CatalogueSyncTest extends TestCase
     {
         $lock = Cache::store('database')->lock('lwtv:sync', 900);
         $this->assertTrue($lock->get());
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         try {
             $this->sync()->run('admin');
@@ -142,7 +142,7 @@ class CatalogueSyncTest extends TestCase
     public function test_busy_database_while_locking_counts_as_already_running(): void
     {
         $this->busyDatabaseLock('get');
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->expectException(SyncAlreadyRunning::class);
 
@@ -157,19 +157,19 @@ class CatalogueSyncTest extends TestCase
     {
         Log::spy();
         $this->busyDatabaseLock('release');
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $run = $this->sync()->run('admin');
 
         $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
-        $this->assertSame(1, Show::count());
+        $this->assertSame(9, Show::count());
         Log::shouldHaveReceived('warning')->withArgs(fn ($message) => str_contains($message, 'lock'))->once();
     }
 
     public function test_cli_reports_busy_database_as_skipped(): void
     {
         $this->busyDatabaseLock('get');
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->artisan('lwtv:sync')
             ->expectsOutput('Catalogue sync skipped: another sync is already running.')
@@ -179,7 +179,7 @@ class CatalogueSyncTest extends TestCase
     public function test_other_database_errors_while_locking_are_not_hidden(): void
     {
         $this->busyDatabaseLock('get', 'SQLSTATE[HY000]: General error: 1 no such table: cache_locks');
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->expectException(QueryException::class);
         $this->sync()->run('admin');

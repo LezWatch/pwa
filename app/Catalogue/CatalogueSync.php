@@ -2,6 +2,7 @@
 
 namespace App\Catalogue;
 
+use App\Models\CatalogueSnapshot;
 use App\Models\Show;
 use App\Models\SyncRun;
 use Illuminate\Contracts\Cache\Lock;
@@ -27,15 +28,28 @@ class CatalogueSync
     /** Long enough for any real sync, short enough that a crash doesn't block for long. */
     public const LOCK_SECONDS = 900;
 
+    /**
+     * Decoding the 2.4 MB availability file alone takes about 60 MB, and a
+     * live sync peaks near 128 MB, php.ini-production's default. Raised for
+     * the sync only, and never lowered.
+     */
+    public const MEMORY_LIMIT = '512M';
+
+    /** How many contract violations go into a failed run's error; the log gets them all. */
+    public const VIOLATIONS_SHOWN = 10;
+
     public function __construct(private CatalogueSource $source) {}
 
     /**
      * @param  'schedule'|'cli'|'admin'  $trigger
+     * @param  bool  $force  accept a catalogue that shrank by more than lwtv.max_shrink
      *
      * @throws SyncAlreadyRunning when another sync holds the lock (no run is recorded)
      */
-    public function run(string $trigger): SyncRun
+    public function run(string $trigger, bool $force = false): SyncRun
     {
+        self::raiseMemoryLimit();
+
         $lock = Cache::store(self::LOCK_STORE)->lock(self::LOCK_NAME, self::LOCK_SECONDS);
 
         try {
@@ -62,7 +76,7 @@ class CatalogueSync
             ]);
 
             try {
-                return $this->sync($run);
+                return $this->sync($run, $force);
             } catch (Throwable $e) {
                 $run->update([
                     'status' => SyncRun::STATUS_FAILED,
@@ -93,6 +107,14 @@ class CatalogueSync
         }
     }
 
+    private static function raiseMemoryLimit(): void
+    {
+        $current = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($current !== -1 && $current < ini_parse_quantity(self::MEMORY_LIMIT)) {
+            ini_set('memory_limit', self::MEMORY_LIMIT);
+        }
+    }
+
     /** SQLITE_BUSY (5) or SQLITE_LOCKED (6), as PDO reports them. */
     private static function isBusy(QueryException $e): bool
     {
@@ -101,12 +123,26 @@ class CatalogueSync
             || str_contains($e->getMessage(), 'database table is locked');
     }
 
-    private function sync(SyncRun $run): SyncRun
+    private function sync(SyncRun $run, bool $force): SyncRun
     {
-        // Fetch first. If this fails, nothing below runs and the cache is untouched.
         try {
-            $records = $this->source->shows();
-        } catch (CatalogueUnavailable $e) {
+            $result = $this->syncCatalogue($force);
+            $run->fill([
+                'catalogue_version' => $result['version'],
+                'catalogue_changed' => $result['changed'],
+                'total' => $result['total'],
+                'added' => $result['added'],
+                'updated' => $result['updated'],
+                'removed' => $result['removed'],
+            ]);
+
+            $availability = $this->syncAvailability($force);
+            $run->fill([
+                'availability_version' => $availability['version'],
+                'availability_changed' => $availability['changed'],
+                'availability_dropped' => $availability['dropped'],
+            ]);
+        } catch (CatalogueUnavailable|SyncRefused $e) {
             // Scheduled output is discarded, so keep logging alongside the run record.
             Log::error('Catalogue sync failed', ['reason' => $e->getMessage()]);
 
@@ -119,25 +155,47 @@ class CatalogueSync
             return $run;
         }
 
-        $incomingIds = array_map(fn ($record) => $record->id, $records);
+        $run->update([
+            'status' => SyncRun::STATUS_SUCCEEDED,
+            'finished_at' => now(),
+        ]);
 
-        [$added, $updated, $removed] = DB::transaction(function () use ($records, $incomingIds) {
+        return $run;
+    }
+
+    /**
+     * @return array{version: string, changed: bool, total: int, added: int, updated: int, removed: int}
+     *
+     * @throws CatalogueUnavailable|SyncRefused and nothing is written
+     */
+    private function syncCatalogue(bool $force): array
+    {
+        // Fetch first. If this fails, nothing below runs and the cache is untouched.
+        $catalogue = $this->source->catalogue();
+        $version = $catalogue['data_version'] ?? null;
+
+        $stored = CatalogueSnapshot::of(CatalogueSnapshot::CATALOGUE);
+        if ($stored !== null && $stored->data_version === $version) {
+            return ['version' => $version, 'changed' => false, 'total' => Show::count(), 'added' => 0, 'updated' => 0, 'removed' => 0];
+        }
+
+        $this->check('catalogue', AppCatalogueContract::catalogueViolations($catalogue));
+
+        $records = $catalogue['shows'];
+        if (! $force) {
+            $this->guardShrink(count($records), Show::count());
+        }
+        $incomingIds = array_column($records, 'id');
+
+        [$added, $updated, $removed] = DB::transaction(function () use ($catalogue, $records, $incomingIds) {
             $existingIds = Show::query()->pluck('id')->all();
             $now = now();
 
-            $rows = array_map(fn ($record) => [
-                'id' => $record->id,
-                'title' => $record->title,
-                'slug' => $record->slug,
-                'url' => $record->url,
-                'on_air' => $record->onAir,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ], $records);
+            $rows = array_map(fn (array $show) => ShowRows::fromContract($show, $now), $records);
 
             // Chunked to stay under SQLite's bound-parameter limit.
-            foreach (array_chunk($rows, 500) as $chunk) {
-                Show::upsert($chunk, ['id'], ['title', 'slug', 'url', 'on_air', 'updated_at']);
+            foreach (array_chunk($rows, 200) as $chunk) {
+                Show::upsert($chunk, ['id'], ShowRows::UPDATE);
             }
 
             $goneIds = array_values(array_diff($existingIds, $incomingIds));
@@ -145,20 +203,121 @@ class CatalogueSync
                 Show::whereIn('id', $chunk)->delete();
             }
 
+            $this->store(CatalogueSnapshot::CATALOGUE, $catalogue);
+
             $updated = count(array_intersect($incomingIds, $existingIds));
 
             return [count($records) - $updated, $updated, count($goneIds)];
         });
 
-        $run->update([
-            'status' => SyncRun::STATUS_SUCCEEDED,
-            'finished_at' => now(),
-            'total' => count($records),
-            'added' => $added,
-            'updated' => $updated,
-            'removed' => $removed,
-        ]);
+        return ['version' => $version, 'changed' => true, 'total' => count($records), 'added' => $added, 'updated' => $updated, 'removed' => $removed];
+    }
 
-        return $run;
+    /**
+     * Checked against the catalogue now stored, which may be newer than the
+     * one this availability file was built from.
+     *
+     * @return array{version: string, changed: bool, dropped: int}
+     *
+     * @throws CatalogueUnavailable|SyncRefused and availability is not written
+     */
+    private function syncAvailability(bool $force): array
+    {
+        // Only the version: the body isn't needed, and it's large.
+        $catalogueVersion = CatalogueSnapshot::query()->whereKey(CatalogueSnapshot::CATALOGUE)->value('data_version');
+
+        $availability = $this->source->availability();
+        $version = $availability['data_version'] ?? null;
+
+        $stored = CatalogueSnapshot::of(CatalogueSnapshot::AVAILABILITY);
+        if ($stored !== null
+            && $stored->data_version === $version
+            && $stored->catalogue_version === $catalogueVersion) {
+            return ['version' => $version, 'changed' => false, 'dropped' => 0];
+        }
+
+        // Shape first, so a mangled file can't be "cleaned" into a valid one.
+        $this->check('availability', AppCatalogueContract::availabilityViolations($availability));
+
+        // The two routes refresh on their own schedules, so availability can
+        // still list a show WordPress just unpublished. Drop those, but only a
+        // few: a file whose ids mostly don't match was built wrong.
+        $ids = Show::query()->pluck('id')->all();
+        $known = array_flip(array_map('strval', $ids));
+        $listed = count($availability['shows']);
+        $availability['shows'] = array_filter($availability['shows'], fn ($id) => isset($known[(string) $id]), ARRAY_FILTER_USE_KEY);
+        $dropped = $listed - count($availability['shows']);
+
+        if (! $force) {
+            if ($dropped > $listed * (float) config('lwtv.max_shrink')) {
+                throw new SyncRefused("availability lists {$dropped} shows the catalogue lacks, of {$listed}; run lwtv:sync --force to accept it");
+            }
+            if ($availability['shows'] === [] && $ids !== []) {
+                throw new SyncRefused('availability has no shows; run lwtv:sync --force to accept it');
+            }
+        }
+
+        $catalogueIds = ['shows' => array_map(fn ($id) => ['id' => $id], $ids)];
+        $this->check('availability', AppCatalogueContract::availabilityViolations($availability, $catalogueIds));
+
+        if ($dropped > 0) {
+            Log::info('Availability listed shows not in the catalogue; dropped them', ['dropped' => $dropped]);
+        }
+
+        $this->store(CatalogueSnapshot::AVAILABILITY, $availability, $catalogueVersion);
+
+        return ['version' => $version, 'changed' => true, 'dropped' => $dropped];
+    }
+
+    /**
+     * A response can pass the contract and still be a half-built export. Refuse
+     * an empty catalogue, or one that loses more than lwtv.max_shrink of the
+     * shows held now. An empty table (the first sync) is never blocked.
+     *
+     * @throws SyncRefused
+     */
+    private function guardShrink(int $incoming, int $existing): void
+    {
+        if ($existing === 0) {
+            return;
+        }
+
+        $lost = $existing - $incoming;
+        if ($incoming === 0 || $lost > $existing * (float) config('lwtv.max_shrink')) {
+            throw new SyncRefused("catalogue has {$incoming} shows, down from {$existing}; run lwtv:sync --force to accept it");
+        }
+    }
+
+    /**
+     * @param  list<string>  $violations
+     *
+     * @throws SyncRefused when there are any
+     */
+    private function check(string $kind, array $violations): void
+    {
+        if ($violations === []) {
+            return;
+        }
+
+        Log::error("The {$kind} response failed the contract", ['violations' => $violations]);
+
+        throw new SyncRefused(sprintf(
+            '%s failed the contract: %s (%d in all)',
+            $kind,
+            implode('; ', array_slice($violations, 0, self::VIOLATIONS_SHOWN)),
+            count($violations),
+        ));
+    }
+
+    /** @param array<string, mixed> $data a response that passed the contract */
+    private function store(string $kind, array $data, ?string $catalogueVersion = null): void
+    {
+        CatalogueSnapshot::updateOrCreate(['kind' => $kind], [
+            'data_version' => $data['data_version'],
+            'generated_at' => $data['generated_at'],
+            'body' => SnapshotBody::encode($kind, $data),
+            'catalogue_version' => $catalogueVersion,
+            'synced_at' => now(),
+        ]);
     }
 }
