@@ -28,6 +28,13 @@ class CatalogueSync
     /** Long enough for any real sync, short enough that a crash doesn't block for long. */
     public const LOCK_SECONDS = 900;
 
+    /**
+     * Decoding the 2.4 MB availability file alone takes about 60 MB, and a
+     * live sync peaks near 128 MB, php.ini-production's default. Raised for
+     * the sync only, and never lowered.
+     */
+    public const MEMORY_LIMIT = '512M';
+
     /** How many contract violations go into a failed run's error; the log gets them all. */
     public const VIOLATIONS_SHOWN = 10;
 
@@ -41,6 +48,8 @@ class CatalogueSync
      */
     public function run(string $trigger, bool $force = false): SyncRun
     {
+        self::raiseMemoryLimit();
+
         $lock = Cache::store(self::LOCK_STORE)->lock(self::LOCK_NAME, self::LOCK_SECONDS);
 
         try {
@@ -98,6 +107,14 @@ class CatalogueSync
         }
     }
 
+    private static function raiseMemoryLimit(): void
+    {
+        $current = ini_parse_quantity((string) ini_get('memory_limit'));
+        if ($current !== -1 && $current < ini_parse_quantity(self::MEMORY_LIMIT)) {
+            ini_set('memory_limit', self::MEMORY_LIMIT);
+        }
+    }
+
     /** SQLITE_BUSY (5) or SQLITE_LOCKED (6), as PDO reports them. */
     private static function isBusy(QueryException $e): bool
     {
@@ -119,7 +136,7 @@ class CatalogueSync
                 'removed' => $result['removed'],
             ]);
 
-            $availability = $this->syncAvailability();
+            $availability = $this->syncAvailability($force);
             $run->fill([
                 'availability_version' => $availability['version'],
                 'availability_changed' => $availability['changed'],
@@ -204,10 +221,10 @@ class CatalogueSync
      *
      * @throws CatalogueUnavailable|SyncRefused and availability is not written
      */
-    private function syncAvailability(): array
+    private function syncAvailability(bool $force): array
     {
-        $catalogueSnapshot = CatalogueSnapshot::of(CatalogueSnapshot::CATALOGUE);
-        $catalogue = json_decode($catalogueSnapshot->body, true);
+        // Only the version: the body isn't needed, and it's large.
+        $catalogueVersion = CatalogueSnapshot::query()->whereKey(CatalogueSnapshot::CATALOGUE)->value('data_version');
 
         $availability = $this->source->availability();
         $version = $availability['data_version'] ?? null;
@@ -215,27 +232,39 @@ class CatalogueSync
         $stored = CatalogueSnapshot::of(CatalogueSnapshot::AVAILABILITY);
         if ($stored !== null
             && $stored->data_version === $version
-            && $stored->catalogue_version === $catalogueSnapshot->data_version) {
+            && $stored->catalogue_version === $catalogueVersion) {
             return ['version' => $version, 'changed' => false, 'dropped' => 0];
         }
 
+        // Shape first, so a mangled file can't be "cleaned" into a valid one.
+        $this->check('availability', AppCatalogueContract::availabilityViolations($availability));
+
         // The two routes refresh on their own schedules, so availability can
-        // still list a show WordPress just unpublished. Drop those.
-        $dropped = 0;
-        if (is_array($availability['shows'] ?? null)) {
-            $known = array_flip(array_map('strval', array_column($catalogue['shows'], 'id')));
-            $kept = array_filter($availability['shows'], fn ($id) => isset($known[(string) $id]), ARRAY_FILTER_USE_KEY);
-            $dropped = count($availability['shows']) - count($kept);
-            $availability['shows'] = $kept;
+        // still list a show WordPress just unpublished. Drop those, but only a
+        // few: a file whose ids mostly don't match was built wrong.
+        $ids = Show::query()->pluck('id')->all();
+        $known = array_flip(array_map('strval', $ids));
+        $listed = count($availability['shows']);
+        $availability['shows'] = array_filter($availability['shows'], fn ($id) => isset($known[(string) $id]), ARRAY_FILTER_USE_KEY);
+        $dropped = $listed - count($availability['shows']);
+
+        if (! $force) {
+            if ($dropped > $listed * (float) config('lwtv.max_shrink')) {
+                throw new SyncRefused("availability lists {$dropped} shows the catalogue lacks, of {$listed}; run lwtv:sync --force to accept it");
+            }
+            if ($availability['shows'] === [] && $ids !== []) {
+                throw new SyncRefused('availability has no shows; run lwtv:sync --force to accept it');
+            }
         }
 
-        $this->check('availability', AppCatalogueContract::availabilityViolations($availability, $catalogue));
+        $catalogueIds = ['shows' => array_map(fn ($id) => ['id' => $id], $ids)];
+        $this->check('availability', AppCatalogueContract::availabilityViolations($availability, $catalogueIds));
 
         if ($dropped > 0) {
             Log::info('Availability listed shows not in the catalogue; dropped them', ['dropped' => $dropped]);
         }
 
-        $this->store(CatalogueSnapshot::AVAILABILITY, $availability, $catalogueSnapshot->data_version);
+        $this->store(CatalogueSnapshot::AVAILABILITY, $availability, $catalogueVersion);
 
         return ['version' => $version, 'changed' => true, 'dropped' => $dropped];
     }

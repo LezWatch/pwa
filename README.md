@@ -153,8 +153,10 @@ Nothing is written until a response passes the contract checker
 (`app/Catalogue/AppCatalogueContract.php`). A route whose `data_version`
 matches the stored one is skipped. Shows that availability lists but the
 catalogue doesn't are dropped and counted. A catalogue that is empty, or more
-than 10% smaller than the stored one (`lwtv.max_shrink`), is refused; run
-`php artisan lwtv:sync --force` to accept it once. Whatever fails, the last good
+than 10% smaller than the stored one (`lwtv.max_shrink`), is refused, and so is
+an availability file that is empty or whose shows are more than 10% strays; run
+`php artisan lwtv:sync --force` to accept it once. The sync raises PHP's memory
+limit to 512M for itself, because decoding availability takes about 60 MB. Whatever fails, the last good
 data stays. Every run, whether it succeeds or fails, is recorded in the
 `sync_runs` table, which the admin shows.
 

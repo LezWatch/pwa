@@ -183,8 +183,9 @@ class CatalogueV2SyncTest extends TestCase
         $this->assertSame(SyncRun::STATUS_FAILED, $failed->status);
         $this->assertSame(8, Show::count());
 
+        // Forced again: with nine sample shows, one dropped is over 10%.
         $this->fakeSource($this->catalogueWithout([90009]));
-        $run = $this->sync();
+        $run = $this->sync(force: true);
 
         $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
         $this->assertFalse($run->catalogue_changed);
@@ -298,9 +299,111 @@ class CatalogueV2SyncTest extends TestCase
 
     public function test_empty_table_is_never_blocked(): void
     {
-        $this->fakeSource($this->catalogueWithout(range(90002, 90009)));
+        $availability = $this->availabilityFixture();
+        $availability['shows'] = ['90001' => $availability['shows']['90001']];
+        $this->fakeSource($this->catalogueWithout(range(90002, 90009)), $availability);
 
         $this->assertSame(SyncRun::STATUS_SUCCEEDED, $this->sync()->status);
         $this->assertSame(1, Show::count());
+    }
+
+    /** @return array<string, mixed> availability with every show id moved, as if WordPress re-keyed it */
+    private function rekeyedAvailability(): array
+    {
+        $availability = $this->availabilityFixture();
+        $availability['data_version'] = 'sample-availability-2';
+        $shows = [];
+        foreach ($availability['shows'] as $id => $regions) {
+            $shows[(string) ((int) $id + 500000)] = $regions;
+        }
+        $availability['shows'] = $shows;
+
+        return $availability;
+    }
+
+    public function test_rekeyed_availability_is_refused_and_keeps_the_old_file(): void
+    {
+        $this->fakeSource();
+        $this->sync();
+        $before = CatalogueSnapshot::of('availability')->body;
+
+        $this->fakeSource(null, $this->rekeyedAvailability());
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertSame('availability lists 9 shows the catalogue lacks, of 9; run lwtv:sync --force to accept it', $run->error);
+        $this->assertSame($before, CatalogueSnapshot::of('availability')->body);
+    }
+
+    public function test_rekeyed_availability_is_refused_on_the_first_sync(): void
+    {
+        $this->fakeSource(null, $this->rekeyedAvailability());
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertNull(CatalogueSnapshot::of('availability'));
+    }
+
+    public function test_availability_shows_as_a_list_fails_the_contract_before_dropping(): void
+    {
+        $availability = $this->availabilityFixture();
+        $availability['data_version'] = 'sample-availability-2';
+        $availability['shows'] = array_values($availability['shows']);
+        $this->fakeSource(null, $availability);
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertStringStartsWith('availability failed the contract: shows.0', $run->error);
+    }
+
+    public function test_empty_availability_is_refused_unless_forced(): void
+    {
+        $this->fakeSource();
+        $this->sync();
+
+        $empty = $this->availabilityFixture();
+        $empty['data_version'] = 'sample-availability-2';
+        $empty['shows'] = [];
+        $this->fakeSource(null, $empty);
+
+        $run = $this->sync();
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertSame('availability has no shows; run lwtv:sync --force to accept it', $run->error);
+        $this->assertSame('sample-availability-1', CatalogueSnapshot::of('availability')->data_version);
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $this->sync(force: true)->status);
+        $this->assertSame('sample-availability-2', CatalogueSnapshot::of('availability')->data_version);
+    }
+
+    public function test_sync_raises_a_low_memory_limit(): void
+    {
+        $original = ini_get('memory_limit');
+        ini_set('memory_limit', '128M');
+
+        try {
+            $this->fakeSource();
+            $this->sync();
+
+            $this->assertSame(CatalogueSync::MEMORY_LIMIT, ini_get('memory_limit'));
+        } finally {
+            ini_set('memory_limit', $original);
+        }
+    }
+
+    public function test_sync_keeps_a_higher_memory_limit(): void
+    {
+        $original = ini_get('memory_limit');
+        ini_set('memory_limit', '-1');
+
+        try {
+            $this->fakeSource();
+            $this->sync();
+
+            $this->assertSame('-1', ini_get('memory_limit'));
+        } finally {
+            ini_set('memory_limit', $original);
+        }
     }
 }

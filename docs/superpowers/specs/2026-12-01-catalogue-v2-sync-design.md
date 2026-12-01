@@ -159,6 +159,11 @@ The lock and `SyncRun` handling stay as they are. Inside a run:
      the stored snapshot, not "did the catalogue change this run", covers a run that stored a new
      catalogue and then failed to fetch availability: the next run still re-cleans it.
      *(Builder's call, after the review.)*
+   - *(Added after the final review.)* First check the file's shape on its own, so a mangled file
+     can't be cleaned into a valid one. Then, unless `--force`: refuse ("availability lists N
+     shows the catalogue lacks, of M; run lwtv:sync --force to accept it") when more than
+     `max_shrink` of its shows are strays, and refuse ("availability has no shows; …") when none
+     are left. A re-keyed or empty file would otherwise wipe every phone's streaming data.
    - Otherwise remove from `shows` every id that isn't in the catalogue now stored, then run
      `availabilityViolations($availability, $storedCatalogue)`. If there are violations, the run
      fails, with the same error format but labelled "availability". The catalogue written in step 1
