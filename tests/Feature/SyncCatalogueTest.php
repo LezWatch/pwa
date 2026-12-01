@@ -146,4 +146,25 @@ class SyncCatalogueTest extends TestCase
 
         $this->assertSame(7, Show::count());
     }
+
+    public function test_second_identical_sync_says_both_routes_are_unchanged(): void
+    {
+        $this->fakeSource();
+        $this->artisan('lwtv:sync')->assertExitCode(0);
+
+        $this->artisan('lwtv:sync')
+            ->expectsOutput('Synced 9 shows (0 added, 0 updated, 0 removed); catalogue unchanged; availability unchanged.')
+            ->assertExitCode(0);
+    }
+
+    public function test_output_counts_dropped_availability_shows(): void
+    {
+        $availability = $this->availabilityFixture();
+        $availability['shows']['99999'] = ['US' => ['flatrate' => [8]]];
+        $this->fakeSource(null, $availability);
+
+        $this->artisan('lwtv:sync')
+            ->expectsOutput('Synced 9 shows (9 added, 0 updated, 0 removed); 1 availability shows dropped.')
+            ->assertExitCode(0);
+    }
 }

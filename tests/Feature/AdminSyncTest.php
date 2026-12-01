@@ -181,4 +181,23 @@ class AdminSyncTest extends TestCase
             ->assertSee('class="badge badge-stalled"', false)
             ->assertDontSee('class="badge badge-running"', false);
     }
+
+    public function test_sync_now_says_when_routes_are_unchanged(): void
+    {
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('cli');
+
+        $this->signedInAs()->post($this->adminUrl('sync'))
+            ->assertSessionHas('admin.status', 'Synced 9 shows (0 added, 0 updated, 0 removed); catalogue unchanged; availability unchanged.');
+    }
+
+    public function test_dashboard_shows_route_versions_on_the_status(): void
+    {
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('cli');
+
+        $this->signedInAs()->get($this->adminUrl())
+            ->assertOk()
+            ->assertSee('title="catalogue sample-catalogue-1 · availability sample-availability-1"', escape: false);
+    }
 }

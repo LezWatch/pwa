@@ -15,6 +15,8 @@ copy to devices. Both sides build and test against the sample files until the re
 lezwatchtv.com  --(lwtv:sync, every 6h)-->  PWA server  --(GET /api/...)-->  phones
 ```
 
+The PWA server serves its copies at `/api/shows` and `/api/availability` (see the README).
+
 Devices never call WordPress. So a request WordPress sees comes from one server, never
 carries a user's choices, and needs no query parameters. Filtering happens on the phone.
 

@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Catalogue\CatalogueSync;
+use App\Catalogue\RunSummary;
 use App\Catalogue\SyncAlreadyRunning;
 use App\Models\SyncRun;
 use Illuminate\Console\Command;
@@ -13,7 +14,7 @@ class SyncCatalogue extends Command
         {--trigger=cli : Recorded on the sync run (cli or schedule)}
         {--force : Accept a catalogue that shrank by more than lwtv.max_shrink}';
 
-    protected $description = 'Fetch the LezWatch.TV show list and update the local cache';
+    protected $description = 'Fetch the LezWatch.TV app catalogue and availability and update the local copy';
 
     public function handle(CatalogueSync $sync): int
     {
@@ -33,10 +34,7 @@ class SyncCatalogue extends Command
             return self::FAILURE;
         }
 
-        $this->info(sprintf(
-            'Synced %d shows (%d added, %d updated, %d removed).',
-            $run->total, $run->added, $run->updated, $run->removed,
-        ));
+        $this->info(RunSummary::for($run));
 
         return self::SUCCESS;
     }
