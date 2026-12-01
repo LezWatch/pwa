@@ -32,8 +32,8 @@
   - "Delete my data" calls the server delete (#19) first, with a short timeout, then `wipeEverything()`.
   - After a wipe, a tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds.
   - Known gap: if a wipe lands while `getOrCreateIdentity()` is running, the call can resolve with the key the wipe just destroyed. Nothing is saved, but a screen must not sign with that key.
-- [ ] **WordPress builds** `lwtv/v2/app/catalogue` and `/availability` (lwtv-underscores#755) from the agreed contract.
-- [ ] **A v2 `CatalogueSource`** for those routes, with a wider `shows` table and `/api/shows`. It can be built against the samples now.
+- [x] **WordPress builds** `lwtv/v2/app/catalogue` and `/availability` (lwtv-underscores#755) from the agreed contract. Shipped in lwtv-underscores 8.1.0 (#784) and 8.1.1 (#788, nginx cache purge). On 2026-12-01 both production routes passed `tests/Support/AppCatalogueContract.php` with no violations: 2,296 shows, and `?schema=2` returns 400.
+- [ ] **A v2 `CatalogueSource`** for those routes, with a wider `shows` table and `/api/shows`. The live routes are ready, so it can sync from them now (catalogue about 0.9 MB, availability about 2.4 MB).
 - [ ] **Results, filters and show detail screens, #7 to #9.**
   - Empty-state suggestions (B3) are computed on the phone, by testing each loosening of the filters.
 - [ ] **The ratings service, #15 to #19**, whenever. It signs with the anonymous key from #13.
