@@ -1,0 +1,116 @@
+name: Deploy
+
+# Deploys production to the server once CI has passed on the pushed commit. Runbook:
+# docs/runbooks/deploy.md. Design: docs/superpowers/specs/2026-12-02-auto-deploy-design.md.
+#
+# The SSH key can only start scripts/deploy.sh on the server (a forced command in
+# authorized_keys), and the script only accepts "deploy <sha>" for the tip of production,
+# which it fetches itself. So this workflow chooses when to deploy, never what.
+#
+# workflow_run always runs this file as it is on the default branch (production), so a
+# PR can't change the deploy that runs for it. No PR code is checked out or run here.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [production]
+  workflow_dispatch:
+
+# Read-only, only so a manual run can check CI's result.
+permissions:
+  actions: read
+
+# Queue deploys; never kill one halfway through a build or a rollback.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Deploy to the server
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.conclusion == 'success')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/production')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Holds the secret and variables; its branch rule allows only production.
+    environment: production
+    steps:
+      - name: Pick the commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = workflow_run ]; then
+            sha="$RUN_SHA"
+          else
+            sha="$PUSH_SHA"
+            # A manual run must not ship a commit whose CI failed or hasn't finished.
+            passed="$(gh run list --workflow ci.yml --commit "$sha" --event push \
+              --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')"
+            if [ "$passed" -lt 1 ]; then
+              echo "::error::CI hasn't passed on $sha, so it won't be deployed."
+              exit 1
+            fi
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $sha"
+
+      - name: Deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT }}
+          SHA: ${{ steps.pick.outputs.sha }}
+        run: |
+          for name in DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS DEPLOY_HOST DEPLOY_USER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name isn't set on the production environment. See docs/runbooks/deploy.md, one-time setup."
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/known_hosts"
+          # The server's script prints every step; its exit code is this step's result.
+          ssh -i "$RUNNER_TEMP/deploy_key" \
+            -o IdentitiesOnly=yes \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" \
+            -o ServerAliveInterval=30 \
+            -p "${DEPLOY_PORT:-22}" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "deploy $SHA"
+
+      # The server checked itself on 127.0.0.1; this checks the host nginx and TLS too.
+      # It never rolls back: if this fails, the app is up and the fault is in front of it.
+      - name: Public check
+        run: |
+          for try in 1 2 3 4 5; do
+            if curl -fsS -o /dev/null https://pwa.lezwatchtv.com/up; then
+              echo "https://pwa.lezwatchtv.com/up answers 200"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::https://pwa.lezwatchtv.com/up isn't answering 200. The server's own check passed, so look at the host nginx, TLS or DNS."
+          exit 1
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/deploy_key" "$RUNNER_TEMP/known_hosts"
