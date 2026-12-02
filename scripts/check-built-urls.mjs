@@ -9,9 +9,13 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ALLOWED_URLS = [
+// React's error links are matched by prefix (they carry a query string). The namespaces
+// must match exactly, so `.../svg.evil.example` fails.
+const ALLOWED_PREFIXES = [
     'https://react.dev/errors/',
     'https://reactjs.org/docs/error-decoder.html',
+];
+const ALLOWED_EXACT = [
     'http://www.w3.org/2000/svg',
     'http://www.w3.org/1998/Math/MathML',
     'http://www.w3.org/1999/xhtml',
@@ -42,16 +46,16 @@ if (!existsSync('public/build')) {
 for (const file of walk('public/build', (p) => /\.(js|css)$/.test(p))) {
     const text = readFileSync(file, 'utf8');
     for (const [url] of text.matchAll(/https?:\/\/[^\s"'`)\\<>]+/g)) {
-        if (!ALLOWED_URLS.some((allowed) => url.startsWith(allowed))) {
+        if (!ALLOWED_EXACT.includes(url) && !ALLOWED_PREFIXES.some((allowed) => url.startsWith(allowed))) {
             problems.push(`${file}: unexpected URL ${url}`);
         }
     }
 }
 
-const NETWORK = /\bfetch\s*\(|XMLHttpRequest|sendBeacon/;
+const NETWORK = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/;
 const sources = walk('resources/js/app', (p) => /\.(ts|tsx|js|jsx)$/.test(p) && !/\.test\.[tj]sx?$/.test(p));
 for (const file of sources) {
-    if (file.endsWith('/data.ts')) continue;
+    if (relative('.', file) === 'resources/js/app/data.ts') continue;
     const lines = readFileSync(file, 'utf8').split('\n');
     lines.forEach((line, i) => {
         if (NETWORK.test(line)) {

@@ -72,21 +72,17 @@ straight away, and `docker compose logs app` says `vendor/autoload.php is
 missing`.
 
 The app itself is React and TypeScript, built by Vite from `resources/js/app/`.
-`/` serves its shell page, which loads `public/build`. The `app` and `web` images
-build those files in a Node stage (`npm ci && npm run build:assets`), so a
-fresh `npm run build` or `docker compose -f compose.yaml build` needs no Node on
-the host.
+`/` serves its shell page, which loads `public/build`. The images build those
+files in a Node stage, but the override mounts your checkout over them, and
+`public/build` is git-ignored. So locally, run `npm run build:assets` on the host
+(Node 22) before the first `npm run build`, and again after changing anything in
+`resources/js/`. If you skip it, `/`, `@vite` and `/sw.js` fail because
+`public/build/manifest.json` is missing. Only the server path (`-f compose.yaml`)
+gets the image's build with no host step.
 
 For work on the app, run `npm run dev` (the Vite dev server) next to the stack.
-`npm run build:assets` writes `public/build` on the host, and
-`node scripts/check-built-urls.mjs` then checks that the built files name no
-outside URL and that only `resources/js/app/data.ts` makes requests.
-
-### Service worker
-
-The app works offline through a service worker, served at `/sw.js`. How it
-updates, how to check it and how to remove it after a bad deploy are in
-[docs/runbooks/service-worker.md](docs/runbooks/service-worker.md).
+`node scripts/check-built-urls.mjs` checks the built files: they must name no
+outside URL, and only `resources/js/app/data.ts` may make requests.
 
 ## Run on a server
 
@@ -303,7 +299,8 @@ If you change one, change the other.
 The on-device store in `resources/js/store/` is TypeScript, tested with Vitest
 against `fake-indexeddb`. Run `npm test` and `npm run typecheck` on the host
 (Node 22), not in a container. CI also builds the assets and runs
-`node scripts/check-built-urls.mjs` over them.
+`node scripts/check-built-urls.mjs` over them. The app's offline service worker
+is described in [docs/runbooks/service-worker.md](docs/runbooks/service-worker.md).
 
 ## Pull request checks
 
