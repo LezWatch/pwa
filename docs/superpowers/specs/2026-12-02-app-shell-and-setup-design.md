@@ -124,7 +124,8 @@ The copy is exactly as drawn in `docs/design/screens/a1` to `a4`, except where n
   - "Show all services" adds every other entry in the top-level `services`, sorted by name. It's hidden when there are none.
   - The phone doesn't count shows to build the grid.
   - **Letter marks:** going through the tiles in order, each gets its name's first character. A later tile whose mark would repeat an earlier one gets two characters: the first, plus `+` when its name ends in `+`, otherwise its second letter. That gives the drawing's "P" (Prime Video), "P+" (Paramount+) and "Pe" (Peacock).
-  - Changing the country keeps any chosen services that the new region also has.
+  - Changing the country keeps only the chosen services in the new region's own `services` list.
+  - A pick made under "Show all services" is kept when the screen is opened again (it's still in the top-level `services`), and the "Show all" list opens to show it.
 - **Saving:**
   - No service chosen saves `services: 'all'`.
   - The info `Alert` is the exact text from #3.
