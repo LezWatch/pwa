@@ -2,7 +2,7 @@
 //
 // SwController serves this as /sw.js, after two globals and sw-routing.js:
 //   const BUILD = {version, files};   the files to pre-cache, from Vite's manifest
-//   const ADMIN_PATH = "..." | null;   never cached
+//   const ADMIN_PATH = null;   always null: the admin path is secret, and the routing is an allowlist
 //   function route(url, method, adminPath, origin, staticFiles)
 // It is a classic script, so it imports nothing.
 //

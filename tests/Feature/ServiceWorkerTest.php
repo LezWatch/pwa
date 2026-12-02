@@ -112,15 +112,44 @@ class ServiceWorkerTest extends TestCase
         $this->assertNotSame($first, $second);
     }
 
-    public function test_it_carries_the_admin_path(): void
+    public function test_the_version_changes_when_an_icon_changes(): void
+    {
+        $this->manifest($this->viteManifest());
+        $before = $this->build($this->get('/sw.js')->getContent());
+
+        File::put($this->public.'/icons/'.$this->icons[0], 'a new icon');
+        $after = $this->build($this->get('/sw.js')->getContent());
+
+        $this->assertSame($before['files'], $after['files'], 'The file list is the same.');
+        $this->assertNotSame($before['version'], $after['version']);
+    }
+
+    public function test_the_version_changes_when_the_web_app_manifest_changes(): void
+    {
+        $this->manifest($this->viteManifest());
+        File::put($this->public.'/manifest.webmanifest', '{"name": "LezWatch.TV"}');
+        $before = $this->build($this->get('/sw.js')->getContent());
+
+        File::put($this->public.'/manifest.webmanifest', '{"name": "LezWatch.TV", "short_name": "LezWatch"}');
+        $after = $this->build($this->get('/sw.js')->getContent());
+
+        $this->assertSame($before['files'], $after['files'], 'The file list is the same.');
+        $this->assertNotSame($before['version'], $after['version']);
+    }
+
+    public function test_it_never_sends_the_admin_path(): void
     {
         $this->manifest($this->viteManifest());
 
-        config(['admin.path' => 'secret-door']);
-        $this->assertStringContainsString("\nconst ADMIN_PATH = \"secret-door\";\n", $this->get('/sw.js')->getContent());
+        foreach (['secret-door-7f3a9c', ''] as $path) {
+            config(['admin.path' => $path]);
+            $body = $this->get('/sw.js')->assertOk()->getContent();
 
-        config(['admin.path' => '']);
-        $this->assertStringContainsString("\nconst ADMIN_PATH = null;\n", $this->get('/sw.js')->getContent());
+            $this->assertStringContainsString("\nconst ADMIN_PATH = null;\n", $body);
+        }
+
+        config(['admin.path' => 'secret-door-7f3a9c']);
+        $this->assertStringNotContainsString('secret-door-7f3a9c', $this->get('/sw.js')->getContent());
     }
 
     public function test_the_body_is_a_classic_script_with_the_routing_and_the_handlers(): void

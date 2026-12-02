@@ -18,8 +18,12 @@ to get everyone off it after a bad deploy.
   them as `/sw.js`. All three are high risk in the gate, so Mika reviews them.
 * `/sw.js` starts with two lines the controller writes:
   `const BUILD = {version, files}`, from `public/build/manifest.json`, and
-  `const ADMIN_PATH = ...`. `version` is a hash of the file list, so every
-  build that changes a file gets a new cache, `lwtv-shell-<version>`.
+  `const ADMIN_PATH = null;`. The admin path is never sent: `/sw.js` is
+  public, and the worker's routing is an allowlist, so it never caches the
+  admin path anyway. `version` is a hash of the file list and of the contents
+  of `public/build/manifest.json`, `resources/views/app.blade.php`,
+  `public/manifest.webmanifest` and the icons, so every deploy that changes
+  any of them gets a new cache, `lwtv-shell-<version>`.
 * `/sw.js` answers `503` when the image has no `public/build/manifest.json`.
   A phone that already has a worker keeps it; nothing breaks.
 

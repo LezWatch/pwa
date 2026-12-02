@@ -6,8 +6,11 @@ use JsonException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Serves /sw.js: the build's file list and the admin path as two globals,
+ * Serves /sw.js: the build's file list and a null admin path as two globals,
  * then resources/js/sw-routing.js and resources/js/sw.js.
+ *
+ * The admin path is a secret, and /sw.js is public, so it is never sent. The
+ * worker's routing is an allowlist: the admin path is never cached anyway.
  *
  * The worker's code lives only in those two files, never in a view, so a
  * change to it always gets the high-risk review.
@@ -27,11 +30,10 @@ class SwController extends Controller
             ]);
         }
 
-        $build = ['version' => substr(hash('sha256', implode("\n", $files)), 0, 16), 'files' => $files];
-        $adminPath = (string) config('admin.path');
+        $build = ['version' => $this->version($files), 'files' => $files];
 
         $body = 'const BUILD = '.json_encode($build, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).";\n"
-            .'const ADMIN_PATH = '.json_encode($adminPath === '' ? null : $adminPath, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR).";\n"
+            ."const ADMIN_PATH = null;\n"
             ."\n"
             .$this->withoutExports(file_get_contents(resource_path('js/sw-routing.js')))
             ."\n"
@@ -69,9 +71,7 @@ class SwController extends Controller
 
         $files = ['/', '/manifest.webmanifest'];
 
-        $icons = glob(public_path('icons/*.png')) ?: [];
-        sort($icons);
-        foreach ($icons as $icon) {
+        foreach ($this->icons() as $icon) {
             $files[] = '/icons/'.basename($icon);
         }
 
@@ -88,6 +88,43 @@ class SwController extends Controller
         }
 
         return array_values(array_unique($files));
+    }
+
+    /**
+     * A hash of the file list and of the bytes behind the files whose names
+     * never change: Vite's manifest (which names every hashed build file),
+     * the shell page's view, the web app manifest and the icons. A deploy
+     * that changes any of them gets a new worker, so phones get the new shell.
+     *
+     * @param  list<string>  $files
+     */
+    private function version(array $files): string
+    {
+        // Keyed by a stable name, not the absolute path, so every server agrees.
+        $sources = [
+            'build/manifest.json' => public_path('build/manifest.json'),
+            'views/app.blade.php' => resource_path('views/app.blade.php'),
+            'manifest.webmanifest' => public_path('manifest.webmanifest'),
+        ];
+        foreach ($this->icons() as $icon) {
+            $sources['icons/'.basename($icon)] = $icon;
+        }
+
+        $parts = $files;
+        foreach ($sources as $name => $source) {
+            $parts[] = $name.' '.(is_file($source) ? hash_file('sha256', $source) : 'missing');
+        }
+
+        return substr(hash('sha256', implode("\n", $parts)), 0, 16);
+    }
+
+    /** @return list<string> the icon files, sorted. */
+    private function icons(): array
+    {
+        $icons = glob(public_path('icons/*.png')) ?: [];
+        sort($icons);
+
+        return $icons;
     }
 
     /** sw-routing.js uses `export function` so Vitest can import it; a classic worker script can't. */
