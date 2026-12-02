@@ -19,6 +19,7 @@ export function ChoiceCard({ type, name, label, description, icon, checked, disa
                 name={name}
                 checked={checked}
                 disabled={disabled}
+                aria-disabled={disabled ? 'true' : undefined}
                 onChange={(e) => onChange(e.target.checked)}
             />
             {icon ? (

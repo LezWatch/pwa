@@ -1,5 +1,7 @@
 import type { Settings } from '../../store';
 import { navigate } from '../router';
+import { Button } from '../design';
+import { useInstallPrompt } from '../setup/finish';
 
 function plural(n: number, one: string, many: string): string {
     return `${n} ${n === 1 ? one : many}`;
@@ -16,6 +18,7 @@ export function summarise(s: Settings, regionName: string | null = null): string
 }
 
 export function Home({ settings }: { settings: Settings }) {
+    const { canInstall, install } = useInstallPrompt();
     return (
         <main>
             <h1>Your list</h1>
@@ -29,6 +32,7 @@ export function Home({ settings }: { settings: Settings }) {
             >
                 Change my choices
             </a>
+            {canInstall ? <Button onClick={() => void install()}>Install LezWatch.TV</Button> : null}
         </main>
     );
 }
