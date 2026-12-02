@@ -1,0 +1,34 @@
+import type { Settings } from '../../store';
+import { navigate } from '../router';
+
+function plural(n: number, one: string, many: string): string {
+    return `${n} ${n === 1 ? one : many}`;
+}
+
+export function summarise(s: Settings, regionName: string | null = null): string {
+    const parts = [
+        regionName ?? s.region ?? 'No country chosen',
+        s.services === 'all' ? 'all services' : plural(s.services.length, 'service', 'services'),
+        plural(Object.keys(s.tropes).length, 'trope', 'tropes'),
+        s.hideQueerDeath || s.triggers !== 'show-all' ? 'safety filters on' : 'safety filters off',
+    ];
+    return parts.join(' · ');
+}
+
+export function Home({ settings }: { settings: Settings }) {
+    return (
+        <main>
+            <h1>Your list</h1>
+            <p>{summarise(settings)}</p>
+            <a
+                href="/setup/1"
+                onClick={(e) => {
+                    e.preventDefault();
+                    navigate({ name: 'setup', step: 1 });
+                }}
+            >
+                Change my choices
+            </a>
+        </main>
+    );
+}
