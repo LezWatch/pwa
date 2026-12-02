@@ -207,3 +207,24 @@ it('offers a reload when another tab let the new worker take over', async () => 
     act(() => result.current.reload());
     expect(reloadPage).toHaveBeenCalledTimes(1);
 });
+
+it('becomes ready when an update was already installing at registration', async () => {
+    container.controller = new FakeWorker();
+    const next = new FakeWorker();
+    next.state = 'installing';
+    container.registration.installing = next;
+    const { registerWorker, useUpdateReady } = await load();
+    const { result } = renderHook(() => useUpdateReady());
+    await act(async () => {
+        registerWorker();
+        await Promise.resolve();
+    });
+    expect(result.current.ready).toBe(false);
+
+    act(() => {
+        next.state = 'installed';
+        container.registration.waiting = next;
+        next.dispatchEvent(new Event('statechange'));
+    });
+    expect(result.current.ready).toBe(true);
+});

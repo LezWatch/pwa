@@ -36,13 +36,15 @@ function watch(reg: ServiceWorkerRegistration, sw: ServiceWorkerContainer): void
     // On the very first install there is no controller, and nothing to offer.
     if (reg.waiting && sw.controller) markReady();
 
-    reg.addEventListener('updatefound', () => {
-        const worker = reg.installing;
+    const follow = (worker: ServiceWorker | null) => {
         if (!worker) return;
         worker.addEventListener('statechange', () => {
             if (worker.state === 'installed' && sw.controller) markReady();
         });
-    });
+    };
+    // An install already under way when we got the registration fires no updatefound.
+    follow(reg.installing);
+    reg.addEventListener('updatefound', () => follow(reg.installing));
 }
 
 export function registerWorker(): void {

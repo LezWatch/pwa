@@ -206,6 +206,7 @@ The worker's code lives in `resources/js/sw.js`, with its pure routing function 
   - The worker answers from the `lwtv-data` cache straight away when it has a copy, adding `X-LWTV-Cache: hit`.
   - It also asks the network with `If-None-Match`. A `200` replaces the cached copy and posts `{type: 'data-updated', route}` to open pages. A `304` changes nothing.
   - With no cached copy, it goes to the network.
+- **The pre-cached files** (the built JS, CSS and fonts, the manifest and the icons, exactly as listed in `BUILD.files`, with no query string): answered from `lwtv-shell-<version>` first, falling back to the network. Nothing new is written to the cache.
 - **Everything else,** including the admin path and anything with a query string, goes to the network untouched, never cached.
 - **The way out:** `/sw.js` can be replaced by a worker that unregisters itself and deletes its caches. The runbook says how. That's the fix for a bad deploy.
 

@@ -208,11 +208,42 @@ it('leaves the admin, query strings, other methods and other origins to the netw
         ['/api/shows?x=1', {}],
         ['/api/shows', { method: 'POST' }],
         ['https://elsewhere.example.test/api/shows', {}],
-        ['/build/assets/main.js', {}],
+        ['/build/assets/main.js?v=1', {}],
+        ['/build/assets/not-listed.js', {}],
     ] as const) {
         expect(await dispatch(url, init as RequestInit)).toBeUndefined();
     }
     expect(worker.caches.stores.size).toBe(0);
+});
+
+it('opens offline after one visit: the shell page and the build files come from the cache', async () => {
+    await install();
+    worker.fetch.mockClear();
+    worker.fetch.mockRejectedValue(new TypeError('offline'));
+
+    const page = await dispatch('/', { mode: 'navigate' });
+    expect(await page!.text()).toBe('body of /');
+
+    const script = await dispatch('/build/assets/main.js');
+    expect(await script!.text()).toBe('body of /build/assets/main.js');
+
+    const manifest = await dispatch('/manifest.webmanifest');
+    expect(await manifest!.text()).toBe('body of /manifest.webmanifest');
+
+    // Only the shell's network-first attempt went out; the build files never did.
+    expect(worker.fetch.mock.calls.map(([r]) => new URL(r.url).pathname)).toEqual(['/']);
+});
+
+it('serves a listed file from the network when the cache lacks it, without storing it', async () => {
+    await install();
+    const shell = await worker.caches.open('lwtv-shell-v1');
+    shell.entries.delete(abs('/build/assets/main.js'));
+    worker.fetch.mockImplementation(async () => new Response('from the network'));
+
+    const script = await dispatch('/build/assets/main.js');
+
+    expect(await script!.text()).toBe('from the network');
+    expect(await shell.match('/build/assets/main.js')).toBeUndefined();
 });
 
 it('serves navigations from the network when it answers', async () => {

@@ -39,6 +39,9 @@ to get everyone off it after a bad deploy.
   cached copy at once, with `X-LWTV-Cache: hit`, then a check with
   `If-None-Match`. A changed copy is stored, and open pages get
   `{type: 'data-updated', route}`.
+* **The pre-cached files** (the built JS, CSS and fonts, the manifest and the
+  icons, exactly as listed in `BUILD.files`, with no query string): this
+  build's cached copy first, then the network. Nothing new is cached.
 * **Everything else,** including the admin path and anything with a query
   string, goes to the network and is never cached.
 * **Updates:** a new worker waits. The home screen shows "A new version is
@@ -121,7 +124,7 @@ ratings or key.
                await Promise.all(names.filter((n) => n.startsWith('lwtv-')).map((n) => caches.delete(n)));
                await self.registration.unregister();
                const pages = await self.clients.matchAll({ type: 'window' });
-               for (const page of pages) page.navigate(page.url);
+               await Promise.all(pages.map((p) => p.navigate(p.url).catch(() => {})));
            })(),
        );
    });
@@ -135,10 +138,11 @@ ratings or key.
    Leave `sw-routing.js` and `SwController` alone. The controller still adds
    `BUILD` and the routing function in front, which do nothing here.
 2. This deliberately breaks two rules the normal worker keeps: it skips
-   waiting without being asked, and it reloads open pages. So
-   `ServiceWorkerTest` fails on purpose (it checks `skipWaiting` is called in
-   one place, and `resources/js/sw.test.ts` checks the normal handlers). In the
-   same PR, mark those tests skipped with a comment that points here. Say so
+   waiting without being asked, and it reloads open pages. It also has no
+   `fetch` or `message` listener, so `ServiceWorkerTest` fails on purpose (it
+   checks the served body has all four listeners), and so does
+   `resources/js/sw.test.ts`, which runs the normal handlers. In the same PR,
+   mark those tests skipped with a comment that points here. Say so
    in the PR; it is high risk, so Mika reviews it.
 3. Merge and deploy as usual. The build must change for nothing else; this is
    the only change in the release.
@@ -163,6 +167,7 @@ emergency worker only gets phones back to the network.
 | --- | --- | --- |
 | No "new version" prompt after a deploy | The phone hasn't checked yet, or the install failed | Bring the app to the front. In Web Inspector, check the worker's console for a failed `addAll`, usually a build file that 404s. |
 | The prompt shows, but Reload does nothing | The waiting worker was replaced or failed | The app reloads anyway after 5 seconds. If it keeps coming back, check the worker's console. |
+| After Reload, the prompt comes back | Activation took longer than 5 seconds, so the fallback reloaded the page while the old worker was still in charge | Nothing is broken. Press Reload again once the new worker has activated. |
 | `/sw.js` answers 503 | The image has no `public/build/manifest.json` | Fix the Node build stage in the Dockerfile. Phones keep their worker meanwhile. |
 | `Set-Cookie` on `/sw.js` | A middleware was added to the `public` group | Remove it. `PublicCookiesTest` should have caught this. |
 | Offline, the app opens with no shows | The first install couldn't save the data (for example, before the first sync) | Open the app once with a signal. The worker saves the list when the app asks for it. |

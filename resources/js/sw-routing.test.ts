@@ -57,4 +57,37 @@ describe('route', () => {
     it('leaves a URL it cannot parse to the network', () => {
         expect(route('not a url', 'GET', null, origin)).toBe('network');
     });
+
+    describe('pre-cached files', () => {
+        const files = ['/manifest.webmanifest', '/icons/icon-192.png', '/build/assets/main-abc.js'];
+
+        it('serves a listed file as static', () => {
+            expect(route(at('/build/assets/main-abc.js'), 'GET', null, origin, files)).toBe('static');
+            expect(route(at('/manifest.webmanifest'), 'GET', null, origin, files)).toBe('static');
+            expect(route(at('/icons/icon-192.png'), 'GET', null, origin, files)).toBe('static');
+        });
+
+        it('leaves a listed file with a query string to the network', () => {
+            expect(route(at('/build/assets/main-abc.js?v=1'), 'GET', null, origin, files)).toBe('network');
+            expect(route(at('/build/assets/main-abc.js?'), 'GET', null, origin, files)).toBe('network');
+        });
+
+        it('leaves a build file that is not listed to the network', () => {
+            expect(route(at('/build/assets/other-def.js'), 'GET', null, origin, files)).toBe('network');
+            expect(route(at('/build/assets/main-abc.js'), 'GET', null, origin)).toBe('network');
+        });
+
+        it('leaves anything but GET of a listed file to the network', () => {
+            expect(route(at('/build/assets/main-abc.js'), 'POST', null, origin, files)).toBe('network');
+            expect(route(at('/build/assets/main-abc.js'), 'HEAD', null, origin, files)).toBe('network');
+        });
+
+        it('keeps the earlier rules first', () => {
+            const listed = [...files, '/', '/secret-door/login', '/api/shows'];
+            expect(route(at('/'), 'GET', null, origin, listed)).toBe('shell');
+            expect(route(at('/secret-door/login'), 'GET', 'secret-door', origin, listed)).toBe('network');
+            expect(route(at('/api/shows'), 'GET', null, origin, listed)).toBe('data');
+            expect(route('https://elsewhere.example.test/build/assets/main-abc.js', 'GET', null, origin, files)).toBe('network');
+        });
+    });
 });

@@ -3,7 +3,7 @@
 // SwController serves this as /sw.js, after two globals and sw-routing.js:
 //   const BUILD = {version, files};   the files to pre-cache, from Vite's manifest
 //   const ADMIN_PATH = "..." | null;   never cached
-//   function route(url, method, adminPath, origin)
+//   function route(url, method, adminPath, origin, staticFiles)
 // It is a classic script, so it imports nothing.
 //
 // Lifecycle rules, so nobody is stranded on an old build:
@@ -16,6 +16,8 @@ const SHELL_CACHE = `lwtv-shell-${BUILD.version}`;
 const DATA_CACHE = 'lwtv-data';
 const FIRST_INSTALL_ROUTES = ['/api/shows', '/api/availability'];
 const NAVIGATION_TIMEOUT_MS = 3000;
+// Pre-cached files served from the cache. `/` is the shell page, served only to navigations.
+const STATIC_FILES = BUILD.files.filter((f) => f !== '/');
 
 self.addEventListener('install', (event) => {
     // No active worker means this is the first install on this device.
@@ -63,7 +65,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const request = event.request;
-    const kind = route(request.url, request.method, ADMIN_PATH, self.location.origin);
+    const kind = route(request.url, request.method, ADMIN_PATH, self.location.origin, STATIC_FILES);
 
     if (kind === 'shell' && request.mode === 'navigate') {
         event.respondWith(shellPage(request));
@@ -73,6 +75,8 @@ self.addEventListener('fetch', (event) => {
         const work = dataRoute(request);
         event.respondWith(work.then((w) => w.response));
         event.waitUntil(work.then((w) => w.background, () => {}));
+    } else if (kind === 'static') {
+        event.respondWith(staticFile(request));
     }
     // Anything else: no respondWith, so the browser goes to the network as usual.
 });
@@ -109,6 +113,12 @@ async function shellPage(request) {
 
     // Nothing cached: a server error as it came, or keep waiting for the network.
     return response ?? network;
+}
+
+/** This build's cached copy first, then the network. Never writes to the cache. */
+async function staticFile(request) {
+    const cached = await (await caches.open(SHELL_CACHE)).match(new URL(request.url).pathname);
+    return cached ?? fetch(request);
 }
 
 /**

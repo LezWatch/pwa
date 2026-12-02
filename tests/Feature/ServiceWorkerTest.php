@@ -130,7 +130,7 @@ class ServiceWorkerTest extends TestCase
         $body = $this->get('/sw.js')->getContent();
 
         $this->assertDoesNotMatchRegularExpression('/^\s*(export|import)\b/m', $body);
-        $this->assertStringContainsString('function route(url, method, adminPath, origin)', $body);
+        $this->assertStringContainsString('function route(url, method, adminPath, origin, staticFiles = [])', $body);
         foreach (['install', 'activate', 'fetch', 'message'] as $event) {
             $this->assertStringContainsString("addEventListener('{$event}'", $body);
         }
