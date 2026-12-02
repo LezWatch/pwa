@@ -64,7 +64,7 @@ export function App() {
         return (
             <main>
                 <Alert tone="danger" label="Something went wrong">
-                    Something went wrong, and nothing was lost. Try again.
+                    Something went wrong. Try again.
                 </Alert>
                 <Button
                     onClick={() => {

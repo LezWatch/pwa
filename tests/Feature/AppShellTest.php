@@ -30,6 +30,7 @@ class AppShellTest extends TestCase
     {
         $this->get($url)
             ->assertOk()
+            ->assertSee('<title>LezWatch.TV</title>', escape: false)
             ->assertSee('id="app"', escape: false)
             ->assertSee('rel="manifest"', escape: false)
             ->assertSee('name="theme-color"', escape: false)

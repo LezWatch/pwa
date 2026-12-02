@@ -22,6 +22,9 @@ h2 {
     max-width: 30rem;
     margin: 0 auto;
     padding: 1rem;
+    /* viewport-fit=cover: keep clear of the notch in landscape. */
+    padding-right: calc(1rem + env(safe-area-inset-right));
+    padding-left: calc(1rem + env(safe-area-inset-left));
 }
 
 /* ToggleTile */
@@ -258,6 +261,8 @@ h2 {
     bottom: 0;
     margin-top: 1.5rem;
     padding: 0.75rem 0 1rem;
+    /* Keep the button above the home indicator. */
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
     background: var(--surface);
 }
 .lw-app-setup__foot .lw-btn {
@@ -355,6 +360,8 @@ h2 {
     width: 100%;
     max-width: 30rem;
     padding: 1rem 1rem 1.5rem;
+    /* Keep the buttons above the home indicator. */
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
     border-radius: var(--radius-md) var(--radius-md) 0 0;
     background: var(--surface);
 }

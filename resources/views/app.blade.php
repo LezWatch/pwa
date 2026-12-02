@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <title>{{ config('app.name') }}</title>
+    <title>LezWatch.TV</title>
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="theme-color" content="#cb3e85">
     <meta name="apple-mobile-web-app-capable" content="yes">

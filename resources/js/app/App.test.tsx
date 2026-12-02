@@ -99,6 +99,7 @@ it('shows a Try again alert for any other error, then recovers', async () => {
     failure.error = new Error('boom');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const retry = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByText('Something went wrong. Try again.')).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
     failure.error = null;
     await userEvent.click(retry);
