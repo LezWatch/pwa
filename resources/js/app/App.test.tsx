@@ -9,15 +9,17 @@ import { reload } from './reload';
 
 vi.mock('./reload', () => ({ reload: vi.fn() }));
 
-const failure = vi.hoisted(() => ({ error: null as Error | null }));
+const failure = vi.hoisted(() => ({ error: null as Error | null, renders: [] as number[] }));
 
 // A step that saves, so the error handling can be exercised.
 vi.mock('./screens/Setup', async () => {
     const store = await import('../store');
     const { useReport } = await import('./errors');
+    const { navigate } = await import('./router');
     return {
         Setup: ({ step }: { step: number }) => {
             const report = useReport();
+            failure.renders.push(step);
             return (
                 <div>
                     <h1>Where are you watching?</h1>
@@ -34,6 +36,16 @@ vi.mock('./screens/Setup', async () => {
                     >
                         Save
                     </button>
+                    <button
+                        onClick={() => {
+                            store
+                                .saveSettings(step === 1 ? { region: 'US' } : { setupComplete: true })
+                                .then(() => navigate(step === 1 ? { name: 'setup', step: 2 } : { name: 'home' }))
+                                .catch(report);
+                        }}
+                    >
+                        Save and go
+                    </button>
                 </div>
             );
         },
@@ -45,6 +57,7 @@ beforeEach(() => {
     closeDb();
     __resetForTests();
     failure.error = null;
+    failure.renders.length = 0;
     history.replaceState(null, '', '/');
     vi.mocked(reload).mockClear();
 });
@@ -90,4 +103,34 @@ it('shows a Try again alert for any other error, then recovers', async () => {
     failure.error = null;
     await userEvent.click(retry);
     expect(await screen.findByText('step 1')).toBeTruthy();
+});
+
+it('does not redirect on stale settings after a save then navigate (step 1 to 2)', async () => {
+    render(<App />);
+    await screen.findByText('step 1');
+    const replace = vi.spyOn(history, 'replaceState');
+    failure.renders.length = 0;
+    await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
+    await screen.findByText('step 2');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(location.pathname).toBe('/setup/2');
+    expect(failure.renders).not.toContain(1);
+    expect(replace).not.toHaveBeenCalled();
+    replace.mockRestore();
+});
+
+it('does not redirect on stale settings after finishing setup (step 4 to home)', async () => {
+    await saveSettings({ region: 'US' });
+    history.replaceState(null, '', '/setup/4');
+    render(<App />);
+    await screen.findByText('step 4');
+    const replace = vi.spyOn(history, 'replaceState');
+    failure.renders.length = 0;
+    await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
+    await screen.findByRole('heading', { name: 'Your list' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(location.pathname).toBe('/');
+    expect(failure.renders).not.toContain(1);
+    expect(replace).not.toHaveBeenCalled();
+    replace.mockRestore();
 });

@@ -3,13 +3,26 @@ import { getSettings, onWiped, StoreWipedError, type Settings } from '../store';
 import { Alert, Button } from './design';
 import { ReportContext } from './errors';
 import { reload } from './reload';
-import { resolveRoute, routePath, useRoute } from './router';
+import { parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
 
+/*
+ * Contract for screens: call `saveSettings(patch)`, then `navigate(next)`.
+ * App keeps each read of the settings together with the route it was read
+ * for. It only resolves redirects and calls `replaceState` once the settings
+ * were read after the latest navigation; until then it renders nothing, so
+ * stale settings never cause a redirect or a flash of the wrong screen.
+ */
+interface Read {
+    route: Route;
+    settings: Settings;
+}
+
 export function App() {
     const route = useRoute();
-    const [settings, setSettings] = useState<Settings | null>(null);
+    const path = routePath(route);
+    const [read, setRead] = useState<Read | null>(null);
     const [error, setError] = useState<Error | null>(null);
     const [attempt, setAttempt] = useState(0);
 
@@ -26,20 +39,24 @@ export function App() {
     // Re-read on every navigation, so each screen starts from what was saved.
     useEffect(() => {
         let live = true;
+        const forRoute = parseRoute(path) ?? { name: 'home' as const };
         getSettings().then(
-            (s) => live && setSettings(s),
+            (settings) => live && setRead({ route: forRoute, settings }),
             (e) => live && report(e),
         );
         return () => {
             live = false;
         };
-    }, [route, attempt, report]);
+    }, [path, attempt, report]);
 
-    const resolved = settings ? resolveRoute(route, settings) : null;
-    const path = resolved ? routePath(resolved) : null;
+    const fresh = read !== null && routePath(read.route) === path;
+    const resolved = read ? resolveRoute(read.route, read.settings) : null;
+    const resolvedPath = resolved ? routePath(resolved) : null;
     useEffect(() => {
-        if (path !== null && path !== location.pathname) history.replaceState(null, '', path);
-    }, [path]);
+        if (fresh && resolvedPath !== null && resolvedPath !== location.pathname) {
+            history.replaceState(null, '', resolvedPath);
+        }
+    }, [fresh, resolvedPath]);
 
     if (error) {
         return (
@@ -58,12 +75,12 @@ export function App() {
             </main>
         );
     }
-    if (!settings || !resolved) return null;
+    if (!read || !resolved || !fresh) return null;
 
     return (
         <ReportContext.Provider value={report}>
             {resolved.name === 'home' ? (
-                <Home key={attempt} settings={settings} />
+                <Home key={attempt} settings={read.settings} />
             ) : (
                 <Setup key={attempt} step={resolved.step} />
             )}
