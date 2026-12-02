@@ -114,16 +114,44 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    ls -l /var/run/docker.sock
    ```
 
-   The owner columns should read `root docker`. If they read `root root`, create the
-   group and restart Docker:
+   The owner columns should read `root docker`. If they read `root root`, there are two
+   possible causes.
+
+   **The `docker` group didn't exist when Docker started.** Create it, then restart
+   both Docker units. `docker.socket` owns the socket, so restarting `docker` alone can
+   leave it as it was:
 
    ```bash
    sudo groupadd docker
    ```
 
    ```bash
-   sudo systemctl restart docker
+   sudo systemctl restart docker.socket docker
    ```
+
+   **An override sets the group back to `root`.** Still `root root` after the restart?
+   Look at every file systemd reads for the socket:
+
+   ```bash
+   systemctl cat docker.socket
+   ```
+
+   The last `SocketGroup=` line wins. On the DreamHost server,
+   `/etc/systemd/system/docker.socket.d/override.conf` sets `SocketGroup=root`, so only
+   root can use Docker. DreamHost has confirmed it's fine to change. Don't edit their
+   file. Add a drop-in that sorts after it, so it wins and survives if theirs is
+   rewritten:
+
+   ```bash
+   printf '[Socket]\nSocketGroup=docker\n' | sudo tee /etc/systemd/system/docker.socket.d/zz-docker-group.conf
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload && sudo systemctl restart docker.socket docker
+   ```
+
+   Restarting Docker restarts every container on the server. Then check
+   `ls -l /var/run/docker.sock` reads `root docker`.
 
    Then add the user. Keep the `-a`, or `usermod` replaces the user's other groups:
 
@@ -335,7 +363,7 @@ Actions log was cut short.
 | `Permission denied (publickey)` | The key isn't in `authorized_keys`, or the secret is wrong. | Check the `command=` line and the secret. |
 | `…/.git/lwtv-deploy/deploy.sh: No such file or directory` | The launcher isn't installed. | Do setup step 4. |
 | `isn't set on the production environment` | A variable or the secret is missing. | Add it in the environment (section 2). |
-| `permission denied while trying to connect to the Docker daemon socket` | The deploy user isn't in the `docker` group, or it was added after its session started. | Do the `docker` group part of setup step 1. |
+| `permission denied while trying to connect to the docker …` | The deploy user isn't in the `docker` group, it joined after its session started, or the socket's group isn't `docker`. | Run `id` (it should list `docker`) and `ls -l /var/run/docker.sock` (it should read `root docker`), then do the `docker` group part of setup step 1. |
 | `deploy: refused: …` | Something sent a request other than `deploy <sha>`. | The workflow never does that. If you didn't, look at who did. |
 | `deploy: another deploy is running` | A deploy is already holding the lock. | Wait for it, then re-run. |
 | `deploy: superseded: …` (green) | A newer push to `production` is queued and will deploy. | Nothing to do. |
