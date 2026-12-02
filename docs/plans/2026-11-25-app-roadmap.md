@@ -42,7 +42,10 @@
 ## Server and ops chores
 
 - [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
+- [ ] **Nothing is in production yet.** The first deploy is 0.0.5 and 0.0.6 together.
+- [ ] **Automated deploy from GitHub:** a merge to `production` updates the server and runs the commands below. There's no workflow for this yet; the steps are manual, from the README ("Run on a server").
 - [ ] **Deploy 0.0.5:** run `php artisan migrate`, then `php artisan lwtv:sync`. The existing v1 rows are updated in place. Then check that `/api/shows` and `/api/availability` answer `304` to their own `ETag`.
+- [ ] **Deploy 0.0.6:** rebuild the images (the Node stage builds the app's assets), then open `/` on an iPhone and run the checks listed under 0.0.6 above.
 
 ## Known gaps (from the 0.0.5 review, not scheduled)
 
