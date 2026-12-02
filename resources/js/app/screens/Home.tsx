@@ -1,7 +1,8 @@
 import type { Settings } from '../../store';
 import { navigate } from '../router';
-import { Button } from '../design';
+import { Alert, Button } from '../design';
 import { useInstallPrompt } from '../setup/finish';
+import { useUpdateReady } from '../sw-register';
 
 function plural(n: number, one: string, many: string): string {
     return `${n} ${n === 1 ? one : many}`;
@@ -19,9 +20,15 @@ export function summarise(s: Settings, regionName: string | null = null): string
 
 export function Home({ settings }: { settings: Settings }) {
     const { canInstall, install } = useInstallPrompt();
+    const update = useUpdateReady();
     return (
         <main>
             <h1>Your list</h1>
+            {update.ready ? (
+                <Alert tone="info">
+                    A new version is ready. <Button onClick={update.reload}>Reload</Button>
+                </Alert>
+            ) : null}
             <p>{summarise(settings)}</p>
             <a
                 href="/setup/1"
