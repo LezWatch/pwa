@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { defaultSettings } from '../store';
-import { parseRoute, resolveRoute } from './router';
+import { navigate, parseRoute, resolveRoute } from './router';
 
 const fresh = defaultSettings();
 const done = { ...defaultSettings(), setupComplete: true, region: 'US' };
@@ -27,4 +28,17 @@ it('parses known paths and rejects unknown ones', () => {
     expect(parseRoute('/setup/4')).toEqual({ name: 'setup', step: 4 });
     expect(parseRoute('/setup/9')).toBeNull();
     expect(parseRoute('/elsewhere')).toBeNull();
+});
+
+it('navigate with replace swaps the history entry and tells useRoute', () => {
+    history.replaceState(null, '', '/setup/2');
+    const before = history.length;
+    let popped = 0;
+    const onPop = () => popped++;
+    window.addEventListener('popstate', onPop);
+    navigate({ name: 'setup', step: 1 }, { replace: true });
+    window.removeEventListener('popstate', onPop);
+    expect(location.pathname).toBe('/setup/1');
+    expect(history.length).toBe(before);
+    expect(popped).toBe(1);
 });

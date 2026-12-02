@@ -3,16 +3,18 @@ import { getSettings, onWiped, StoreWipedError, type Settings } from '../store';
 import { Alert, Button } from './design';
 import { ReportContext } from './errors';
 import { reload } from './reload';
-import { parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
+import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
 import { Home } from './screens/Home';
 import { Setup } from './screens/Setup';
 
 /*
  * Contract for screens: call `saveSettings(patch)`, then `navigate(next)`.
  * App keeps each read of the settings together with the route it was read
- * for. It only resolves redirects and calls `replaceState` once the settings
- * were read after the latest navigation; until then it renders nothing, so
- * stale settings never cause a redirect or a flash of the wrong screen.
+ * for. It only resolves redirects once the settings were read after the
+ * latest navigation; until then it renders nothing, so stale settings never
+ * cause a redirect or a flash of the wrong screen. A redirect is a replacing
+ * `navigate`, so the route state follows the URL and the settings are read
+ * again for the step the person lands on.
  */
 interface Read {
     route: Route;
@@ -53,9 +55,9 @@ export function App() {
     const resolved = read ? resolveRoute(read.route, read.settings) : null;
     const resolvedPath = resolved ? routePath(resolved) : null;
     useEffect(() => {
-        if (fresh && resolvedPath !== null && resolvedPath !== location.pathname) {
-            history.replaceState(null, '', resolvedPath);
-        }
+        if (!fresh || resolvedPath === null || resolvedPath === location.pathname) return;
+        const target = parseRoute(resolvedPath);
+        if (target) navigate(target, { replace: true });
     }, [fresh, resolvedPath]);
 
     if (error) {
@@ -75,7 +77,8 @@ export function App() {
             </main>
         );
     }
-    if (!read || !resolved || !fresh) return null;
+    // A pending redirect renders nothing too: the screen waits for the read of the route it lands on.
+    if (!read || !resolved || !fresh || resolvedPath !== path) return null;
 
     return (
         <ReportContext.Provider value={report}>

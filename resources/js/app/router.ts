@@ -22,8 +22,18 @@ export function resolveRoute(route: Route, settings: Settings): Route {
     return route;
 }
 
-export function navigate(route: Route): void {
-    history.pushState(null, '', routePath(route));
+/**
+ * Moves to `route` and tells `useRoute`. With `replace`, the current history
+ * entry is swapped instead of a new one added, which is how redirects go: the
+ * route state must follow the URL, or a later `navigate` to the route the
+ * redirect came from would look like no change at all.
+ */
+export function navigate(route: Route, { replace = false }: { replace?: boolean } = {}): void {
+    if (replace) {
+        history.replaceState(null, '', routePath(route));
+    } else {
+        history.pushState(null, '', routePath(route));
+    }
     window.dispatchEvent(new PopStateEvent('popstate'));
 }
 

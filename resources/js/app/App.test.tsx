@@ -134,3 +134,13 @@ it('does not redirect on stale settings after finishing setup (step 4 to home)',
     expect(replace).not.toHaveBeenCalled();
     replace.mockRestore();
 });
+
+it.each(['/setup/2', '/setup/3'])('a cold %s with no region shows step 1, then Continue reaches step 2', async (path) => {
+    history.replaceState(null, '', path);
+    render(<App />);
+    await screen.findByText('step 1');
+    expect(location.pathname).toBe('/setup/1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
+    expect(await screen.findByText('step 2')).toBeTruthy();
+    expect(location.pathname).toBe('/setup/2');
+});
