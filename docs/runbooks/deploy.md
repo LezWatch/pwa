@@ -174,7 +174,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    ```
 
    Then follow the README's "Run on a server" steps 1–2: create `.env`, set `APP_KEY`,
-   and put the Google key in `secrets/` if the admin needs it. Nothing else in the
+   and put the Google key in `secrets/` if the admin needs it.
+
+   **Don't skip `APP_KEY`.** Without it, the public site and the API still work, but
+   the admin answers 500, because only the admin uses encrypted cookies. Set it once
+   and keep a copy. Changing it later signs out everyone using the admin. Nothing else in the
    checkout should be edited by hand. The deploy refuses a working tree with local
    changes.
 
@@ -439,6 +443,7 @@ Actions log was cut short.
 | `deploy: the previous version … did not come back healthy` | The rollback itself failed. | The site is down. Look now: run `docker compose -f compose.yaml ps` and `logs`. |
 | `deploy: the deploy process … ended without a result` | The detached deploy died, for example after a reboot. | Read its run log, then deploy again. |
 | `CI hasn't passed on <sha>` | A manual run was started on a red or unfinished commit. | Wait for CI, or fix it. |
+| The admin answers 500, but the public site works | Most likely `APP_KEY` isn't set. | Check `.env`, then run `docker compose -f compose.yaml up -d --force-recreate app`. The real error is in `storage/logs/laravel.log` inside `app`. |
 | Red **Public check**, green **Deploy** | The app is up on 127.0.0.1, but the public URL fails. | Check the host nginx, TLS and DNS (setup step 8). `sudo nginx -t` and `sudo certbot certificates` are good first checks. |
 
 ## 7. Rotate the deploy key
