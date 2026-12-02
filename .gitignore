@@ -29,3 +29,7 @@ Thumbs.db
 /database/data/
 /database/database.sqlite
 /secrets/
+
+# Keep the app icons: a global "Icon?" ignore would otherwise hide icons/.
+!/public/icons/
+!/public/icons/*.png
