@@ -1,0 +1,67 @@
+// Fails when the built app could make a third-party request.
+//
+// 1. Every absolute URL in public/build/**/*.{js,css} must be on the allowlist. The
+//    allowed ones are text, not requests: React's error-decoder links and XML namespaces.
+// 2. Inside resources/js/app/**, only data.ts may call fetch(), XMLHttpRequest or
+//    sendBeacon, so the app's only requests are the two it makes there.
+//
+// Run after `npm run build:assets`.
+import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { join, relative } from 'node:path';
+
+const ALLOWED_URLS = [
+    'https://react.dev/errors/',
+    'https://reactjs.org/docs/error-decoder.html',
+    'http://www.w3.org/2000/svg',
+    'http://www.w3.org/1998/Math/MathML',
+    'http://www.w3.org/1999/xhtml',
+    'http://www.w3.org/1999/xlink',
+    'http://www.w3.org/XML/1998/namespace',
+];
+
+function walk(dir, keep) {
+    const found = [];
+    for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) {
+            found.push(...walk(path, keep));
+        } else if (keep(path)) {
+            found.push(path);
+        }
+    }
+    return found;
+}
+
+const problems = [];
+
+if (!existsSync('public/build')) {
+    console.error('public/build is missing. Run `npm run build:assets` first.');
+    process.exit(1);
+}
+
+for (const file of walk('public/build', (p) => /\.(js|css)$/.test(p))) {
+    const text = readFileSync(file, 'utf8');
+    for (const [url] of text.matchAll(/https?:\/\/[^\s"'`)\\<>]+/g)) {
+        if (!ALLOWED_URLS.some((allowed) => url.startsWith(allowed))) {
+            problems.push(`${file}: unexpected URL ${url}`);
+        }
+    }
+}
+
+const NETWORK = /\bfetch\s*\(|XMLHttpRequest|sendBeacon/;
+const sources = walk('resources/js/app', (p) => /\.(ts|tsx|js|jsx)$/.test(p) && !/\.test\.[tj]sx?$/.test(p));
+for (const file of sources) {
+    if (file.endsWith('/data.ts')) continue;
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+        if (NETWORK.test(line)) {
+            problems.push(`${relative('.', file)}:${i + 1}: network call outside data.ts`);
+        }
+    });
+}
+
+if (problems.length > 0) {
+    console.error(problems.join('\n'));
+    process.exit(1);
+}
+console.log('Built URL check passed.');
