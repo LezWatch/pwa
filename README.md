@@ -88,6 +88,10 @@ outside URL, and only `resources/js/app/data.ts` may make requests.
 
 No PHP is needed on the host; everything runs in the containers.
 
+These steps are the first install. After that, merges into `production` deploy
+themselves, and [docs/runbooks/deploy.md](docs/runbooks/deploy.md) covers the
+setup, deploying or rolling back by hand, and what to do when a deploy fails.
+
 1. Copy `.env.example` to `.env` and keep its production defaults:
    `APP_ENV=production`, `APP_DEBUG=false`,
    `LWTV_API_URL=https://lezwatchtv.com`, `LWTV_API_VERIFY_TLS=true`.

@@ -42,7 +42,8 @@
 ## Server and ops chores
 
 - [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
-- [ ] **Deploy 0.0.5:** run `php artisan migrate`, then `php artisan lwtv:sync`. The existing v1 rows are updated in place. Then check that `/api/shows` and `/api/availability` answer `304` to their own `ETag`.
+- [ ] **Deploy setup, before the 0.0.6 release merges:** the server key, `authorized_keys` line, firewall and the `production` environment (`docs/runbooks/deploy.md`, section 2). That merge is the first automatic deploy, of 0.0.5 and 0.0.6 together.
+- [ ] **Deploy 0.0.5:** the deploy runs `migrate` and `lwtv:sync` and checks `/api/shows` for 200, then `304` to its own `ETag`. Check `/api/availability` the same way by hand afterwards.
 
 ## Known gaps (from the 0.0.5 review, not scheduled)
 
