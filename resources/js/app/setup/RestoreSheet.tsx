@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { BackupError, importBackup } from '../../store';
-import type { BackupErrorCode } from '../../store/backup-format';
 import { Alert, Button, Field } from '../design';
 import { useReport } from '../errors';
 import { reload } from '../reload';
 
-const MESSAGES: Record<BackupErrorCode, string> = {
+const MESSAGES: Record<BackupError['code'], string> = {
     'not-a-backup': "That file isn't a LezWatch.TV backup.",
     'unsupported-version': 'That backup was made by a newer version of the app. Update the app and try again.',
     'wrong-passphrase-or-damaged': "The passphrase is wrong, or the backup file is damaged. Check the passphrase and try again.",
@@ -16,7 +15,7 @@ const MESSAGES: Record<BackupErrorCode, string> = {
 };
 
 /** The plain-language message for a backup error code. */
-export function backupMessage(code: BackupErrorCode): string {
+export function backupMessage(code: BackupError['code']): string {
     return MESSAGES[code];
 }
 
@@ -34,11 +33,11 @@ export function RestoreSheet({ onClose }: { onClose(): void }) {
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape' && !busy) onClose();
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [onClose, busy]);
 
     const restore = async () => {
         if (!file || busy) return;
@@ -90,7 +89,7 @@ export function RestoreSheet({ onClose }: { onClose(): void }) {
                 <Button onClick={restore} disabled={!file || passphrase === '' || busy}>
                     Restore
                 </Button>
-                <button type="button" className="lw-app-linkbtn" onClick={onClose}>
+                <button type="button" className="lw-app-linkbtn" onClick={onClose} disabled={busy}>
                     Cancel
                 </button>
             </div>

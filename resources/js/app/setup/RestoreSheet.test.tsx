@@ -4,8 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
-import { exportBackup, getSettings, saveSettings, type Settings } from '../../store';
-import type { BackupErrorCode } from '../../store/backup-format';
+import { exportBackup, type BackupError, getSettings, saveSettings, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { reload } from '../reload';
 import { Region } from './Region';
@@ -95,7 +94,7 @@ it('shows the wrong-passphrase message and leaves settings unchanged', async () 
 });
 
 it('has a message for every backup error code', () => {
-    const codes: BackupErrorCode[] = [
+    const codes: BackupError['code'][] = [
         'not-a-backup',
         'unsupported-version',
         'wrong-passphrase-or-damaged',
