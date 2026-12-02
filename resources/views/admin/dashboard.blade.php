@@ -70,7 +70,7 @@
                         <tr>
                             <td><time datetime="{{ $run->started_at->toIso8601String() }}">{{ $run->started_at->format('Y-m-d H:i') }}</time></td>
                             <td>{{ ucfirst($run->trigger) }}</td>
-                            <td><span class="badge badge-{{ $status }}">{{ ucfirst($status) }}</span></td>
+                            <td><span class="badge badge-{{ $status }}"@if ($run->catalogue_version !== null) title="catalogue {{ $run->catalogue_version }} · availability {{ $run->availability_version ?? '—' }}"@endif>{{ ucfirst($status) }}</span></td>
                             <td class="num">{{ $run->total === null ? '—' : number_format($run->total) }}</td>
                             <td class="num">{{ $run->added === null ? '—' : number_format($run->added) }}</td>
                             <td class="num">{{ $run->updated === null ? '—' : number_format($run->updated) }}</td>

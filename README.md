@@ -80,7 +80,7 @@ No PHP is needed on the host; everything runs in the containers.
 1. Copy `.env.example` to `.env` and keep its production defaults:
    `APP_ENV=production`, `APP_DEBUG=false`,
    `LWTV_API_URL=https://lezwatchtv.com`, `LWTV_API_VERIFY_TLS=true`.
-   Set `APP_URL` to the public address, for example `https://app.lezwatchtv.com`.
+   Set `APP_URL` to the public address, `https://pwa.lezwatchtv.com`.
 
 2. Build, then generate an app key and paste it into `.env` as `APP_KEY=`:
 
@@ -93,7 +93,7 @@ No PHP is needed on the host; everything runs in the containers.
    ```
 
    The key encrypts the admin's session cookie. The public pages set no
-   cookies, so `/` and `/api/shows` work without it, but the admin won't.
+   cookies, so `/` and the `/api` routes work without it, but the admin won't.
 
 3. Start the stack with only the production file, so the override is skipped:
 
@@ -144,31 +144,37 @@ The scheduler runs `php artisan lwtv:sync` every six hours. To run it now:
 docker compose exec app php artisan lwtv:sync
 ```
 
-It reads `GET {LWTV_API_URL}/wp-json/lwtv/v1/list/shows`. A connection failure,
-a 5xx or a 429 is retried twice, after 2 and then 10 seconds; any other error
-fails straight away. If the fetch still fails,
-or comes back empty or in a shape with no usable shows, the command logs the
-reason, exits with an error, and leaves the cached shows as they were. Every
-run, whether it succeeds or fails, is recorded in the `sync_runs` table, which
-the admin shows.
+It reads `GET {LWTV_API_URL}/wp-json/lwtv/v2/app/catalogue?schema=1` and
+`/availability?schema=1`, the routes in `docs/api/app-catalogue-v1.md`. A
+connection failure, a 5xx or a 429 is retried twice, after 2 and then 10
+seconds; any other error fails straight away.
+
+Nothing is written until a response passes the contract checker
+(`app/Catalogue/AppCatalogueContract.php`). A route whose `data_version`
+matches the stored one is skipped. Shows that availability lists but the
+catalogue doesn't are dropped and counted. A catalogue that is empty, or more
+than 10% smaller than the stored one (`lwtv.max_shrink`), is refused, and so is
+an availability file that is empty or whose shows are more than 10% strays; run
+`php artisan lwtv:sync --force` to accept it once. The sync raises PHP's memory
+limit to 512M for itself, because decoding availability takes about 60 MB. Whatever fails, the last good
+data stays. Every run, whether it succeeds or fails, is recorded in the
+`sync_runs` table, which the admin shows.
 
 ## API
 
-`GET /api/shows` returns the cached catalogue for the PWA.
+| Route | Returns |
+|-------|---------|
+| `GET /api/shows` | The stored catalogue, exactly as the contract defines it |
+| `GET /api/availability` | The stored availability file, without shows the catalogue lacks |
 
-No public page sets cookies: `/`, `/api/shows` and `/up` run without a session
-or CSRF token. Only the admin has a session, and its cookie is scoped to the
-admin path. Tests in `tests/Feature/PublicCookiesTest.php` hold this in place.
+Both send an `ETag` and `Cache-Control: no-cache`, and answer `304` when
+`If-None-Match` matches, so a phone downloads a file only when it changed.
+Before the first sync both answer `503` with `{"error": "not_synced"}`.
 
-```json
-{
-  "schema_version": 1,
-  "count": 2266,
-  "shows": [
-    {"id": 27002, "title": ".hack//SIGN", "slug": "hack-sign", "url": "https://lezwatchtv.com/show/hack-sign/", "on_air": false}
-  ]
-}
-```
+No public page sets cookies: `/`, `/api/shows`, `/api/availability` and `/up`
+run without a session or CSRF token. Only the admin has a session, and its
+cookie is scoped to the admin path. Tests in
+`tests/Feature/PublicCookiesTest.php` hold this in place.
 
 ## Admin
 

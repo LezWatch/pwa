@@ -27,4 +27,11 @@ return [
      */
     'retry_delays' => [2000, 10000],
 
+    /*
+     * The largest fraction of shows one sync may remove. A catalogue that is
+     * empty, or shrinks by more than this, is refused and the last good copy
+     * stays; `lwtv:sync --force` accepts it once.
+     */
+    'max_shrink' => 0.10,
+
 ];

@@ -86,16 +86,16 @@ class AdminSyncTest extends TestCase
 
     public function test_sync_now_runs_and_records_admin_run(): void
     {
-        $this->fakeSource([$this->record(1, 'Alpha'), $this->record(2, 'Beta')]);
+        $this->fakeSource();
 
         $this->signedInAs()->post($this->adminUrl('sync'))
             ->assertRedirect($this->adminUrl())
-            ->assertSessionHas('admin.status', 'Synced 2 shows (2 added, 0 updated, 0 removed).');
+            ->assertSessionHas('admin.status', 'Synced 9 shows (9 added, 0 updated, 0 removed).');
 
         $run = SyncRun::sole();
         $this->assertSame('admin', $run->trigger);
         $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
-        $this->assertSame(2, Show::count());
+        $this->assertSame(9, Show::count());
     }
 
     public function test_sync_now_reports_failure_reason(): void
@@ -113,7 +113,7 @@ class AdminSyncTest extends TestCase
     {
         $lock = Cache::store(CatalogueSync::LOCK_STORE)->lock(CatalogueSync::LOCK_NAME, 900);
         $this->assertTrue($lock->get());
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->signedInAs()->post($this->adminUrl('sync'))
             ->assertRedirect($this->adminUrl())
@@ -126,7 +126,7 @@ class AdminSyncTest extends TestCase
 
     public function test_sync_now_requires_post(): void
     {
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->signedInAs()->get($this->adminUrl('sync'))->assertMethodNotAllowed();
         $this->assertSame(0, SyncRun::count());
@@ -134,7 +134,7 @@ class AdminSyncTest extends TestCase
 
     public function test_sync_now_requires_admin(): void
     {
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->post($this->adminUrl('sync'))->assertRedirect($this->adminUrl('login'));
         $this->assertSame(0, SyncRun::count());
@@ -143,7 +143,7 @@ class AdminSyncTest extends TestCase
     public function test_sync_now_rechecks_membership_when_due(): void
     {
         $this->fakeGroup(false);
-        $this->fakeSource([$this->record(1, 'Alpha')]);
+        $this->fakeSource();
 
         $this->signedInAs(checkedAt: now()->subDays(2)->getTimestamp())
             ->post($this->adminUrl('sync'))
@@ -180,5 +180,24 @@ class AdminSyncTest extends TestCase
             ->assertOk()
             ->assertSee('class="badge badge-stalled"', false)
             ->assertDontSee('class="badge badge-running"', false);
+    }
+
+    public function test_sync_now_says_when_routes_are_unchanged(): void
+    {
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('cli');
+
+        $this->signedInAs()->post($this->adminUrl('sync'))
+            ->assertSessionHas('admin.status', 'Synced 9 shows (0 added, 0 updated, 0 removed); catalogue unchanged; availability unchanged.');
+    }
+
+    public function test_dashboard_shows_route_versions_on_the_status(): void
+    {
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('cli');
+
+        $this->signedInAs()->get($this->adminUrl())
+            ->assertOk()
+            ->assertSee('title="catalogue sample-catalogue-1 · availability sample-availability-1"', escape: false);
     }
 }

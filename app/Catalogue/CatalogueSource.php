@@ -3,17 +3,22 @@
 namespace App\Catalogue;
 
 /**
- * Where the show catalogue comes from.
- *
- * Today: LezWatch.TV's lwtv/v1/list/shows route. Later: the compact app API
- * (LezWatch/lwtv-underscores#755), as a second implementation.
+ * Where the app catalogue comes from: the two routes in
+ * docs/api/app-catalogue-v1.md, decoded but not yet checked.
  */
 interface CatalogueSource
 {
     /**
-     * @return list<ShowRecord>
+     * @return array<string, mixed> the decoded catalogue response
      *
-     * @throws CatalogueUnavailable when the catalogue can't be fetched or is empty
+     * @throws CatalogueUnavailable when the route can't be fetched or isn't a JSON object
      */
-    public function shows(): array;
+    public function catalogue(): array;
+
+    /**
+     * @return array<string, mixed> the decoded availability response
+     *
+     * @throws CatalogueUnavailable when the route can't be fetched or isn't a JSON object
+     */
+    public function availability(): array;
 }

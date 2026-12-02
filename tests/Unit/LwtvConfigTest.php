@@ -29,6 +29,11 @@ class LwtvConfigTest extends TestCase
         $this->assertSame(30, $config['timeout']);
     }
 
+    public function test_max_shrink_defaults_to_ten_percent(): void
+    {
+        $this->assertSame(0.10, $this->loadConfig()['max_shrink']);
+    }
+
     public function test_local_overrides_are_read_and_trailing_slash_trimmed(): void
     {
         $this->setEnv('LWTV_API_URL', 'https://lwtv.local/');

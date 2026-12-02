@@ -19,6 +19,8 @@ class SyncRun extends Model
     protected $fillable = [
         'trigger', 'status', 'started_at', 'finished_at',
         'total', 'added', 'updated', 'removed', 'error',
+        'catalogue_version', 'availability_version',
+        'catalogue_changed', 'availability_changed', 'availability_dropped',
     ];
 
     protected function casts(): array
@@ -30,6 +32,9 @@ class SyncRun extends Model
             'added' => 'integer',
             'updated' => 'integer',
             'removed' => 'integer',
+            'catalogue_changed' => 'boolean',
+            'availability_changed' => 'boolean',
+            'availability_dropped' => 'integer',
         ];
     }
 

@@ -2,6 +2,8 @@
 
 **Goal:** Build the LezWatch.TV filter app as one Laravel 13 app in Docker on Mika's server. It serves the PWA, syncs the catalogue from lezwatchtv.com, and will later host the ratings API in this same app.
 
+**Address:** `https://pwa.lezwatchtv.com` serves the app, `/api/shows` and the staff admin (under a secret path).
+
 **Privacy rule:** the server never receives a user's filters, watched list or ratings choices. Filtering runs on the phone.
 
 **Type:** a roadmap, not an implementation plan. Each item below gets its own spec and plan in `docs/superpowers/` when work starts.

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Catalogue\CatalogueSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\FakesCatalogueSource;
 use Tests\TestCase;
 
 /**
@@ -12,13 +14,23 @@ use Tests\TestCase;
  */
 class PublicCookiesTest extends TestCase
 {
-    use RefreshDatabase;
+    use FakesCatalogueSource, RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The API routes answer 503 until a sync has stored something.
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('cli');
+    }
 
     public static function publicUrls(): array
     {
         return [
             'home' => ['/'],
             'api' => ['/api/shows'],
+            'availability' => ['/api/availability'],
             'health' => ['/up'],
         ];
     }
