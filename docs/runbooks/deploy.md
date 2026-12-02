@@ -102,7 +102,41 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    checkout (`chown -R lwtv-deploy: <checkout>`).
 
    Either way, membership of `docker` is effectively root on the box. The forced command
-   is what keeps the key from using it.
+   is what keeps the key from using it. So don't give this user a password login or any
+   other key that isn't forced.
+
+   **Add the user to `docker`.** Docker commands talk to the Docker service through
+   `/var/run/docker.sock`. Only root and the `docker` group can use that socket, which is
+   why a user outside the group needs `sudo`. The deploy runs without `sudo`, so the
+   group is required. First check the socket belongs to the group:
+
+   ```bash
+   ls -l /var/run/docker.sock
+   ```
+
+   The owner columns should read `root docker`. If they read `root root`, create the
+   group and restart Docker:
+
+   ```bash
+   sudo groupadd docker
+   ```
+
+   ```bash
+   sudo systemctl restart docker
+   ```
+
+   Then add the user. Keep the `-a`, or `usermod` replaces the user's other groups:
+
+   ```bash
+   sudo usermod -aG docker lwtv-deploy
+   ```
+
+   A new group only takes effect at the user's next login. Log in as that user again,
+   and check this works without `sudo`:
+
+   ```bash
+   docker ps
+   ```
 
 2. **Make the checkout,** if there isn't one yet. Clone over **HTTPS**, so fetching
    needs no GitHub credentials:
@@ -301,6 +335,7 @@ Actions log was cut short.
 | `Permission denied (publickey)` | The key isn't in `authorized_keys`, or the secret is wrong. | Check the `command=` line and the secret. |
 | `…/.git/lwtv-deploy/deploy.sh: No such file or directory` | The launcher isn't installed. | Do setup step 4. |
 | `isn't set on the production environment` | A variable or the secret is missing. | Add it in the environment (section 2). |
+| `permission denied while trying to connect to the Docker daemon socket` | The deploy user isn't in the `docker` group, or it was added after its session started. | Do the `docker` group part of setup step 1. |
 | `deploy: refused: …` | Something sent a request other than `deploy <sha>`. | The workflow never does that. If you didn't, look at who did. |
 | `deploy: another deploy is running` | A deploy is already holding the lock. | Wait for it, then re-run. |
 | `deploy: superseded: …` (green) | A newer push to `production` is queued and will deploy. | Nothing to do. |
