@@ -2,7 +2,7 @@
 
 **Goal:** Build the LezWatch.TV filter app as one Laravel 13 app in Docker on Mika's server. It serves the PWA, syncs the catalogue from lezwatchtv.com, and will later host the ratings API in this same app.
 
-**Address:** `https://pwa.lezwatchtv.com` serves the app, `/api/shows` and the staff admin (under a secret path).
+**Address:** `https://pwa.lezwatchtv.com` serves the app, `/api/shows`, `/api/availability` and the staff admin (under a secret path).
 
 **Privacy rule:** the server never receives a user's filters, watched list or ratings choices. Filtering runs on the phone.
 
@@ -24,18 +24,16 @@
 - **0.0.1** (#37): the Docker skeleton, CI, the staff admin with Google sign-in, the design screens and the risk gate.
 - **0.0.2 "API Contract"** (#40): the agreed contract, the trigger levels (`low`, `med`, `high`) and the contract tests.
 - **0.0.3 "Hardening"** (#41, #42): sync retries, trusted proxies and compose healthchecks.
-- **On-device storage, #13**: [PR #43](https://github.com/LezWatch/pwa/pull/43) into `release/0.0.4`. Spec: `docs/superpowers/specs/2026-11-24-on-device-storage-design.md`.
+- **0.0.4** (#43, #48): the on-device store (#13): settings, watched list, ratings, the anonymous key, encrypted backup and the panic wipe. Spec: `docs/superpowers/specs/2026-11-24-on-device-storage-design.md`.
+- **0.0.5** (#49, #50, #51): the v2 catalogue sync. `lwtv:sync` reads `lwtv/v2/app/catalogue` and `/availability` (lwtv-underscores 8.1.0 and 8.1.1), checks each against the contract (`app/Catalogue/AppCatalogueContract.php`), skips an unchanged `data_version`, and refuses a response that shrinks sharply (`--force` accepts it once). `/api/shows` serves the contract's catalogue and `/api/availability` the availability file, both with ETags. Spec: `docs/superpowers/specs/2026-12-01-catalogue-v2-sync-design.md`.
 
 ## Next, in order
 
-- [ ] **Merge #43** after the iPhone checks in its description. Then cut the 0.0.4 release (`lwtv-release` skill).
-- [ ] **Setup screens, #3 to #6**, built against `tests/Fixtures/app/*.json` and the store's public API (`resources/js/store/index.ts`).
+- [ ] **Setup screens, #3 to #6**, built against `/api/shows` and `/api/availability` (same shape as `tests/Fixtures/app/*.json`) and the store's public API (`resources/js/store/index.ts`).
 - [ ] **Backup screens, #12.**
   - "Delete my data" calls the server delete (#19) first, with a short timeout, then `wipeEverything()`.
   - After a wipe, a tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds.
   - Known gap: if a wipe lands while `getOrCreateIdentity()` is running, the call can resolve with the key the wipe just destroyed. Nothing is saved, but a screen must not sign with that key.
-- [x] **WordPress builds** `lwtv/v2/app/catalogue` and `/availability` (lwtv-underscores#755) from the agreed contract. Shipped in lwtv-underscores 8.1.0 (#784) and 8.1.1 (#788, nginx cache purge). On 2026-12-01 both production routes passed `tests/Support/AppCatalogueContract.php` with no violations: 2,296 shows, and `?schema=2` returns 400.
-- [ ] **A v2 `CatalogueSource`** for those routes, with a wider `shows` table and `/api/shows`. The live routes are ready, so it can sync from them now (catalogue about 0.9 MB, availability about 2.4 MB).
 - [ ] **Results, filters and show detail screens, #7 to #9.**
   - Empty-state suggestions (B3) are computed on the phone, by testing each loosening of the filters.
 - [ ] **The ratings service, #15 to #19**, whenever. It signs with the anonymous key from #13.
@@ -43,7 +41,15 @@
 ## Server and ops chores
 
 - [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
-- [ ] **`git pull` the main checkout** at `/Users/ipstenu/Development/lezwatch/pwa`, so its `compose.yaml` has the healthchecks.
+- [ ] **Deploy 0.0.5:** run `php artisan migrate`, then `php artisan lwtv:sync`. The existing v1 rows are updated in place. Then check that `/api/shows` and `/api/availability` answer `304` to their own `ETag`.
+
+## Known gaps (from the 0.0.5 review, not scheduled)
+
+- An empty dictionary in a field WordPress adds later is served as `[]`, not `{}` (`SnapshotBody` knows only schema 1's dictionaries).
+- A fix to `SnapshotBody` reaches stored files only when WordPress's `data_version` next changes.
+- A run that stored a new catalogue and then failed on availability reports only the failure.
+- Every API request, even a 304, reads the whole stored file from SQLite.
+- A comma or leading quote in a `data_version` would break ETag matching. WordPress sends hex today.
 
 ## Open questions
 
@@ -63,10 +69,12 @@ The `lezwatch-agents` App (`docs/plans/2026-11-24-agent-github-app.md`) would cl
 **Releases:**
 - Cut `release/x.y.z` from `production` and PR work into it. Release branches require no checks.
 - Run the `lwtv-release` skill on the release branch.
+- If a Dependabot PR merges into `production` while a release is open, the release's `package-lock.json` conflicts. Merge `production` into the release branch, keep production's lockfile, and run `npm version <x.y.z> --no-git-tag-version --allow-same-version` to put the version back.
 - Mika adds `human-reviewed` and merges.
 - Milestones: the title is the version, and the description is a short name ("API Contract", "Hardening").
 
 **Tests:**
+- The sync runs fine on the host against the live routes with a throwaway database: `DB_CONNECTION=sqlite DB_DATABASE=<scratch>.sqlite php artisan migrate --force && … php artisan lwtv:sync`. It only reads from lezwatchtv.com.
 - Run tests on the host only, never inside the app container.
 - Don't run `npm run build`: it rebuilds Docker. Use `npm run build:assets`, `npm test` and `npm run typecheck`.
 - A stale `vendor/` in a worktree fails the admin tests. Run `composer install` before trusting a red run.
