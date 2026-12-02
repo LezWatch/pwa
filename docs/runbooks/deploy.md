@@ -1,0 +1,476 @@
+# Deploy runbook
+
+When a PR merges into `production` and CI passes on it, GitHub deploys that commit to
+the server at `https://pwa.lezwatchtv.com`. If the new version fails its check, the
+server puts the old one back by itself. This page covers setting that up, deploying
+or rolling back by hand, and fixing it when it goes wrong.
+
+**Jump to:**
+
+* [How it works](#1-how-it-works) ·
+* [One-time setup](#2-one-time-setup) ·
+* [The first deploy](#3-the-first-deploy) ·
+* [Deploy by hand](#4-deploy-by-hand) ·
+* [Roll back by hand](#5-roll-back-by-hand) ·
+* [Troubleshooting](#6-troubleshooting-by-symptom) ·
+* [Rotate the deploy key](#7-rotate-the-deploy-key) ·
+* [What a leaked key can do](#8-what-a-leaked-key-can-do)
+
+Design: `docs/superpowers/specs/2026-12-02-auto-deploy-design.md`.
+
+---
+
+## 1. How it works
+
+**The pieces:**
+
+* **`.github/workflows/deploy.yml`** runs after **CI** passes on a push to
+  `production`, or when you start it by hand from the Actions tab. It connects to the
+  server over SSH and sends `deploy <sha>`.
+* **The deploy key** can't open a shell. Its `authorized_keys` line forces the
+  **launcher**, `.git/lwtv-deploy/deploy.sh --ssh`, which accepts nothing but
+  `deploy <sha>` for the tip of `production`.
+  * The launcher is a copy of `scripts/deploy.sh` that lives inside `.git`, so no
+    checkout can delete it. Each good deploy refreshes it.
+  * It fetches the code itself, from the public repo.
+* **The deploy runs detached** from the SSH session. It writes to
+  `.git/lwtv-deploy/runs/<time>-<pid>.log`, and the session follows that log into the
+  Actions log. So a dropped connection or a cancelled job can't stop it halfway
+  through a build or a rollback. The last 20 run logs are kept.
+
+**What a deploy does, in order:**
+
+1. Take a lock and fetch `production`.
+2. Skip the commit if it's no longer the tip. A newer push is already queued.
+3. Refuse a checkout with local changes.
+4. Record what's running and tag its images `:pending`. If the database can't be
+   read, stop here.
+5. Check out the new commit, and run that commit's copy of the script.
+6. `docker compose -f compose.yaml build`. The old version keeps serving while it
+   builds.
+7. Back up the database to `database/data/backups/pre-<sha>.sqlite` on the volume.
+   The newest five are kept.
+8. **The switch.** `:pending` becomes `:previous`, the rollback target.
+9. `up -d`, wait for `app` and `web` to be healthy, run `migrate --force`, then
+   `lwtv:sync`.
+10. Run the smoke check against `http://127.0.0.1:${APP_PORT}`: `/up` answers 200,
+    then `/api/shows` answers 200, then 304 to its own ETag.
+11. **If any of steps 9–10 fails, roll back:**
+    * Stop the stack.
+    * Restore the database if the deploy ran new migrations, or if the migrations
+      can't be read.
+    * Check out the previous commit, and retag `:previous` as `:latest`.
+    * Start the stack and check it again.
+
+    The job goes red either way.
+
+**If step 6 or 7 fails,** nothing has restarted. The script puts the `:latest` tags and
+the checkout back, and the rollback target stays what it was.
+
+The workflow then checks `https://pwa.lezwatchtv.com/up` from GitHub. That covers the
+host nginx and TLS. If only that check fails, the job goes red, but nothing is
+rolled back.
+
+**Expect about 30–90 seconds of 502s** while `app` restarts. Its healthcheck polls every
+30 seconds, and `web` waits for it.
+
+**The script's record** is in `.git/lwtv-deploy/state`:
+
+* `current`: what's deployed.
+* `previous`: what a rollback brings back, with `previous_migrations` and
+  `previous_images`.
+* `pending_*`: the same values for the deploy in progress.
+
+**Exit codes:**
+
+* **0:** deployed, healthy, or superseded.
+* **1:** the deploy failed. It was rolled back where that was possible.
+* **2:** refused before anything changed.
+
+## 2. One-time setup
+
+Do this before the 0.0.6 release merges. That merge is the first automatic deploy. If
+any of this is missing, the job fails at its first SSH step, and the server is untouched.
+
+### On the server
+
+1. **Pick the deploy user.** It's the account that owns the checkout and can run Docker
+   (it must be in the `docker` group).
+
+   It can be your existing user with a separate key, or a dedicated `lwtv-deploy` user.
+   For a dedicated user: create it, add it to `docker`, and make it the owner of the
+   checkout (`chown -R lwtv-deploy: <checkout>`).
+
+   Either way, membership of `docker` is effectively root on the box. The forced command
+   is what keeps the key from using it. So don't give this user a password login or any
+   other key that isn't forced.
+
+   **Add the user to `docker`.** Docker commands talk to the Docker service through
+   `/var/run/docker.sock`. Only root and the `docker` group can use that socket, which is
+   why a user outside the group needs `sudo`. The deploy runs without `sudo`, so the
+   group is required. First check the socket belongs to the group:
+
+   ```bash
+   ls -l /var/run/docker.sock
+   ```
+
+   The owner columns should read `root docker`. If they read `root root`, there are two
+   possible causes.
+
+   **The `docker` group didn't exist when Docker started.** Create it, then restart
+   both Docker units. `docker.socket` owns the socket, so restarting `docker` alone can
+   leave it as it was:
+
+   ```bash
+   sudo groupadd docker
+   ```
+
+   ```bash
+   sudo systemctl restart docker.socket docker
+   ```
+
+   **An override sets the group back to `root`.** Still `root root` after the restart?
+   Look at every file systemd reads for the socket:
+
+   ```bash
+   systemctl cat docker.socket
+   ```
+
+   The last `SocketGroup=` line wins. On the DreamHost server,
+   `/etc/systemd/system/docker.socket.d/override.conf` sets `SocketGroup=root`, so only
+   root can use Docker. DreamHost has confirmed it's fine to change. Don't edit their
+   file. Add a drop-in that sorts after it, so it wins and survives if theirs is
+   rewritten:
+
+   ```bash
+   printf '[Socket]\nSocketGroup=docker\n' | sudo tee /etc/systemd/system/docker.socket.d/zz-docker-group.conf
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload && sudo systemctl restart docker.socket docker
+   ```
+
+   Restarting Docker restarts every container on the server. Then check
+   `ls -l /var/run/docker.sock` reads `root docker`.
+
+   Then add the user. Keep the `-a`, or `usermod` replaces the user's other groups:
+
+   ```bash
+   sudo usermod -aG docker lwtv-deploy
+   ```
+
+   A new group only takes effect at the user's next login. Log in as that user again,
+   and check this works without `sudo`:
+
+   ```bash
+   docker ps
+   ```
+
+2. **Make the checkout,** if there isn't one yet. Clone over **HTTPS**, so fetching
+   needs no GitHub credentials:
+
+   ```bash
+   git clone --branch production https://github.com/LezWatch/pwa.git /path/to/pwa
+   ```
+
+   Then follow the README's "Run on a server" steps 1–2: create `.env`, set `APP_KEY`,
+   and put the Google key in `secrets/` if the admin needs it.
+
+   **Don't skip `APP_KEY`.** Without it, the public site and the API still work, but
+   the admin answers 500, because only the admin uses encrypted cookies. Set it once
+   and keep a copy. Changing it later signs out everyone using the admin. Nothing else in the
+   checkout should be edited by hand. The deploy refuses a working tree with local
+   changes.
+
+3. **Check the tools are there.** `flock` comes with util-linux, and `setsid` should
+   be there too. Both should be on any Debian or Ubuntu install:
+
+   ```bash
+   command -v flock setsid git docker curl
+   ```
+
+4. **Install the launcher.** Before 0.0.6 merges, `production` doesn't have the
+   script yet, so take it from the release branch. Run this as the deploy user, in the
+   checkout:
+
+   ```bash
+   git fetch origin release/0.0.6 && git show FETCH_HEAD:scripts/deploy.sh > /tmp/lwtv-deploy.sh
+   ```
+
+   ```bash
+   DEPLOY_DIR="$PWD" bash /tmp/lwtv-deploy.sh install && rm /tmp/lwtv-deploy.sh
+   ```
+
+   It prints `deploy: launcher installed at /path/to/pwa/.git/lwtv-deploy/deploy.sh`.
+   After 0.0.6, `scripts/deploy.sh install` does the same thing, and every good deploy
+   refreshes it anyway.
+
+5. **Make the key,** on any machine:
+
+   ```bash
+   ssh-keygen -t ed25519 -N '' -C lwtv-pwa-deploy -f lwtv-pwa-deploy
+   ```
+
+   Add one line to the deploy user's `~/.ssh/authorized_keys`. It's all one line, with
+   your checkout path and the contents of `lwtv-pwa-deploy.pub`:
+
+   ```text
+   command="/path/to/pwa/.git/lwtv-deploy/deploy.sh --ssh",restrict ssh-ed25519 AAAA… lwtv-pwa-deploy
+   ```
+
+   `restrict` turns off port, agent and X11 forwarding and the terminal. Keep the
+   private half, `lwtv-pwa-deploy`, until GitHub has it (below).
+
+6. **Get the host key line** that GitHub will pin:
+
+   ```bash
+   ssh-keyscan -p 22 <server-host> 2>/dev/null | grep ed25519
+   ```
+
+7. **Let GitHub's runners reach SSH.** In the DreamHost firewall, allow SSH on the
+   deploy port from anywhere. GitHub's runners connect from a large and changing set
+   of addresses, so an allowlist won't hold. Key-only login is what protects the port,
+   so check `PasswordAuthentication no` is set in `sshd_config`.
+
+8. **Put the host nginx in front.** The stack only listens on `127.0.0.1:${APP_PORT}`
+   (8069 unless `.env` says otherwise). The host nginx handles the domain and TLS, and
+   passes requests on.
+
+   First check nothing else on the server is using the port:
+
+   ```bash
+   ss -ltn | grep 8069
+   ```
+
+   If that prints anything, pick a free port, set `APP_PORT` in the checkout's `.env`,
+   and use that port below. The deploy's smoke check reads `APP_PORT` from `.env`.
+
+   Create `/etc/nginx/sites-available/pwa.lezwatchtv.com`, with HTTP only. Certbot adds
+   the TLS lines and the redirect to HTTPS in the next step:
+
+   ```nginx
+   server {
+       listen 80;
+       listen [::]:80;
+       server_name pwa.lezwatchtv.com;
+
+       location / {
+           proxy_pass http://127.0.0.1:8069;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+   ```
+
+   The two `X-Forwarded-*` lines are the ones that matter. They let Laravel see the
+   visitor's real address, and that the request came in over HTTPS. It believes them
+   only from private addresses, so they can't be faked from outside. It takes the host
+   name from `APP_URL` and ignores forwarded host headers.
+
+   Don't turn on gzip or caching for this site. The app's own nginx already sends the
+   cache headers and ETags. nginx gzipping a proxied response weakens its ETag, and the
+   API's 304s haven't been tested with weak ETags. Proxied responses aren't gzipped
+   unless `gzip_proxied` is set somewhere, so leave that off.
+
+   Turn the site on, check the config, and reload:
+
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/pwa.lezwatchtv.com /etc/nginx/sites-enabled/
+   ```
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   Then get the certificate. Certbot edits the site file to add TLS and the redirect,
+   and renews the certificate on its own:
+
+   ```bash
+   sudo certbot --nginx -d pwa.lezwatchtv.com
+   ```
+
+   The DNS for `pwa.lezwatchtv.com` must already point at the server, or certbot can't
+   verify it. Until the first deploy, the site answers 502. That's expected.
+
+### In GitHub
+
+In **Settings → Environments → New environment**, create **`production`**:
+
+* **Deployment branches and tags:** "Selected branches", with only `production`.
+* **Required reviewers:** none. The merge after `human-reviewed` is the approval.
+* **Environment secret:** `DEPLOY_SSH_KEY`, the whole private key file
+  `lwtv-pwa-deploy`.
+* **Environment variables:**
+
+  | Name | Value |
+  |---|---|
+  | `DEPLOY_HOST` | the server's hostname |
+  | `DEPLOY_USER` | the deploy user |
+  | `DEPLOY_PORT` | the SSH port (`22` if unset) |
+  | `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from step 6 |
+
+### Test the key, then delete the local copy
+
+From the machine with the private key, offering **only** that key:
+
+```bash
+ssh -i lwtv-pwa-deploy -o IdentitiesOnly=yes -p 22 <user>@<server-host> "hello"
+```
+
+It should print `deploy: refused: the deploy key only runs "deploy <40-character sha>"`
+and exit 2.
+
+If you get a shell instead, the `command=` line isn't being applied to this key.
+Without `IdentitiesOnly=yes`, your own agent key could log in first, which would look
+the same.
+
+Once it refuses as it should, delete the local private key. GitHub has the only copy
+now.
+
+## 3. The first deploy
+
+The first deploy is the 0.0.6 release merge. It ships 0.0.5 and 0.0.6 together.
+
+* **The build is slow the first time.** It pulls the PHP, Composer, Node and nginx
+  images, and runs `npm ci`.
+* **The first sync is required.** `/api/shows` answers 503 `not_synced` until
+  `lwtv:sync` succeeds, so the smoke check also tests that the server can reach
+  `lezwatchtv.com`.
+* **A stack you set up by hand counts as the previous version.** If a stack is already
+  running from an older checkout, a failed deploy rolls back to it. The launcher
+  survives, even though that older commit has no `scripts/deploy.sh`.
+* **If no stack was running,** there's nothing to roll back to. A failure stops the
+  stack, leaves the checkout on the failed commit so you can look, and exits 1.
+
+Watch it in the Actions tab, under **Deploy**. Or run it on the server yourself
+(section 4), and the workflow's later run will only check health.
+
+## 4. Deploy by hand
+
+On the server, as the deploy user, in the checkout. Use the launcher: it's there even
+when the checked-out commit predates `scripts/deploy.sh`.
+
+```bash
+.git/lwtv-deploy/deploy.sh deploy
+```
+
+That deploys the tip of `origin/production`, with the same steps and rollback as the
+automatic deploy, and prints straight to your terminal. Running it again on the
+version that's already deployed only runs the sync and the smoke check, which makes it
+a cheap health check.
+
+To re-run the workflow instead, use **Actions → Deploy → Run workflow** on
+`production`. A manual run refuses a commit whose CI hasn't passed.
+
+### Pin an older production commit
+
+```bash
+.git/lwtv-deploy/deploy.sh deploy <sha> --force-sha
+```
+
+* The commit must be on `production`.
+* It refuses if the database has migrations that commit doesn't ship. Old code on a
+  newer schema is how data gets corrupted. Restore a backup from before those
+  migrations first (below), then pin.
+* The next merge into `production` deploys the tip again, as usual.
+
+## 5. Roll back by hand
+
+```bash
+.git/lwtv-deploy/deploy.sh rollback
+```
+
+This undoes the last deploy. It puts back the previous commit and images, and the
+pre-deploy database if that deploy ran migrations, then runs the smoke check.
+
+* It keeps only one step back. To go further, pin a commit (section 4).
+* A deploy that failed before the switch (a broken build or backup) doesn't use up
+  that step. A rollback still goes to the version before the last good deploy.
+
+### Restore a database backup by hand
+
+The backups are on the `lwtv-data` volume. List them:
+
+```bash
+docker compose -f compose.yaml run --rm --no-deps -T -u www-data --entrypoint ls app -l /var/www/html/database/data/backups
+```
+
+Stop the stack, then copy one into place. Do it as `www-data`, and remove the WAL files
+first:
+
+```bash
+docker compose -f compose.yaml stop app web scheduler
+```
+
+```bash
+docker compose -f compose.yaml run --rm --no-deps -T -u www-data --entrypoint sh app -c 'd=/var/www/html/database/data; rm -f "$d/database.sqlite-wal" "$d/database.sqlite-shm"; cp "$d/backups/pre-<sha>.sqlite" "$d/database.sqlite"'
+```
+
+Then pin the commit that matches that schema (section 4), or start the stack again with
+`docker compose -f compose.yaml up -d`.
+
+**Always pass `-u www-data` and `--entrypoint`.**
+
+* Without `-u www-data`, root ends up owning the database or its WAL files, and the app
+  fails with "readonly database".
+* Without `--entrypoint`, the image's entrypoint runs and migrates the database before
+  your command does.
+
+## 6. Troubleshooting by symptom
+
+Every run's full log is in `.git/lwtv-deploy/runs/` on the server, even when the
+Actions log was cut short.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `Host key verification failed` | `DEPLOY_KNOWN_HOSTS` doesn't match the server. | If you changed the server's host key on purpose, redo step 6 of the setup. If you didn't, stop and find out why. |
+| `Permission denied (publickey)` | The key isn't in `authorized_keys`, or the secret is wrong. | Check the `command=` line and the secret. |
+| `…/.git/lwtv-deploy/deploy.sh: No such file or directory` | The launcher isn't installed. | Do setup step 4. |
+| `isn't set on the production environment` | A variable or the secret is missing. | Add it in the environment (section 2). |
+| `permission denied while trying to connect to the docker …` | The deploy user isn't in the `docker` group, it joined after its session started, or the socket's group isn't `docker`. | Run `id` (it should list `docker`) and `ls -l /var/run/docker.sock` (it should read `root docker`), then do the `docker` group part of setup step 1. |
+| `deploy: refused: …` | Something sent a request other than `deploy <sha>`. | The workflow never does that. If you didn't, look at who did. |
+| `deploy: another deploy is running` | A deploy is already holding the lock. | Wait for it, then re-run. |
+| `deploy: superseded: …` (green) | A newer push to `production` is queued and will deploy. | Nothing to do. |
+| `deploy: working tree is not clean` | Someone edited files in the checkout. | Run `git status` on the server, and move the changes out. `.env` and `secrets/` are ignored and fine. |
+| `deploy: couldn't read the database's migrations; nothing changed` | The app image couldn't be run to read the database. | Run `docker compose -f compose.yaml ps` and `logs app`. Nothing was touched. |
+| `deploy: build failed; the running version was not touched` | The image build broke. | The old version still serves. Fix it in a PR. |
+| `deploy: not healthy after 180s` | `app` or `web` never became healthy. It rolled back. | Run `docker compose -f compose.yaml logs app web`. |
+| `deploy: smoke check: …` | The new version answered wrongly. It rolled back. | The line says which request failed. A 503 on `/api/shows` means no sync has succeeded yet. |
+| `deploy: the backup pre-<sha>.sqlite is missing or unreadable` | It couldn't roll back the schema, so it left the failed version running rather than take the site down. | Restore a backup by hand and pin (sections 4 and 5), or fix forward. |
+| `deploy: first deploy failed; nothing to roll back to` | The first deploy failed, so the stack is stopped. | Look at the logs, fix it, and run `.git/lwtv-deploy/deploy.sh deploy`. |
+| `deploy: the previous version … did not come back healthy` | The rollback itself failed. | The site is down. Look now: run `docker compose -f compose.yaml ps` and `logs`. |
+| `deploy: the deploy process … ended without a result` | The detached deploy died, for example after a reboot. | Read its run log, then deploy again. |
+| `CI hasn't passed on <sha>` | A manual run was started on a red or unfinished commit. | Wait for CI, or fix it. |
+| The admin answers 500, but the public site works | Most likely `APP_KEY` isn't set. | Check `.env`, then run `docker compose -f compose.yaml up -d --force-recreate app`. The real error is in `storage/logs/laravel.log` inside `app`. |
+| Red **Public check**, green **Deploy** | The app is up on 127.0.0.1, but the public URL fails. | Check the host nginx, TLS and DNS (setup step 8). `sudo nginx -t` and `sudo certbot certificates` are good first checks. |
+
+## 7. Rotate the deploy key
+
+1. Make a new key (setup step 5) and add its `authorized_keys` line next to the old one.
+2. Replace `DEPLOY_SSH_KEY` in the `production` environment.
+3. Run **Actions → Deploy → Run workflow**. A deploy of what's already running is only
+   a health check.
+4. Delete the old line from `authorized_keys`.
+
+## 8. What a leaked key can do
+
+With the private key, someone can:
+
+* Make the server deploy the current tip of `production`. The code there is public
+  and merged, but the server doesn't check CI, so it could be a tip whose CI failed.
+* Do that over and over. When the tip fails its smoke check, each attempt costs a
+  build, 30–90 seconds of 502s, a rollback, and possibly a database restore.
+* When the tip is already running, all they get is a health check.
+
+They can't:
+
+* Get a shell, forward ports, or run any other command. The forced command and
+  `restrict` prevent that.
+* Choose what gets deployed. The server fetches `production` itself and refuses any
+  other commit over SSH.
+* Pin an older commit or roll back. `--force-sha` and `rollback` only work on the
+  server.
+
+If the key leaks, delete its `authorized_keys` line first, then rotate it (section 7).

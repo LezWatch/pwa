@@ -88,6 +88,10 @@ outside URL, and only `resources/js/app/data.ts` may make requests.
 
 No PHP is needed on the host; everything runs in the containers.
 
+These steps are the first install. After that, merges into `production` deploy
+themselves, and [docs/runbooks/deploy.md](docs/runbooks/deploy.md) covers the
+setup, deploying or rolling back by hand, and what to do when a deploy fails.
+
 1. Copy `.env.example` to `.env` and keep its production defaults:
    `APP_ENV=production`, `APP_DEBUG=false`,
    `LWTV_API_URL=https://lezwatchtv.com`, `LWTV_API_VERIFY_TLS=true`.
@@ -126,6 +130,9 @@ scheme, so Laravel sees the real IP and knows the request was HTTPS:
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
+
+The whole server block, with certbot for TLS, is in `docs/runbooks/deploy.md`
+(setup step 8).
 
 Laravel believes those headers only from private addresses (Docker's bridge
 gateway), never from the public internet. `TRUSTED_PROXIES` in `.env` narrows
