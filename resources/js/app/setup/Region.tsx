@@ -4,6 +4,7 @@ import { loadAvailability, OfflineError } from '../data';
 import { Alert, Field } from '../design';
 import { useReport } from '../errors';
 import { navigate } from '../router';
+import { RestoreSheet } from './RestoreSheet';
 import type { Availability } from '../types';
 import { ToggleTile } from '../ui/ToggleTile';
 import { cleanServices, defaultRegion, letterMarks, regionOptions, serviceGrid } from './logic';
@@ -15,6 +16,7 @@ interface Loaded {
     availability: Availability;
     region: string | null;
     services: string[];
+    setupComplete: boolean;
 }
 
 export function Region() {
@@ -24,6 +26,7 @@ export function Region() {
     const [region, setRegion] = useState<string | null>(null);
     const [picked, setPicked] = useState<string[]>([]);
     const [showAll, setShowAll] = useState(false);
+    const [restoring, setRestoring] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -34,7 +37,7 @@ export function Region() {
             const initial = saved ?? defaultRegion(data, navigator.language);
             const services = cleanServices(settings.services, data, initial);
             if (!live) return;
-            setLoaded({ availability: data, region: initial, services });
+            setLoaded({ availability: data, region: initial, services, setupComplete: settings.setupComplete });
             setRegion(initial);
             setPicked(services);
             // A saved pick outside the region's own list needs its tile visible.
@@ -95,7 +98,11 @@ export function Region() {
             onContinue={save}
             continueDisabled={region === null}
         >
-            {/* Task 7 adds the "Have a backup? Restore it" link here, under the intro. */}
+            {loaded?.setupComplete === false ? (
+                <button type="button" className="lw-app-linkbtn" onClick={() => setRestoring(true)}>
+                    Have a backup? Restore it
+                </button>
+            ) : null}
             <Field
                 id="region"
                 label="Country"
@@ -135,6 +142,7 @@ export function Region() {
             <p className="lw-app-small">
                 <a href={availability.attribution.url}>{availability.attribution.text}</a>
             </p>
+            {restoring ? <RestoreSheet onClose={() => setRestoring(false)} /> : null}
         </SetupLayout>
     );
 }
