@@ -145,3 +145,28 @@ it('shows the offline alert when nothing is cached', async () => {
     ).toBeTruthy();
     expect(report).not.toHaveBeenCalled();
 });
+
+it('drops a rest-only pick on a country change, even with Show all open', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
+    await userEvent.click(tile('BBC iPlayer'));
+    await userEvent.click(tile('Netflix'));
+    // GB lists bbc-iplayer; use a region that does not: go GB then back to US.
+    await userEvent.selectOptions(await country(), 'United Kingdom');
+    expect(tile('BBC iPlayer').getAttribute('aria-pressed')).toBe('true');
+    await userEvent.selectOptions(await country(), 'United States');
+    expect(tile('Netflix').getAttribute('aria-pressed')).toBe('true');
+    expect(tile('BBC iPlayer').getAttribute('aria-pressed')).toBe('false');
+    await userEvent.click(cont());
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/2'));
+    expect((await getSettings()).services).toEqual(['netflix']);
+});
+
+it('on reload keeps a saved rest-only service pressed with Show all open', async () => {
+    await saveSettings({ region: 'US', services: ['bbc-iplayer'] });
+    render(<Region />);
+    await country();
+    expect(tile('BBC iPlayer').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
+});

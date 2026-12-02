@@ -73,8 +73,8 @@ export function Region() {
         setRegion(code);
         if (!code) return;
         const next = serviceGrid(availability, code);
-        const allowed = new Set([...next.grid, ...(showAll ? next.rest : [])]);
-        setPicked((p) => p.filter((s) => allowed.has(s)));
+        // A country change keeps only picks in the new region's own list, even with "Show all" open.
+        setPicked((p) => p.filter((s) => next.grid.includes(s)));
     };
 
     const toggle = (slug: string) =>
