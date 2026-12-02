@@ -26,11 +26,11 @@
 - **0.0.3 "Hardening"** (#41, #42): sync retries, trusted proxies and compose healthchecks.
 - **0.0.4** (#43, #48): the on-device store (#13): settings, watched list, ratings, the anonymous key, encrypted backup and the panic wipe. Spec: `docs/superpowers/specs/2026-11-24-on-device-storage-design.md`.
 - **0.0.5** (#49, #50, #51): the v2 catalogue sync. `lwtv:sync` reads `lwtv/v2/app/catalogue` and `/availability` (lwtv-underscores 8.1.0 and 8.1.1), checks each against the contract (`app/Catalogue/AppCatalogueContract.php`), skips an unchanged `data_version`, and refuses a response that shrinks sharply (`--force` accepts it once). `/api/shows` serves the contract's catalogue and `/api/availability` the availability file, both with ETags. Spec: `docs/superpowers/specs/2026-12-01-catalogue-v2-sync-design.md`.
+- **0.0.6** (#53): the app shell and setup screens #3 to #6. The React app at `/`, built in a Node stage of the images, with the manifest, the offline service worker (`docs/runbooks/service-worker.md`), the update prompt, the install prompt and restore from backup. Spec: `docs/superpowers/specs/2026-12-02-app-shell-and-setup-design.md`.
+  - Still to do before production: the iPhone checks (does an installed app keep the choices made in Safari?) and a dry run of the service-worker kill switch.
 
 ## Next, in order
 
-- [ ] **App shell**, built in a Node stage of the images: the React app at `/`, the manifest, the offline service worker (`docs/runbooks/service-worker.md`) and the update prompt. The setup screens below sit inside it. Spec: `docs/superpowers/specs/2026-12-02-app-shell-and-setup-design.md`.
-- [ ] **Setup screens, #3 to #6**, built against `/api/shows` and `/api/availability` (same shape as `tests/Fixtures/app/*.json`) and the store's public API (`resources/js/store/index.ts`).
 - [ ] **Backup screens, #12.**
   - "Delete my data" calls the server delete (#19) first, with a short timeout, then `wipeEverything()`.
   - After a wipe, a tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds.
@@ -42,8 +42,11 @@
 ## Server and ops chores
 
 - [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
+- [ ] **Nothing is in production yet.** The first deploy is 0.0.5 and 0.0.6 together.
 - [ ] **Deploy setup, before the 0.0.6 release merges:** the server key, `authorized_keys` line, firewall and the `production` environment (`docs/runbooks/deploy.md`, section 2). That merge is the first automatic deploy, of 0.0.5 and 0.0.6 together.
-- [ ] **Deploy 0.0.5:** the deploy runs `migrate` and `lwtv:sync` and checks `/api/shows` for 200, then `304` to its own `ETag`. Check `/api/availability` the same way by hand afterwards.
+- [ ] **Deploy 0.0.5:** run `php artisan migrate`, then `php artisan lwtv:sync`. The existing v1 rows are updated in place. Then check that `/api/shows` and `/api/availability` answer `304` to their own `ETag`.
+- [ ] **Deploy 0.0.6:** rebuild the images (the Node stage builds the app's assets), then open `/` on an iPhone and run the checks listed under 0.0.6 above.
+- [ ] **Automated deploy from GitHub:** a merge to `production` updates the server and runs the commands below. There's no workflow for this yet; the steps are manual, from the README ("Run on a server").
 
 ## Known gaps (from the 0.0.5 review, not scheduled)
 
