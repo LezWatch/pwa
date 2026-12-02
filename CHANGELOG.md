@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/api/shows` now returns the catalogue in the agreed contract's shape, with term dictionaries and full show records.
 - Say in the sync summary when a route was unchanged, and show each run's route versions in the admin sync log.
 - Use `https://pwa.lezwatchtv.com` as the app's address.
+- Update Vite to 8.4.0.
 
 ## [0.0.4] - 2026-12-01
 
