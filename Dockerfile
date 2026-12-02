@@ -8,6 +8,14 @@ RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-in
 COPY . .
 RUN composer dump-autoload --no-dev --optimize --classmap-authoritative
 
+# --- Front-end assets (Vite build) --------------------------------------------
+FROM node:22-bookworm-slim AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build:assets
+
 # --- PHP-FPM application ------------------------------------------------------
 FROM php:8.6-fpm-bookworm AS app
 
@@ -19,6 +27,8 @@ RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 WORKDIR /var/www/html
 COPY --chown=www-data:www-data . .
 COPY --from=vendor --chown=www-data:www-data /app/vendor ./vendor
+# The same build the web image serves; /sw.js lists its files from manifest.json.
+COPY --from=assets --chown=www-data:www-data /app/public/build ./public/build
 
 # SQLite lives on a named volume mounted here; Docker copies this directory's
 # ownership into a fresh volume, so the database is writable by www-data.
@@ -35,3 +45,4 @@ CMD ["php-fpm"]
 FROM nginx:1.31-alpine AS web
 COPY docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY public /var/www/html/public
+COPY --from=assets /app/public/build /var/www/html/public/build

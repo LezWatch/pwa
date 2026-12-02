@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState } from 'react';
+import { getSettings, onWiped, StoreWipedError, type Settings } from '../store';
+import { Alert, Button } from './design';
+import { ReportContext } from './errors';
+import { reload } from './reload';
+import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
+import { Home } from './screens/Home';
+import { Setup } from './screens/Setup';
+
+/*
+ * Contract for screens: call `saveSettings(patch)`, then `navigate(next)`.
+ * App keeps each read of the settings together with the route it was read
+ * for. It only resolves redirects once the settings were read after the
+ * latest navigation; until then it renders nothing, so stale settings never
+ * cause a redirect or a flash of the wrong screen. A redirect is a replacing
+ * `navigate`, so the route state follows the URL and the settings are read
+ * again for the step the person lands on.
+ */
+interface Read {
+    route: Route;
+    settings: Settings;
+}
+
+export function App() {
+    const route = useRoute();
+    const path = routePath(route);
+    const [read, setRead] = useState<Read | null>(null);
+    const [error, setError] = useState<Error | null>(null);
+    const [attempt, setAttempt] = useState(0);
+
+    const report = useCallback((e: unknown) => {
+        if (e instanceof StoreWipedError) {
+            reload();
+            return;
+        }
+        setError(e instanceof Error ? e : new Error(String(e)));
+    }, []);
+
+    useEffect(() => onWiped(reload), []);
+
+    // Re-read on every navigation, so each screen starts from what was saved.
+    useEffect(() => {
+        let live = true;
+        const forRoute = parseRoute(path) ?? { name: 'home' as const };
+        getSettings().then(
+            (settings) => live && setRead({ route: forRoute, settings }),
+            (e) => live && report(e),
+        );
+        return () => {
+            live = false;
+        };
+    }, [path, attempt, report]);
+
+    const fresh = read !== null && routePath(read.route) === path;
+    const resolved = read ? resolveRoute(read.route, read.settings) : null;
+    const resolvedPath = resolved ? routePath(resolved) : null;
+    useEffect(() => {
+        if (!fresh || resolvedPath === null || resolvedPath === location.pathname) return;
+        const target = parseRoute(resolvedPath);
+        if (target) navigate(target, { replace: true });
+    }, [fresh, resolvedPath]);
+
+    if (error) {
+        return (
+            <main>
+                <Alert tone="danger" label="Something went wrong">
+                    Something went wrong. Try again.
+                </Alert>
+                <Button
+                    onClick={() => {
+                        setError(null);
+                        setAttempt((n) => n + 1);
+                    }}
+                >
+                    Try again
+                </Button>
+            </main>
+        );
+    }
+    // A pending redirect renders nothing too: the screen waits for the read of the route it lands on.
+    if (!read || !resolved || !fresh || resolvedPath !== path) return null;
+
+    return (
+        <ReportContext.Provider value={report}>
+            {resolved.name === 'home' ? (
+                <Home key={attempt} settings={read.settings} />
+            ) : (
+                <Setup key={attempt} step={resolved.step} />
+            )}
+        </ReportContext.Provider>
+    );
+}

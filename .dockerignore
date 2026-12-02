@@ -13,7 +13,9 @@ storage/framework/cache/data/*
 storage/framework/sessions/*
 storage/framework/views/*
 tests
-docs
+docs/*
+!docs/design/system
+public/build
 compose*.yaml
 Dockerfile
 bootstrap/cache/*.php
