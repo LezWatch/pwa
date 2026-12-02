@@ -20,6 +20,8 @@ class PublicCookiesTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
+
         // The API routes answer 503 until a sync has stored something.
         $this->fakeSource();
         app(CatalogueSync::class)->run('cli');
@@ -29,6 +31,7 @@ class PublicCookiesTest extends TestCase
     {
         return [
             'home' => ['/'],
+            'setup' => ['/setup/1'],
             'api' => ['/api/shows'],
             'availability' => ['/api/availability'],
             'health' => ['/up'],

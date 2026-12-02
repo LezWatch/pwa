@@ -1,6 +1,7 @@
 <?php
 
-use App\Http\Controllers\ShowController;
+use App\Http\Controllers\AppShellController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', [ShowController::class, 'page']);
+Route::get('/', AppShellController::class);
+Route::get('/setup/{step}', AppShellController::class)->whereIn('step', ['1', '2', '3', '4']);

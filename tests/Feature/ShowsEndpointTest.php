@@ -99,21 +99,12 @@ class ShowsEndpointTest extends TestCase
         $this->assertFalse($response->headers->has('Set-Cookie'));
     }
 
-    public function test_home_lists_show_titles(): void
+    public function test_home_serves_the_app_shell(): void
     {
-        $this->show(1, 'Alpha', true);
-        $this->show(2, 'Beta');
+        $this->withoutVite();
 
         $this->get('/')
             ->assertOk()
-            ->assertSeeInOrder(['Alpha', 'On air', 'Beta'])
-            ->assertSee('href="https://lwtv.local/show/alpha/"', escape: false);
-    }
-
-    public function test_home_explains_when_empty(): void
-    {
-        $this->get('/')
-            ->assertOk()
-            ->assertSee('No shows yet. Run php artisan lwtv:sync.');
+            ->assertSee('id="app"', escape: false);
     }
 }
