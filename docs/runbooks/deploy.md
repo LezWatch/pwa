@@ -228,6 +228,68 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    of addresses, so an allowlist won't hold. Key-only login is what protects the port,
    so check `PasswordAuthentication no` is set in `sshd_config`.
 
+8. **Put the host nginx in front.** The stack only listens on `127.0.0.1:${APP_PORT}`
+   (8069 unless `.env` says otherwise). The host nginx handles the domain and TLS, and
+   passes requests on.
+
+   First check nothing else on the server is using the port:
+
+   ```bash
+   ss -ltn | grep 8069
+   ```
+
+   If that prints anything, pick a free port, set `APP_PORT` in the checkout's `.env`,
+   and use that port below. The deploy's smoke check reads `APP_PORT` from `.env`.
+
+   Create `/etc/nginx/sites-available/pwa.lezwatchtv.com`, with HTTP only. Certbot adds
+   the TLS lines and the redirect to HTTPS in the next step:
+
+   ```nginx
+   server {
+       listen 80;
+       listen [::]:80;
+       server_name pwa.lezwatchtv.com;
+
+       location / {
+           proxy_pass http://127.0.0.1:8069;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+   ```
+
+   The two `X-Forwarded-*` lines are the ones that matter. They let Laravel see the
+   visitor's real address, and that the request came in over HTTPS. It believes them
+   only from private addresses, so they can't be faked from outside. It takes the host
+   name from `APP_URL` and ignores forwarded host headers.
+
+   Don't turn on gzip or caching for this site. The app's own nginx already sends the
+   cache headers and ETags. nginx gzipping a proxied response weakens its ETag, and the
+   API's 304s haven't been tested with weak ETags. Proxied responses aren't gzipped
+   unless `gzip_proxied` is set somewhere, so leave that off.
+
+   Turn the site on, check the config, and reload:
+
+   ```bash
+   sudo ln -s /etc/nginx/sites-available/pwa.lezwatchtv.com /etc/nginx/sites-enabled/
+   ```
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   Then get the certificate. Certbot edits the site file to add TLS and the redirect,
+   and renews the certificate on its own:
+
+   ```bash
+   sudo certbot --nginx -d pwa.lezwatchtv.com
+   ```
+
+   The DNS for `pwa.lezwatchtv.com` must already point at the server, or certbot can't
+   verify it. Until the first deploy, the site answers 502. That's expected.
+
 ### In GitHub
 
 In **Settings → Environments → New environment**, create **`production`**:
@@ -377,7 +439,7 @@ Actions log was cut short.
 | `deploy: the previous version … did not come back healthy` | The rollback itself failed. | The site is down. Look now: run `docker compose -f compose.yaml ps` and `logs`. |
 | `deploy: the deploy process … ended without a result` | The detached deploy died, for example after a reboot. | Read its run log, then deploy again. |
 | `CI hasn't passed on <sha>` | A manual run was started on a red or unfinished commit. | Wait for CI, or fix it. |
-| Red **Public check**, green **Deploy** | The app is up on 127.0.0.1, but the public URL fails. | Check the host nginx, TLS and DNS. |
+| Red **Public check**, green **Deploy** | The app is up on 127.0.0.1, but the public URL fails. | Check the host nginx, TLS and DNS (setup step 8). `sudo nginx -t` and `sudo certbot certificates` are good first checks. |
 
 ## 7. Rotate the deploy key
 

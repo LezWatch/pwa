@@ -131,6 +131,9 @@ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
 
+The whole server block, with certbot for TLS, is in `docs/runbooks/deploy.md`
+(setup step 8).
+
 Laravel believes those headers only from private addresses (Docker's bridge
 gateway), never from the public internet. `TRUSTED_PROXIES` in `.env` narrows
 the list; see `config/trustedproxy.php`.
