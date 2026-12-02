@@ -1,0 +1,140 @@
+import { useEffect, useMemo, useState } from 'react';
+import { getSettings, saveSettings } from '../../store';
+import { loadAvailability, OfflineError } from '../data';
+import { Alert, Field } from '../design';
+import { useReport } from '../errors';
+import { navigate } from '../router';
+import type { Availability } from '../types';
+import { ToggleTile } from '../ui/ToggleTile';
+import { cleanServices, defaultRegion, letterMarks, regionOptions, serviceGrid } from './logic';
+import { SetupLayout } from './SetupLayout';
+
+const PLACEHOLDER = 'Choose a country';
+
+interface Loaded {
+    availability: Availability;
+    region: string | null;
+    services: string[];
+}
+
+export function Region() {
+    const report = useReport();
+    const [loaded, setLoaded] = useState<Loaded | null>(null);
+    const [offline, setOffline] = useState(false);
+    const [region, setRegion] = useState<string | null>(null);
+    const [picked, setPicked] = useState<string[]>([]);
+    const [showAll, setShowAll] = useState(false);
+
+    useEffect(() => {
+        let live = true;
+        (async () => {
+            const settings = await getSettings();
+            const { data } = await loadAvailability();
+            const saved = settings.region !== null && settings.region in data.regions ? settings.region : null;
+            const initial = saved ?? defaultRegion(data, navigator.language);
+            const services = cleanServices(settings.services, data, initial);
+            if (!live) return;
+            setLoaded({ availability: data, region: initial, services });
+            setRegion(initial);
+            setPicked(services);
+            // A saved pick outside the region's own list needs its tile visible.
+            setShowAll(initial !== null && services.some((s) => !serviceGrid(data, initial).grid.includes(s)));
+        })().catch((e) => {
+            if (!live) return;
+            if (e instanceof OfflineError) setOffline(true);
+            else report(e);
+        });
+        return () => {
+            live = false;
+        };
+    }, [report]);
+
+    const availability = loaded?.availability ?? null;
+    const regions = useMemo(() => (availability ? regionOptions(availability) : []), [availability]);
+
+    if (offline) {
+        return (
+            <SetupLayout step={1} title="Where are you watching?" onContinue={() => {}} continueDisabled>
+                <Alert tone="warning" label="Offline">
+                    You're offline, and the show list hasn't downloaded yet. Connect once to finish setup.
+                </Alert>
+            </SetupLayout>
+        );
+    }
+    if (!availability) return null;
+
+    const { grid, rest } = region ? serviceGrid(availability, region) : { grid: [], rest: [] };
+    const slugs = showAll ? [...grid, ...rest] : grid;
+    // Marks are worked out over the whole list, so they don't change when "Show all" opens.
+    const allMarks = letterMarks([...grid, ...rest].map((s) => availability.services[s].name));
+    const markOf = (slug: string) => allMarks[[...grid, ...rest].indexOf(slug)];
+
+    const changeRegion = (code: string | null) => {
+        setRegion(code);
+        if (!code) return;
+        const next = serviceGrid(availability, code);
+        const allowed = new Set([...next.grid, ...(showAll ? next.rest : [])]);
+        setPicked((p) => p.filter((s) => allowed.has(s)));
+    };
+
+    const toggle = (slug: string) =>
+        setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]));
+
+    const save = () => {
+        if (!region) return;
+        saveSettings({ region, services: picked.length ? picked : 'all' })
+            .then(() => navigate({ name: 'setup', step: 2 }))
+            .catch(report);
+    };
+
+    return (
+        <SetupLayout
+            step={1}
+            title="Where are you watching?"
+            intro="Pick your country and the services you have. We'll only list shows you can stream."
+            onContinue={save}
+            continueDisabled={region === null}
+        >
+            {/* Task 7 adds the "Have a backup? Restore it" link here, under the intro. */}
+            <Field
+                id="region"
+                label="Country"
+                kind="select"
+                options={[PLACEHOLDER, ...regions.map((r) => r.name)]}
+                value={region ? availability.regions[region].name : PLACEHOLDER}
+                onChange={(e) => {
+                    const name = e.target.value as string;
+                    changeRegion(regions.find((r) => r.name === name)?.code ?? null);
+                }}
+            />
+            {region ? (
+                <>
+                    <h2 className="lw-app-setup__h2">Your streaming services</h2>
+                    <div className="lw-app-grid">
+                        {slugs.map((slug) => (
+                            <ToggleTile
+                                key={slug}
+                                mark={markOf(slug)}
+                                label={availability.services[slug].name}
+                                pressed={picked.includes(slug)}
+                                onToggle={() => toggle(slug)}
+                            />
+                        ))}
+                    </div>
+                    {!showAll && rest.length > 0 ? (
+                        <button type="button" className="lw-app-linkbtn" onClick={() => setShowAll(true)}>
+                            Show all services
+                        </button>
+                    ) : null}
+                </>
+            ) : null}
+            <Alert tone="info" label="On this device">
+                No account and no sign-in. Your filters and watched list stay on your phone. If you rate a show, we
+                send only the rating and an anonymous key. No name, no email.
+            </Alert>
+            <p className="lw-app-small">
+                <a href={availability.attribution.url}>{availability.attribution.text}</a>
+            </p>
+        </SetupLayout>
+    );
+}

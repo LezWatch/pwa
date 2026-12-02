@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
+import { getSettings, saveSettings } from '../../store';
+import { __resetForTests, closeDb } from '../../store/db';
+import { OfflineError } from '../data';
+import { ReportContext } from '../errors';
+import { Region } from './Region';
+
+const avail = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('../data', async (orig) => ({
+    ...(await orig<typeof import('../data')>()),
+    loadAvailability: vi.fn(async () => {
+        if (avail.value instanceof Error) throw avail.value;
+        return { data: avail.value, fromCache: false };
+    }),
+}));
+
+beforeEach(() => {
+    closeDb();
+    __resetForTests();
+    avail.value = structuredClone(availabilityFixture);
+    history.replaceState(null, '', '/setup/1');
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+});
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+const country = async () => (await screen.findByLabelText('Country')) as HTMLSelectElement;
+const tile = (name: string) => screen.getByRole('button', { name });
+const cont = () => screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
+
+it('disables Continue until a country is chosen', async () => {
+    render(<Region />);
+    const select = await country();
+    expect(cont().disabled).toBe(true);
+    await userEvent.selectOptions(select, 'United States');
+    expect(cont().disabled).toBe(false);
+});
+
+it('defaults the country from the language', async () => {
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
+    render(<Region />);
+    expect((await country()).value).toBe('United Kingdom');
+    expect(cont().disabled).toBe(false);
+});
+
+it('saves services all when none is picked, and goes to step 2', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.click(cont());
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/2'));
+    const s = await getSettings();
+    expect(s.region).toBe('US');
+    expect(s.services).toBe('all');
+});
+
+it('saves the picked tiles and the region', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.click(tile('Netflix'));
+    await userEvent.click(tile('Hulu'));
+    expect(tile('Netflix').getAttribute('aria-pressed')).toBe('true');
+    await userEvent.click(cont());
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/2'));
+    const s = await getSettings();
+    expect(s.region).toBe('US');
+    expect([...(s.services as string[])].sort()).toEqual(['hulu', 'netflix']);
+});
+
+it('Show all services adds the rest tiles', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    expect(screen.queryByRole('button', { name: /BBC iPlayer/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all services' }));
+    expect(screen.getByRole('button', { name: /BBC iPlayer/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
+});
+
+it('hides Show all services when there is nothing more', async () => {
+    const a = structuredClone(availabilityFixture);
+    a.regions.US.services = [...a.regions.US.services, 'bbc-iplayer'];
+    avail.value = a;
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
+});
+
+it('shows the exact on-device alert and the attribution link', async () => {
+    render(<Region />);
+    await country();
+    expect(screen.getByText('On this device:')).toBeTruthy();
+    expect(
+        screen.getByText(
+            'No account and no sign-in. Your filters and watched list stay on your phone. If you rate a show, we send only the rating and an anonymous key. No name, no email.',
+            { exact: false },
+        ),
+    ).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Streaming data from JustWatch.' });
+    expect(link.getAttribute('href')).toBe('https://www.justwatch.com/');
+});
+
+it('starts from the saved choices', async () => {
+    await saveSettings({ region: 'US', services: ['hulu'] });
+    render(<Region />);
+    expect((await country()).value).toBe('United States');
+    expect(tile('Hulu').getAttribute('aria-pressed')).toBe('true');
+    expect(tile('Netflix').getAttribute('aria-pressed')).toBe('false');
+});
+
+it('shows no tile pressed when the saved value is all', async () => {
+    await saveSettings({ region: 'US', services: 'all' });
+    render(<Region />);
+    await country();
+    expect(screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+});
+
+it('keeps only the services the new region has when the country changes', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.click(tile('Netflix'));
+    await userEvent.click(tile('Hulu'));
+    await userEvent.selectOptions(await country(), 'United Kingdom');
+    expect(tile('Netflix').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('button', { name: /Hulu/ })).toBeNull();
+    await userEvent.click(cont());
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/2'));
+    expect((await getSettings()).services).toEqual(['netflix']);
+});
+
+it('shows the offline alert when nothing is cached', async () => {
+    avail.value = new OfflineError();
+    const report = vi.fn();
+    render(
+        <ReportContext.Provider value={report}>
+            <Region />
+        </ReportContext.Provider>,
+    );
+    expect(
+        await screen.findByText("You're offline, and the show list hasn't downloaded yet. Connect once to finish setup."),
+    ).toBeTruthy();
+    expect(report).not.toHaveBeenCalled();
+});
