@@ -35,6 +35,7 @@ class AppShellTest extends TestCase
             ->assertSee('rel="manifest"', escape: false)
             ->assertSee('name="theme-color"', escape: false)
             ->assertSee('rel="apple-touch-icon"', escape: false)
+            ->assertSee('<link rel="icon" type="image/svg+xml" href="/icons/lwtv-toaster.svg">', escape: false)
             ->assertSee('apple-mobile-web-app-capable', escape: false)
             ->assertSee('apple-mobile-web-app-title', escape: false)
             ->assertSee('apple-mobile-web-app-status-bar-style', escape: false);

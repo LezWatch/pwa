@@ -156,7 +156,8 @@ class SwController extends Controller
     /** @return list<string> the icon files, sorted. */
     private function icons(): array
     {
-        $icons = glob(public_path('icons/*.png')) ?: [];
+        // The PNG app icons and the SVG favicon, so the favicon still shows offline.
+        $icons = glob(public_path('icons/*.{png,svg}'), GLOB_BRACE) ?: [];
         sort($icons);
 
         return $icons;
