@@ -10,6 +10,7 @@ import {
     letterMarks,
     matchesSearch,
     regionOptions,
+    tmdbLanguage,
     serviceGrid,
     tropeList,
 } from './logic';
@@ -113,5 +114,23 @@ describe('tropeList and search', () => {
         expect(matchesSearch('Ça va', 'ca')).toBe(true);
         expect(matchesSearch('Ça va', 'CA V')).toBe(true);
         expect(matchesSearch('Ça va', 'xyz')).toBe(false);
+    });
+});
+
+describe('tmdbLanguage', () => {
+    it('is en-US until a country is chosen', () => {
+        expect(tmdbLanguage(null, ['fr-CA'])).toBe('en-US');
+    });
+
+    it('joins the phone\'s first language to the chosen country', () => {
+        expect(tmdbLanguage('CA', ['en-US'])).toBe('en-CA');
+        expect(tmdbLanguage('CA', ['fr-FR', 'en-US'])).toBe('fr-CA');
+        expect(tmdbLanguage('DE', ['de-DE'])).toBe('de-DE');
+        expect(tmdbLanguage('GB', ['zh-Hant-TW'])).toBe('zh-GB');
+    });
+
+    it('falls back to English when no language can be read', () => {
+        expect(tmdbLanguage('CA', [])).toBe('en-CA');
+        expect(tmdbLanguage('CA', ['not a tag'])).toBe('en-CA');
     });
 });

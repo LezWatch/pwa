@@ -90,3 +90,19 @@ export function cleanServices(saved: Settings['services'], a: Availability, regi
     if (saved === 'all' || region === null || !(region in a.regions)) return [];
     return saved.filter((slug) => slug in a.services);
 }
+
+/**
+ * TMDB's `language` for the credit link: the phone's first language with the chosen
+ * country, like en-CA or fr-CA. en-US until a country is chosen; English when no
+ * language can be read.
+ */
+export function tmdbLanguage(region: string | null, languages: readonly string[]): string {
+    if (region === null) return 'en-US';
+    let language = 'en';
+    try {
+        if (languages[0]) language = new Intl.Locale(languages[0]).language;
+    } catch {
+        // Not a language tag: keep English.
+    }
+    return `${language}-${region}`;
+}

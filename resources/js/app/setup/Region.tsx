@@ -1,17 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { getSettings, saveSettings } from '../../store';
-import { loadAvailability, OfflineError } from '../data';
-import { Alert, Field } from '../design';
-import { useReport } from '../errors';
-import { navigate } from '../router';
-import { RestoreSheet } from './RestoreSheet';
-import type { Availability } from '../types';
-import { ToggleTile } from '../ui/ToggleTile';
-import { cleanServices, defaultRegion, letterMarks, regionOptions, serviceGrid } from './logic';
-import { SetupLayout } from './SetupLayout';
-import { deviceLanguages, deviceTimeZone } from './device';
+import { useEffect, useMemo, useState } from "react";
+import { getSettings, saveSettings } from "../../store";
+import { loadAvailability, OfflineError } from "../data";
+import { Alert, Field } from "../design";
+import { useReport } from "../errors";
+import { navigate } from "../router";
+import { RestoreSheet } from "./RestoreSheet";
+import type { Availability } from "../types";
+import { ToggleTile } from "../ui/ToggleTile";
+import {
+    cleanServices,
+    defaultRegion,
+    letterMarks,
+    matchesSearch,
+    regionOptions,
+    serviceGrid,
+    tmdbLanguage,
+} from "./logic";
+import { SetupLayout } from "./SetupLayout";
+import { deviceLanguages, deviceTimeZone } from "./device";
 
-const PLACEHOLDER = 'Choose a country';
+const PLACEHOLDER = "Choose a country";
+
+// The credit TMDB and JustWatch require wherever availability is shown. Links, not requests.
+const TMDB = "https://www.themoviedb.org/";
+const JUSTWATCH = "https://www.justwatch.com/";
 
 interface Loaded {
     availability: Availability;
@@ -27,6 +39,7 @@ export function Region() {
     const [region, setRegion] = useState<string | null>(null);
     const [picked, setPicked] = useState<string[]>([]);
     const [showAll, setShowAll] = useState(false);
+    const [query, setQuery] = useState("");
     const [restoring, setRestoring] = useState(false);
 
     useEffect(() => {
@@ -34,15 +47,33 @@ export function Region() {
         (async () => {
             const settings = await getSettings();
             const { data } = await loadAvailability();
-            const saved = settings.region !== null && settings.region in data.regions ? settings.region : null;
-            const initial = saved ?? defaultRegion(data, { timeZone: deviceTimeZone(), languages: deviceLanguages() });
+            const saved =
+                settings.region !== null && settings.region in data.regions
+                    ? settings.region
+                    : null;
+            const initial =
+                saved ??
+                defaultRegion(data, {
+                    timeZone: deviceTimeZone(),
+                    languages: deviceLanguages(),
+                });
             const services = cleanServices(settings.services, data, initial);
             if (!live) return;
-            setLoaded({ availability: data, region: initial, services, setupComplete: settings.setupComplete });
+            setLoaded({
+                availability: data,
+                region: initial,
+                services,
+                setupComplete: settings.setupComplete,
+            });
             setRegion(initial);
             setPicked(services);
             // A saved pick outside the region's own list needs its tile visible.
-            setShowAll(initial !== null && services.some((s) => !serviceGrid(data, initial).grid.includes(s)));
+            setShowAll(
+                initial !== null &&
+                    services.some(
+                        (s) => !serviceGrid(data, initial).grid.includes(s),
+                    ),
+            );
         })().catch((e) => {
             if (!live) return;
             if (e instanceof OfflineError) setOffline(true);
@@ -54,23 +85,44 @@ export function Region() {
     }, [report]);
 
     const availability = loaded?.availability ?? null;
-    const regions = useMemo(() => (availability ? regionOptions(availability) : []), [availability]);
+    const regions = useMemo(
+        () => (availability ? regionOptions(availability) : []),
+        [availability],
+    );
 
     if (offline) {
         return (
-            <SetupLayout step={1} title="Where are you watching?" onContinue={() => {}} continueDisabled>
+            <SetupLayout
+                step={1}
+                title="Where are you watching?"
+                onContinue={() => {}}
+                continueDisabled
+            >
                 <Alert tone="warning" label="Offline">
-                    You're offline, and the show list hasn't downloaded yet. Connect once to finish setup.
+                    You're offline, and the show list hasn't downloaded yet.
+                    Connect once to finish setup.
                 </Alert>
             </SetupLayout>
         );
     }
     if (!availability) return null;
 
-    const { grid, rest } = region ? serviceGrid(availability, region) : { grid: [], rest: [] };
-    const slugs = showAll ? [...grid, ...rest] : grid;
+    const { grid, rest } = region
+        ? serviceGrid(availability, region)
+        : { grid: [], rest: [] };
+    // A search looks through every service, so one outside the country's list is still found.
+    const searching = query.trim() !== "";
+    const slugs = searching
+        ? [...grid, ...rest].filter((s) =>
+              matchesSearch(availability.services[s].name, query),
+          )
+        : showAll
+          ? [...grid, ...rest]
+          : grid;
     // Marks are worked out over the whole list, so they don't change when "Show all" opens.
-    const allMarks = letterMarks([...grid, ...rest].map((s) => availability.services[s].name));
+    const allMarks = letterMarks(
+        [...grid, ...rest].map((s) => availability.services[s].name),
+    );
     const markOf = (slug: string) => allMarks[[...grid, ...rest].indexOf(slug)];
 
     const changeRegion = (code: string | null) => {
@@ -82,7 +134,9 @@ export function Region() {
     };
 
     const toggle = (slug: string) =>
-        setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]));
+        setPicked((p) =>
+            p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug],
+        );
 
     const save = () => {
         if (!region || picked.length === 0) return;
@@ -90,8 +144,8 @@ export function Region() {
             // From Home, Save swaps this entry back to Home, so Back doesn't reopen Region.
             .then(() =>
                 loaded?.setupComplete
-                    ? navigate({ name: 'home' }, { replace: true })
-                    : navigate({ name: 'setup', step: 2 }),
+                    ? navigate({ name: "home" }, { replace: true })
+                    : navigate({ name: "setup", step: 2 }),
             )
             .catch(report);
     };
@@ -102,12 +156,16 @@ export function Region() {
             title="Where are you watching?"
             intro="Pick your country and at least one service you have. We'll only list shows you can stream."
             onContinue={save}
-            continueLabel={loaded?.setupComplete ? 'Save' : 'Continue'}
+            continueLabel={loaded?.setupComplete ? "Save" : "Continue"}
             continueDisabled={region === null || picked.length === 0}
             showProgress={!loaded?.setupComplete}
         >
             {loaded?.setupComplete === false ? (
-                <button type="button" className="lw-app-linkbtn" onClick={() => setRestoring(true)}>
+                <button
+                    type="button"
+                    className="lw-app-linkbtn"
+                    onClick={() => setRestoring(true)}
+                >
                     Have a backup? Restore it
                 </button>
             ) : null}
@@ -119,12 +177,29 @@ export function Region() {
                 value={region ? availability.regions[region].name : PLACEHOLDER}
                 onChange={(e) => {
                     const name = e.target.value as string;
-                    changeRegion(regions.find((r) => r.name === name)?.code ?? null);
+                    changeRegion(
+                        regions.find((r) => r.name === name)?.code ?? null,
+                    );
                 }}
             />
             {region ? (
                 <>
-                    <h2 className="lw-app-setup__h2">Your streaming services</h2>
+                    <h2 className="lw-app-setup__h2">
+                        Your streaming services
+                    </h2>
+                    <Field
+                        id="service-search"
+                        label="Search services"
+                        kind="search"
+                        placeholder="Search services"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value as string)}
+                    />
+                    {searching && slugs.length === 0 ? (
+                        <p className="lw-app-small" role="status">
+                            No services match “{query.trim()}”.
+                        </p>
+                    ) : null}
                     <div className="lw-app-grid">
                         {slugs.map((slug) => (
                             <ToggleTile
@@ -136,21 +211,39 @@ export function Region() {
                             />
                         ))}
                     </div>
-                    {!showAll && rest.length > 0 ? (
-                        <button type="button" className="lw-app-linkbtn" onClick={() => setShowAll(true)}>
+                    {!searching && !showAll && rest.length > 0 ? (
+                        <button
+                            type="button"
+                            className="lw-app-linkbtn"
+                            onClick={() => setShowAll(true)}
+                        >
                             Show all services
                         </button>
                     ) : null}
                 </>
             ) : null}
             <Alert tone="info" label="On this device">
-                No account and no sign-in. Your filters and watched list stay on your phone. If you rate a show, we
-                send only the rating and an anonymous key. No name, no email.
+                No account and no sign-in. Your filters and watched list stay on
+                your phone. If you rate a show, we send only the rating and an
+                anonymous key. No name, no email.
             </Alert>
             <p className="lw-app-small">
-                <a href={availability.attribution.url}>{availability.attribution.text}</a>
+                Powered by{" "}
+                <a
+                    href={`${TMDB}?language=${tmdbLanguage(region, deviceLanguages())}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    TMDB
+                </a>{" "}
+                and{" "}
+                <a href={JUSTWATCH} target="_blank" rel="noopener noreferrer">
+                    JustWatch
+                </a>
             </p>
-            {restoring ? <RestoreSheet onClose={() => setRestoring(false)} /> : null}
+            {restoring ? (
+                <RestoreSheet onClose={() => setRestoring(false)} />
+            ) : null}
         </SetupLayout>
     );
 }
