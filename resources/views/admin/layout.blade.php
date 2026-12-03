@@ -9,10 +9,11 @@
     {{-- Bootstrap, its icons and the brand fonts, all built into /build/. Never the PWA's bundle. --}}
     @vite( 'resources/js/admin/admin.ts' )
 </head>
-<body>
+<body class="d-flex flex-column min-vh-100">
     @include( 'admin.header' )
-    <main class="container admin-main py-7">
+    <main class="container admin-main py-7 flex-grow-1">
         @yield( 'content' )
     </main>
+    @include( 'admin.footer' )
 </body>
 </html>
