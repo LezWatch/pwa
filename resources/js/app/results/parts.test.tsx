@@ -11,11 +11,14 @@ import type { CardText, Chip } from './labels';
 beforeEach(() => history.replaceState(null, '', '/'));
 afterEach(cleanup);
 
-const cardOf = (title: string) => screen.getByText(title).closest('article') as HTMLElement;
+// The title is split so the star stays with its last word, and the heading's name ends with the star's.
+const cardOf = (title: string) =>
+    screen.getByRole('heading', { name: new RegExp(`^${title}`) }).closest('article') as HTMLElement;
 
 const text = (score: number | null): CardText => ({
     meta: '2021 · Drama',
     trope: 'Period drama',
+    onAir: false,
     service: 'Netflix',
     star: 'gold',
     starLabel: 'Gold star',
@@ -31,10 +34,10 @@ it('shows the score out of 100', () => {
     expect(card.textContent).toContain('Period drama');
     expect(card.textContent).toContain('Netflix');
     // The tier is the icon alone: its name is for screen readers, and no word is written out.
-    expect(within(card).getByRole('img', { name: 'Gold star' }).classList.contains('lw-app-star--gold')).toBe(true);
-    const line = Array.from(card.querySelectorAll('p')).find((p) => p.textContent?.includes('Netflix')) as HTMLElement;
-    line.querySelector('svg')?.remove();
-    expect(line.textContent).toBe('Netflix · ');
+    expect(within(card).getByRole('img', { name: 'Gold star' }).classList.contains('lw-app-titlestar--gold')).toBe(true);
+    // The star sits in the header by the name, not in the body.
+    expect(card.querySelector('header')?.contains(within(card).getByRole('img', { name: 'Gold star' }))).toBe(true);
+    expect(card.querySelector('.lw-card__body')?.querySelector('svg')).toBeNull();
     const meter = within(card).getByRole('meter');
     expect(meter.getAttribute('aria-valuenow')).toBe('84');
 });
@@ -48,7 +51,7 @@ it('shows N/A when there is no score', () => {
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', service: '', star: null, starLabel: '', score: 84, warning: '' }} />);
+    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', onAir: false, service: '', star: null, starLabel: '', score: 84, warning: '' }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
     expect(lines).toHaveLength(0);
@@ -140,10 +143,23 @@ it('a chip has a separate remove button that reports its change', async () => {
     expect(onOpen).not.toHaveBeenCalled();
 });
 
-it('shows no star and no dot for a show without a star', () => {
+it('shows no star for a show without a star', () => {
     render(<ShowCard title="Plain" text={{ ...text(50), star: null, starLabel: '' }} />);
     const card = cardOf('Plain');
     expect(within(card).queryByRole('img')).toBeNull();
-    const service = Array.from(card.querySelectorAll('p')).find((p) => p.textContent?.includes('Netflix'));
-    expect(service?.textContent).toBe('Netflix');
+    expect(card.textContent).toContain('Netflix');
+    expect(card.textContent).not.toContain('No star');
+});
+
+it('shows a green on-air badge only for a show on the air', () => {
+    const { rerender } = render(<ShowCard title="Live" text={{ ...text(50), onAir: true }} />);
+    const badge = within(cardOf('Live')).getByText('on-air');
+    expect(badge.classList.contains('lw-badge--success')).toBe(true);
+    rerender(<ShowCard title="Live" text={{ ...text(50), onAir: false }} />);
+    expect(screen.queryByText('on-air')).toBeNull();
+});
+
+it('writes nothing when there is no warning', () => {
+    render(<ShowCard title="Quiet" text={{ ...text(50), warning: '' }} />);
+    expect(cardOf('Quiet').textContent).not.toContain('No warning listed');
 });

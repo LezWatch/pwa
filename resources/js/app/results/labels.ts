@@ -18,6 +18,7 @@ export interface CardText {
     meta: string;
     /** One trope: the first the person included, else the first by name. Empty when there is none. */
     trope: string;
+    onAir: boolean;
     /** The first service and how many more, like "Netflix +1". */
     service: string;
     /** The star tier, shown as an icon. `starLabel` is its accessible name, empty with no star. */
@@ -139,11 +140,12 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
     return {
         meta,
         trope: cardTrope(show, c, s),
+        onAir: show.on_air,
         service: `${first}${more}`,
         star: show.star,
         starLabel: show.star ? STAR_TEXT[show.star] : '',
         score: show.lwtv_score,
-        warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
+        warning: show.trigger ? WARNING_TEXT[show.trigger] : '',
     };
 }
 

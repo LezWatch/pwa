@@ -402,24 +402,27 @@ h2 {
 .lw-app-cards .lw-score__na {
     grid-area: 1 / 2;
 }
-.lw-app-star {
-    margin-right: 0.25rem;
-    vertical-align: -0.125em;
-    /* A thin dark edge keeps the pale tiers visible on the white card. */
-    stroke: var(--ink);
+.lw-app-card__tail {
+    white-space: nowrap;
+}
+.lw-app-titlestar {
+    margin-left: 0.5rem;
+    vertical-align: -0.0625em;
+    /* A thin white edge keeps every tier visible on the purple header. */
+    stroke: #fff;
     stroke-width: 0.75px;
     paint-order: stroke;
 }
-.lw-app-star--gold {
+.lw-app-titlestar--gold {
     color: var(--lwtv-gold);
 }
-.lw-app-star--silver {
+.lw-app-titlestar--silver {
     color: var(--lwtv-silver);
 }
-.lw-app-star--bronze {
+.lw-app-titlestar--bronze {
     color: var(--lwtv-bronze);
 }
-.lw-app-star--anti {
+.lw-app-titlestar--anti {
     color: var(--ink);
 }
 .lw-app-card__score {
