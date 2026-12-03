@@ -102,8 +102,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    checkout (`chown -R lwtv-deploy: <checkout>`).
 
    Either way, membership of `docker` is effectively root on the box. The forced command
-   is what keeps the key from using it. So don't give this user a password login or any
-   other key that isn't forced.
+   is what keeps the deploy key from using it. The forced command applies only to the
+   deploy key's line in `authorized_keys`, so your own key still logs in as usual. If
+   you use your own user, which already has `sudo`, joining `docker` changes little. If
+   you use a dedicated user, give it no password login and no other key without a
+   forced command.
 
    **Add the user to `docker`.** Docker commands talk to the Docker service through
    `/var/run/docker.sock`. Only root and the `docker` group can use that socket, which is
