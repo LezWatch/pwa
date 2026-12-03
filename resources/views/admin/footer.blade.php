@@ -24,6 +24,7 @@
 				@endif
 			</p>
 			<a class="admin-footer-issue" href="{{ $issueUrl }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> Open an issue<span class="visually-hidden"> on GitHub (opens in a new tab)</span></a>
+			<a class="admin-footer-repo" href="{{ config('app.repository') }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i><span class="visually-hidden">LezWatch PWA on GitHub (opens in a new tab)</span></a>
 		</div>
 	</div>
 </footer>
