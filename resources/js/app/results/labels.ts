@@ -1,0 +1,110 @@
+import type { Settings } from '../../store';
+import type { Availability, Catalogue } from '../types';
+import { byName, orderServices, type Result } from './filter';
+
+export interface Chip {
+    key: string;
+    icon: '✓' | '✕' | null;
+    text: string;
+    /** Accessible name. */
+    name: string;
+}
+
+export interface CardText {
+    meta: string;
+    serviceStar: string;
+    score: string | null;
+    warning: string;
+}
+
+const num = (n: number) => n.toLocaleString('en-US');
+
+export function headerLine(a: Availability, s: Settings): string {
+    if (s.region === null || !(s.region in a.regions)) return 'No country chosen';
+    const region = a.regions[s.region].name;
+    if (s.services === 'all') return `${region} · All services`;
+    const names = orderServices(s.services, a, s.region).map((slug) => a.services[slug]?.name ?? slug);
+    const more = names.length > 3 ? ` +${num(names.length - 3)} more` : '';
+    return `${region} · ${names.slice(0, 3).join(', ')}${more}`;
+}
+
+const TRIGGER_CHIP: Partial<Record<Settings['triggers'], string>> = {
+    'hide-high': 'Hiding High',
+    'hide-med-high': 'Hiding Medium and High',
+    'hide-any': 'Hiding any warning',
+};
+
+const TIER_ORDER: Settings['starTiers'] = ['gold', 'silver', 'bronze'];
+const TIER_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } as const;
+
+export function chips(c: Catalogue, s: Settings): Chip[] {
+    const out: Chip[] = [];
+    const tropes = (choice: 'include' | 'exclude') =>
+        Object.entries(s.tropes)
+            .filter(([id, v]) => v === choice && id in c.terms.tropes)
+            .map(([id]) => ({ id, name: c.terms.tropes[id].name }))
+            .sort((x, y) => byName.compare(x.name, y.name));
+
+    for (const t of tropes('include')) {
+        out.push({ key: `trope-${t.id}`, icon: '✓', text: t.name, name: `${t.name}, included, open filters` });
+    }
+    for (const t of tropes('exclude')) {
+        out.push({ key: `trope-${t.id}`, icon: '✕', text: t.name, name: `${t.name}, excluded, open filters` });
+    }
+
+    const plain = (key: string, text: string) => out.push({ key, icon: null, text, name: `${text}, open filters` });
+    const trigger = TRIGGER_CHIP[s.triggers];
+    if (trigger) plain('triggers', trigger);
+    if (s.starsOnly) {
+        const picked = TIER_ORDER.filter((t) => s.starTiers.includes(t));
+        if (picked.length === 3) plain('stars', 'Starred only');
+        else if (picked.length === 0) plain('stars', 'No star picked');
+        else plain('stars', `${picked.map((t) => TIER_NAME[t]).join(' and ')} only`);
+    }
+    if (s.showAnti) plain('anti', 'Showing Black stars');
+    return out;
+}
+
+const STAR_TEXT = { gold: 'Gold star', silver: 'Silver star', bronze: 'Bronze star', anti: 'Black star' } as const;
+const WARNING_TEXT = { low: 'Low warning', med: 'Medium warning', high: 'High warning' } as const;
+
+export function cardText(r: Result, c: Catalogue, a: Availability): CardText {
+    const { show, services } = r;
+    const format = show.formats.length > 0 ? c.terms.formats[show.formats[0]]?.name : undefined;
+    const meta = [show.year_start === null ? null : String(show.year_start), format ?? null]
+        .filter((p): p is string => p !== null)
+        .join(' · ');
+
+    const first = services[0] ? (a.services[services[0]]?.name ?? services[0]) : '';
+    const more = services.length > 1 ? ` +${num(services.length - 1)}` : '';
+    const star = show.star ? STAR_TEXT[show.star] : 'No star';
+
+    return {
+        meta,
+        serviceStar: `${first}${more} · ${star}`,
+        score: show.lwtv_score === null ? null : String(show.lwtv_score),
+        warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
+    };
+}
+
+export function countLabel(n: number): string {
+    return `${num(n)} ${n === 1 ? 'show' : 'shows'}`;
+}
+
+export function applyLabel(n: number): string {
+    return `Show ${num(n)} ${n === 1 ? 'Show' : 'Shows'}`;
+}
+
+export const TRIGGER_SEGMENTS: ReadonlyArray<{ value: Settings['triggers']; short: string; name: string }> = [
+    { value: 'show-all', short: 'Show all', name: 'Show all warnings' },
+    { value: 'hide-high', short: 'Hide High', name: 'Hide High warnings' },
+    { value: 'hide-med-high', short: 'Hide Med+', name: 'Hide Medium and High warnings' },
+    { value: 'hide-any', short: 'Hide any', name: 'Hide any warning' },
+];
+
+export const TRIGGER_HELP: Record<Settings['triggers'], string> = {
+    'show-all': 'Showing every show, whatever its warning.',
+    'hide-high': 'Hiding shows with High warnings. Unrated shows always appear.',
+    'hide-med-high': 'Hiding shows with Medium or High warnings. Unrated shows always appear.',
+    'hide-any': 'Hiding shows with any warning. Unrated shows always appear.',
+};

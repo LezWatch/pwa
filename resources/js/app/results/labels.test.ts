@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSettings, type Settings } from '../../store';
+import type { Availability, Catalogue, Show } from '../types';
+import { applyLabel, cardText, chips, countLabel, headerLine, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
+
+function show(overrides: Partial<Show> = {}): Show {
+    return {
+        id: 1, slug: 's', title: 'S', url: '', year_start: null, year_end: null, on_air: false,
+        formats: [], countries: [], stations: [], genres: [], tropes: [], queer_death: false,
+        trigger: null, star: null, lwtv_score: null, viewer_score: null, viewer_votes: null,
+        tmdb_id: null, similar: [], ...overrides,
+    };
+}
+
+const cat: Catalogue = {
+    schema_version: 1, generated_at: '', data_version: '',
+    terms: {
+        tropes: { 101: { slug: 'a', name: 'Zebra' }, 102: { slug: 'b', name: 'Apple' }, 103: { slug: 'c', name: 'Mango' } },
+        genres: {}, formats: { 7: { slug: 'tv', name: 'TV Show' } }, countries: {}, stations: {},
+    },
+    shows: [],
+};
+
+const names = ['Netflix', 'Max', 'Prime Video', 'Hulu', 'Tubi'];
+const slugs = ['netflix', 'max', 'prime', 'hulu', 'tubi'];
+const av: Availability = {
+    schema_version: 1, generated_at: '', data_version: '', attribution: { text: '', url: '' },
+    services: Object.fromEntries(slugs.map((s, i) => [s, { name: names[i] }])),
+    providers: {},
+    regions: { US: { name: 'United States', services: slugs } },
+    shows: {},
+};
+
+const base = (o: Partial<Settings> = {}): Settings => ({ ...defaultSettings(), region: 'US', ...o });
+
+describe('headerLine', () => {
+    it('lists services in region order', () => {
+        expect(headerLine(av, base({ services: ['max', 'netflix'] }))).toBe('United States · Netflix, Max');
+    });
+    it('shows +N more past three, not at three', () => {
+        expect(headerLine(av, base({ services: slugs.slice(0, 3) }))).toBe('United States · Netflix, Max, Prime Video');
+        expect(headerLine(av, base({ services: slugs }))).toBe('United States · Netflix, Max, Prime Video +2 more');
+        expect(headerLine(av, base({ services: slugs.slice(0, 4) }))).toBe('United States · Netflix, Max, Prime Video +1 more');
+    });
+    it('handles all services and a missing region', () => {
+        expect(headerLine(av, base())).toBe('United States · All services');
+        expect(headerLine(av, base({ region: null }))).toBe('No country chosen');
+        expect(headerLine(av, base({ region: 'ZZ' }))).toBe('No country chosen');
+    });
+});
+
+describe('chips', () => {
+    it('is empty for defaults', () => {
+        expect(chips(cat, base())).toEqual([]);
+    });
+    it('orders included, excluded (by name), then others, skipping unknown tropes', () => {
+        const s = base({
+            tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'include' },
+            triggers: 'hide-high', starsOnly: true, starTiers: ['bronze', 'gold'], showAnti: true,
+        });
+        expect(chips(cat, s)).toEqual([
+            { key: 'trope-102', icon: '✓', text: 'Apple', name: 'Apple, included, open filters' },
+            { key: 'trope-101', icon: '✓', text: 'Zebra', name: 'Zebra, included, open filters' },
+            { key: 'trope-103', icon: '✕', text: 'Mango', name: 'Mango, excluded, open filters' },
+            { key: 'triggers', icon: null, text: 'Hiding High', name: 'Hiding High, open filters' },
+            { key: 'stars', icon: null, text: 'Gold and Bronze only', name: 'Gold and Bronze only, open filters' },
+            { key: 'anti', icon: null, text: 'Showing Black stars', name: 'Showing Black stars, open filters' },
+        ]);
+    });
+    it('words trigger levels and star lists', () => {
+        const text = (s: Partial<Settings>) => chips(cat, base(s)).map((c) => c.text);
+        expect(text({ triggers: 'hide-med-high' })).toEqual(['Hiding Medium and High']);
+        expect(text({ triggers: 'hide-any' })).toEqual(['Hiding any warning']);
+        expect(text({ starsOnly: true })).toEqual(['Starred only']);
+        expect(text({ starsOnly: true, starTiers: ['silver', 'gold'] })).toEqual(['Gold and Silver only']);
+        expect(text({ starsOnly: true, starTiers: ['bronze', 'silver', 'gold'] })).toEqual(['Starred only']);
+        expect(text({ starsOnly: true, starTiers: ['silver'] })).toEqual(['Silver only']);
+        expect(text({ starsOnly: true, starTiers: [] })).toEqual(['No star picked']);
+    });
+});
+
+describe('cardText', () => {
+    const r = (o: Partial<Show>, services: string[]) => ({ show: show(o), services });
+    it('builds every line', () => {
+        expect(cardText(r({ year_start: 2019, formats: [7], star: 'gold', lwtv_score: 88, trigger: 'low' }, ['netflix', 'max']), cat, av)).toEqual({
+            meta: '2019 · TV Show', serviceStar: 'Netflix +1 · Gold star', score: '88', warning: 'Low warning',
+        });
+    });
+    it('handles gaps', () => {
+        expect(cardText(r({}, ['max']), cat, av)).toEqual({
+            meta: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed',
+        });
+        expect(cardText(r({ year_start: 2001, trigger: 'med', star: 'anti' }, ['max']), cat, av)).toMatchObject({
+            meta: '2001', serviceStar: 'Max · Black star', warning: 'Medium warning',
+        });
+        expect(cardText(r({ formats: [7], trigger: 'high', star: 'silver' }, ['max']), cat, av)).toMatchObject({
+            meta: 'TV Show', serviceStar: 'Max · Silver star', warning: 'High warning',
+        });
+        expect(cardText(r({ star: 'bronze', formats: [99] }, ['x']), cat, av)).toMatchObject({
+            meta: '', serviceStar: 'x · Bronze star',
+        });
+    });
+});
+
+describe('counts and triggers', () => {
+    it('formats counts', () => {
+        expect(countLabel(1204)).toBe('1,204 shows');
+        expect(countLabel(1)).toBe('1 show');
+        expect(countLabel(0)).toBe('0 shows');
+        expect(applyLabel(1204)).toBe('Show 1,204 Shows');
+        expect(applyLabel(1)).toBe('Show 1 Show');
+        expect(applyLabel(0)).toBe('Show 0 Shows');
+    });
+    it('has segments and help for every level', () => {
+        expect(TRIGGER_SEGMENTS.map((t) => [t.value, t.short, t.name])).toEqual([
+            ['show-all', 'Show all', 'Show all warnings'],
+            ['hide-high', 'Hide High', 'Hide High warnings'],
+            ['hide-med-high', 'Hide Med+', 'Hide Medium and High warnings'],
+            ['hide-any', 'Hide any', 'Hide any warning'],
+        ]);
+        expect(TRIGGER_HELP['hide-any']).toBe('Hiding shows with any warning. Unrated shows always appear.');
+        expect(TRIGGER_HELP['show-all']).toBe('Showing every show, whatever its warning.');
+        expect(TRIGGER_HELP['hide-high']).toBe('Hiding shows with High warnings. Unrated shows always appear.');
+        expect(TRIGGER_HELP['hide-med-high']).toBe('Hiding shows with Medium or High warnings. Unrated shows always appear.');
+    });
+});

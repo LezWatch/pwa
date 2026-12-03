@@ -87,7 +87,12 @@ export function Region() {
     const save = () => {
         if (!region || picked.length === 0) return;
         saveSettings({ region, services: picked })
-            .then(() => navigate({ name: 'setup', step: 2 }))
+            // From Home, Save swaps this entry back to Home, so Back doesn't reopen Region.
+            .then(() =>
+                loaded?.setupComplete
+                    ? navigate({ name: 'home' }, { replace: true })
+                    : navigate({ name: 'setup', step: 2 }),
+            )
             .catch(report);
     };
 
@@ -97,7 +102,9 @@ export function Region() {
             title="Where are you watching?"
             intro="Pick your country and at least one service you have. We'll only list shows you can stream."
             onContinue={save}
+            continueLabel={loaded?.setupComplete ? 'Save' : 'Continue'}
             continueDisabled={region === null || picked.length === 0}
+            showProgress={!loaded?.setupComplete}
         >
             {loaded?.setupComplete === false ? (
                 <button type="button" className="lw-app-linkbtn" onClick={() => setRestoring(true)}>

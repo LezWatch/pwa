@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { BottomNav } from './BottomNav';
+import { ChipRow } from './ChipRow';
+import { ShowCard } from './ShowCard';
+import type { CardText, Chip } from './labels';
+
+beforeEach(() => history.replaceState(null, '', '/'));
+afterEach(cleanup);
+
+const cardOf = (title: string) => screen.getByText(title).closest('article') as HTMLElement;
+
+const text = (score: string | null): CardText => ({
+    meta: '2021 · Drama',
+    serviceStar: 'Netflix · Gold star',
+    score,
+    warning: 'Low warning',
+});
+
+it('shows the score out of 100', () => {
+    render(<ShowCard title="The Lantern Years" text={text('84')} />);
+    const card = cardOf('The Lantern Years');
+    expect(card.textContent).toContain('84 / 100');
+    expect(card.textContent).toContain('Low warning');
+});
+
+it('shows N/A when there is no score', () => {
+    render(<ShowCard title="Harbor Street" text={text(null)} />);
+    const card = cardOf('Harbor Street');
+    expect(card.textContent).toContain('N/A');
+    expect(card.textContent).not.toContain('/ 100');
+});
+
+it('renders no empty lines', () => {
+    render(<ShowCard title="Untitled" text={{ meta: '', serviceStar: '', score: '84', warning: '' }} />);
+    const card = cardOf('Untitled');
+    const lines = Array.from(card.querySelectorAll('p'));
+    expect(lines).toHaveLength(1);
+    expect(lines[0].textContent).toBe('84 / 100');
+});
+
+const chips: Chip[] = [
+    { key: 'a', icon: '✓', text: 'Law enforcement', name: 'Law enforcement, included, open filters' },
+    { key: 'b', icon: null, text: 'Hiding High', name: 'Hiding High, open filters' },
+];
+
+it('names chips accessibly and reports the clicked button', async () => {
+    const onOpen = vi.fn();
+    render(<ChipRow chips={chips} onOpen={onOpen} />);
+    const group = screen.getByRole('group', { name: 'Active filters' });
+    const chip = within(group).getByRole('button', { name: 'Law enforcement, included, open filters' });
+    await userEvent.click(chip);
+    expect(onOpen).toHaveBeenCalledWith(chip);
+    const filters = within(group).getByRole('button', { name: 'Filters' });
+    await userEvent.click(filters);
+    expect(onOpen).toHaveBeenLastCalledWith(filters);
+});
+
+it('has three nav items, Shows current', () => {
+    render(<BottomNav onFilters={() => {}} />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(3);
+    expect(within(nav).getByRole('link', { name: 'Shows' }).getAttribute('aria-current')).toBe('page');
+});
+
+it('Region navigates to setup step 1', async () => {
+    render(<BottomNav onFilters={() => {}} />);
+    await userEvent.click(screen.getByRole('link', { name: 'Region' }));
+    expect(location.pathname).toBe('/setup/1');
+});
+
+it('Shows click stays put and Filters calls onFilters', async () => {
+    const onFilters = vi.fn();
+    render(<BottomNav onFilters={onFilters} />);
+    await userEvent.click(screen.getByRole('link', { name: 'Shows' }));
+    expect(location.pathname).toBe('/');
+    const button = screen.getByRole('button', { name: 'Filters' });
+    await userEvent.click(button);
+    expect(onFilters).toHaveBeenCalledWith(button);
+});

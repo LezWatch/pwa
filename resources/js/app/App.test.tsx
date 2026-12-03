@@ -8,6 +8,15 @@ import { App } from './App';
 import { reload } from './reload';
 
 vi.mock('./reload', () => ({ reload: vi.fn() }));
+vi.mock('./data', async (orig) => {
+    const catalogue = (await import('../../../tests/Fixtures/app/catalogue.json')).default;
+    const availability = (await import('../../../tests/Fixtures/app/availability.json')).default;
+    return {
+        ...(await orig<typeof import('./data')>()),
+        loadCatalogue: vi.fn(async () => ({ data: structuredClone(catalogue), fromCache: false })),
+        loadAvailability: vi.fn(async () => ({ data: structuredClone(availability), fromCache: false })),
+    };
+});
 
 const failure = vi.hoisted(() => ({ error: null as Error | null, renders: [] as number[] }));
 
@@ -72,8 +81,8 @@ it('renders step 1 for a fresh store and fixes the URL', async () => {
 it('renders the home screen once setup is complete', async () => {
     await saveSettings({ setupComplete: true, region: 'US' });
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'Your list' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Change my choices' }).getAttribute('href')).toBe('/setup/1');
+    expect(await screen.findByRole('heading', { name: 'Your Shows' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Region' }).getAttribute('href')).toBe('/setup/1');
 });
 
 it('reloads when another tab wipes the store', async () => {
@@ -128,7 +137,7 @@ it('does not redirect on stale settings after finishing setup (step 4 to home)',
     const replace = vi.spyOn(history, 'replaceState');
     failure.renders.length = 0;
     await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
-    await screen.findByRole('heading', { name: 'Your list' });
+    await screen.findByRole('heading', { name: 'Your Shows' });
     await new Promise((r) => setTimeout(r, 50));
     expect(location.pathname).toBe('/');
     expect(failure.renders).not.toContain(1);

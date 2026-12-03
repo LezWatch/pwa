@@ -33,11 +33,13 @@
 
 ## Next, in order
 
-- [ ] **0.0.9: Results and filter screens, #7 and #8** (B1, B2, B3).
+- [x] **0.0.9: Results and filter screens, #7 and #8** (B1, B2, B3). Built, in review.
   - There's one home screen, B1 "Your Shows": filter chips, the queer-death switch, a two-column grid of shows, and the bottom nav. A5 isn't a separate screen (Mika, 2026-12-03).
-  - Empty-state suggestions (B3) are computed on the phone, by testing each loosening of the filters.
-  - No included tropes means no trope filter: list every show on the chosen services, minus excluded tropes and the safety filters (Mika, 2026-12-03).
-  - Spec: `docs/superpowers/specs/2026-12-03-results-and-filters-design.md` (being written).
+  - Filtering, sorting and the B3 suggestions are pure functions in `resources/js/app/results/`, run on the phone. A suggestion is offered only when it would add shows, and none ever loosens the death or Black-star switches (Mika, 2026-12-03).
+  - The filter sheet opens over Home. Back closes it through a same-address history entry, so no route, worker or Laravel change was needed (Mika, 2026-12-03).
+  - Dropped from #7 and #8: the Settings nav item (back in 0.0.10), and the card's trope badge and score meter (B1's compact card instead, Mika, 2026-12-03).
+  - Left for later: when a person who finished setup opens Region offline, before the show list has downloaded, the screen still shows "Step 1 of 4" and setup wording.
+  - Spec: `docs/superpowers/specs/2026-12-03-results-and-filters-design.md`. Plan: `docs/superpowers/plans/2026-12-03-results-and-filters.md`.
 - [ ] **0.0.10: Backup screens, #12.** They also bring back the Settings tab in the bottom nav.
   - "Delete my data" calls the server delete (#19) first, with a short timeout, then `wipeEverything()`.
   - After a wipe, a tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds.
