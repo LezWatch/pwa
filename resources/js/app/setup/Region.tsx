@@ -9,6 +9,7 @@ import type { Availability } from '../types';
 import { ToggleTile } from '../ui/ToggleTile';
 import { cleanServices, defaultRegion, letterMarks, regionOptions, serviceGrid } from './logic';
 import { SetupLayout } from './SetupLayout';
+import { deviceLanguages, deviceTimeZone } from './device';
 
 const PLACEHOLDER = 'Choose a country';
 
@@ -34,7 +35,7 @@ export function Region() {
             const settings = await getSettings();
             const { data } = await loadAvailability();
             const saved = settings.region !== null && settings.region in data.regions ? settings.region : null;
-            const initial = saved ?? defaultRegion(data, navigator.language);
+            const initial = saved ?? defaultRegion(data, { timeZone: deviceTimeZone(), languages: deviceLanguages() });
             const services = cleanServices(settings.services, data, initial);
             if (!live) return;
             setLoaded({ availability: data, region: initial, services, setupComplete: settings.setupComplete });

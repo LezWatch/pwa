@@ -18,12 +18,19 @@ vi.mock('../data', async (orig) => ({
     }),
 }));
 
+const zone = vi.hoisted(() => ({ value: 'Europe/Berlin' }));
+vi.mock('./device', async (orig) => ({
+    ...(await orig<typeof import('./device')>()),
+    deviceTimeZone: () => zone.value,
+}));
+
 beforeEach(() => {
     closeDb();
     __resetForTests();
     avail.value = structuredClone(availabilityFixture);
     history.replaceState(null, '', '/setup/1');
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE']);
+    zone.value = 'Europe/Berlin';
 });
 afterEach(() => {
     cleanup();
@@ -46,8 +53,9 @@ it('disables Continue until a country and one service are chosen', async () => {
     expect(cont().disabled).toBe(true);
 });
 
-it('defaults the country from the language', async () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
+it('defaults the country from the time zone over the language', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
+    zone.value = 'Europe/London';
     render(<Region />);
     expect((await country()).value).toBe('United Kingdom');
     expect(cont().disabled).toBe(true);
