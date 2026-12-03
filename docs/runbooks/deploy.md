@@ -391,10 +391,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    isn't on. Then recreate a container, which is the step that used to fail:
 
    ```bash
-   cd /path/to/pwa && docker compose -f compose.yaml up -d --force-recreate web && curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8069/up
+   cd /path/to/pwa && docker compose -f compose.yaml up -d --force-recreate web && curl -s --retry 10 --retry-connrefused --retry-delay 2 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8069/up
    ```
 
-   It should print `200`. `grep docker-iptables-repair /var/log/syslog` shows each
+   It should print `200`. The retries cover the second or two before nginx in the new
+   `web` container is listening. `grep docker-iptables-repair /var/log/syslog` shows each
    night the check had to restart Docker.
 
    **Why not Docker's nftables backend?** Docker 29 can keep its rules in its own
