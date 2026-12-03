@@ -105,7 +105,9 @@ it('Export downloads the backup and says so', async () => {
     expect(clicked).toHaveLength(1);
     expect(clicked[0].download).toMatch(/^lwtv-backup-\d{4}-\d{2}-\d{2}\.json$/);
     expect(clicked[0].getAttribute('href')).toBe('blob:lwtv');
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:lwtv');
+    // Safari can save an empty file when the URL goes away in the same tick as the click.
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:lwtv'), { timeout: 3000 });
 });
 
 it('Export refuses mismatched or short passphrases, and Escape closes it', async () => {
@@ -163,6 +165,8 @@ it('Import of a backup with another key asks first, then replaces the key and re
         ),
     ).toBeTruthy();
     expect(reload).not.toHaveBeenCalled();
+    // The Restore button it replaced had focus; focus moves to the new choice, not the page.
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'Replace key' }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Replace key' }));
 
     await vi.waitFor(() => expect(reload).toHaveBeenCalled());

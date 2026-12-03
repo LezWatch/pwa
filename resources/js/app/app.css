@@ -450,6 +450,9 @@ h2 {
 }
 .lw-app-nav__item[aria-current='page'] {
     color: var(--pink-deep);
+    /* A bar as well as the color: the current tab is never shown by color alone. */
+    box-shadow: inset 0 3px 0 var(--pink-deep);
+    font-weight: 600;
 }
 /* Clears the fixed bottom nav (about 4rem plus the home indicator). */
 .lw-app-has-nav {

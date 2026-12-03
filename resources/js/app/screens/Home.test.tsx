@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
@@ -407,6 +407,17 @@ it('shows the offline alert when nothing is cached', async () => {
     expect(
         await screen.findByText("You're offline, and the show list hasn't downloaded yet. Connect once to see your shows."),
     ).toBeTruthy();
+});
+
+it('a Filters ask from Settings that met no list is dropped, not opened when the list comes later', async () => {
+    data.error = new OfflineError();
+    history.replaceState({ openFilters: true }, '', '/');
+    render(<Home settings={base} />);
+    await screen.findByText(/You're offline/);
+    data.error = null;
+    await act(async () => data.updated?.('/api/shows'));
+    await loaded();
+    expect(screen.queryByRole('dialog')).toBeNull();
 });
 
 it('replaces a leftover sheet entry on mount', async () => {

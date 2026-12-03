@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getSettings, saveSettings } from '../../store';
+import { getSettings, isDeletePending, saveSettings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { deleteServerData } from '../data';
 import { ReportContext } from '../errors';
@@ -26,6 +26,7 @@ vi.mock('../../store', async (orig) => {
             calls.push('wipe');
             return real.wipeEverything();
         }),
+        isDeletePending: vi.fn(() => hold.finish !== null || real.isDeletePending()),
         whenWipeFinishes: vi.fn(() =>
             hold.finish === null ? real.whenWipeFinishes() : new Promise<void>((r) => (hold.finish = r)),
         ),
@@ -116,4 +117,20 @@ it('while another tab holds up the delete: Deleting…, then after 3 seconds the
 
     await act(async () => hold.finish?.());
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+});
+
+it('the close-tabs note never shows when the wipe is not waiting on another tab, however slow the server step', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let serverDone!: () => void;
+    vi.mocked(deleteServerData).mockImplementationOnce(() => new Promise<void>((r) => (serverDone = r)));
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await act(async () => {
+        vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByText('Deleting…')).toBeTruthy();
+    expect(screen.queryByText('Close other LezWatch tabs to finish.')).toBeNull();
+    await act(async () => serverDone());
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(isDeletePending)).toHaveBeenCalled();
 });

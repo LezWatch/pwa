@@ -54,7 +54,7 @@
   - **"Delete my data" wipes this device only.** The ratings service doesn't exist yet, so the dialog doesn't mention the server (Mika, 2026-12-03).
     - It awaits `deleteServerData()` in `data.ts`, which resolves at once today, then calls `wipeEverything()`.
     - A tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds, then reloads to setup once the delete finishes.
-  - **Fixed in the store:** `getOrCreateIdentity()` now rejects with `StoreWipedError` rather than resolve with a key a wipe destroyed. That covers another tab's wipe too.
+  - **Fixed in the store:** `getOrCreateIdentity()` now rejects with `StoreWipedError` rather than resolve with a key a wipe destroyed: one this tab started, or another tab's wipe once it has reached this tab. A tab whose call settles just before the wipe reaches it is reloaded by `onWiped` instead.
   - **Carried from 0.0.9, fixed:** Region opened offline after setup shows Save mode, not "Step 1 of 4".
   - **The staff admin has a footer with the running version**, read from `package.json` through `config('app.version')`, once per deploy.
   - Spec: `docs/superpowers/specs/2026-12-03-settings-and-backup-design.md`. Plan: `docs/superpowers/plans/2026-12-03-settings-and-backup.md`.

@@ -1,3 +1,5 @@
+const REVOKE_AFTER_MS = 1000;
+
 /** Saves `blob` to the person's device as `filename`. Nothing leaves the device. */
 export function saveFile(blob: Blob, filename: string): void {
     const url = URL.createObjectURL(blob);
@@ -10,7 +12,7 @@ export function saveFile(blob: Blob, filename: string): void {
         a.click();
     } finally {
         a.remove();
-        // The click has started the download by the time it returns.
-        URL.revokeObjectURL(url);
+        // Not in the same tick: Safari (iOS included) can save an empty file when the URL goes at once.
+        setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
     }
 }

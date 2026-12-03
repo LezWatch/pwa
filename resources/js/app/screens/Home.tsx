@@ -76,6 +76,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
             },
             (e) => {
                 if (!live.current) return;
+                // A Filters tap from another screen that found no list is spent, not kept for later.
+                openWhenLoaded.current = false;
                 if (e instanceof OfflineError) setOffline(true);
                 else report(e);
             },

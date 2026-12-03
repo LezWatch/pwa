@@ -34,10 +34,16 @@ export function RestoreSheet({ onClose, afterSetup = false }: { onClose(): void;
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [askKey, setAskKey] = useState(false);
+    const replaceKey = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
         fileRef.current?.focus();
     }, []);
+
+    // The Restore button that had focus is replaced by the question; focus its answer.
+    useEffect(() => {
+        if (askKey) replaceKey.current?.querySelector('button')?.focus();
+    }, [askKey]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -107,9 +113,11 @@ export function RestoreSheet({ onClose, afterSetup = false }: { onClose(): void;
                         <Alert tone="warning" label="Rating key">
                             {KEY_QUESTION}
                         </Alert>
-                        <Button onClick={() => void restore(true)} disabled={busy}>
-                            Replace key
-                        </Button>
+                        <div ref={replaceKey}>
+                            <Button onClick={() => void restore(true)} disabled={busy}>
+                                Replace key
+                            </Button>
+                        </div>
                     </>
                 ) : (
                     <Button onClick={() => void restore()} disabled={!file || passphrase === '' || busy}>

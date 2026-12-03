@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { wipeEverything, whenWipeFinishes } from '../../store';
+import { isDeletePending, wipeEverything, whenWipeFinishes } from '../../store';
 import { deleteServerData } from '../data';
 import { useReport } from '../errors';
 import { reload } from '../reload';
@@ -13,6 +13,7 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
     const cancel = useRef<HTMLButtonElement>(null);
     const started = useRef(false);
     const [deleting, setDeleting] = useState(false);
+    const [waiting, setWaiting] = useState(false);
     const [slow, setSlow] = useState(false);
 
     useEffect(() => {
@@ -27,11 +28,13 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
         return () => document.removeEventListener('keydown', onKey);
     }, [onClose]);
 
+    // Counted from when the wipe is left waiting on another tab, not from the tap:
+    // a slow server step (#19) is not a reason to close other tabs.
     useEffect(() => {
-        if (!deleting) return;
+        if (!waiting) return;
         const timer = setTimeout(() => setSlow(true), SLOW_MS);
         return () => clearTimeout(timer);
-    }, [deleting]);
+    }, [waiting]);
 
     const confirm = async () => {
         // A ref, not state: a double tap lands before React re-renders.
@@ -44,6 +47,7 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
             // The data is gone once the wipe resolves; land on setup when the page comes back.
             history.replaceState(null, '', '/');
             // Another tab may still hold the database open; it is told to let go.
+            if (isDeletePending()) setWaiting(true);
             await whenWipeFinishes();
             reload();
         } catch (e) {
