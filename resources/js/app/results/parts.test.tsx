@@ -19,6 +19,7 @@ const text = (score: number | null): CardText => ({
     meta: '2021 · Drama',
     trope: 'Period drama',
     onAir: false,
+    death: false,
     service: 'Netflix',
     star: 'gold',
     starLabel: 'Gold star',
@@ -51,7 +52,7 @@ it('shows N/A when there is no score', () => {
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', onAir: false, service: '', star: null, starLabel: '', score: 84, warning: '' }} />);
+    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', onAir: false, death: false, service: '', star: null, starLabel: '', score: 84, warning: '' }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
     expect(lines).toHaveLength(0);
@@ -162,4 +163,19 @@ it('shows a green on-air badge only for a show on the air', () => {
 it('writes nothing when there is no warning', () => {
     render(<ShowCard title="Quiet" text={{ ...text(50), warning: '' }} />);
     expect(cardOf('Quiet').textContent).not.toContain('No warning listed');
+});
+
+it('puts the on-air badge on the same line as the year and type', () => {
+    render(<ShowCard title="Live" text={{ ...text(50), onAir: true }} />);
+    const badge = within(cardOf('Live')).getByText('on-air');
+    expect(badge.closest('p')?.textContent).toBe('2021 · Drama on-air');
+});
+
+it('marks a death with a named skull in the header', () => {
+    const { rerender } = render(<ShowCard title="Grim" text={{ ...text(50), death: true }} />);
+    const card = cardOf('Grim');
+    const skull = within(card).getByRole('img', { name: 'A queer character dies' });
+    expect(card.querySelector('header')?.contains(skull)).toBe(true);
+    rerender(<ShowCard title="Grim" text={{ ...text(50), death: false }} />);
+    expect(screen.queryByRole('img', { name: 'A queer character dies' })).toBeNull();
 });

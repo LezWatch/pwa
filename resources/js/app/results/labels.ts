@@ -19,6 +19,8 @@ export interface CardText {
     /** One trope: the first the person included, else the first by name. Empty when there is none. */
     trope: string;
     onAir: boolean;
+    /** A queer character dies. */
+    death: boolean;
     /** The first service and how many more, like "Netflix +1". */
     service: string;
     /** The star tier, shown as an icon. `starLabel` is its accessible name, empty with no star. */
@@ -141,6 +143,7 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
         meta,
         trope: cardTrope(show, c, s),
         onAir: show.on_air,
+        death: show.queer_death,
         service: `${first}${more}`,
         star: show.star,
         starLabel: show.star ? STAR_TEXT[show.star] : '',

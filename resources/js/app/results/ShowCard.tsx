@@ -1,5 +1,5 @@
 import { Badge, ScoreMeter } from '../design';
-import { StarFillIcon } from './icons';
+import { SkullIcon, StarFillIcon } from './icons';
 import type { CardText } from './labels';
 
 /**
@@ -23,14 +23,20 @@ export function ShowCard({ title, text }: { title: string; text: CardText }) {
                         {text.star ? (
                             <StarFillIcon className={`lw-app-titlestar lw-app-titlestar--${text.star}`} label={text.starLabel} />
                         ) : null}
+                        {text.death ? <SkullIcon className="lw-app-titledeath" label="A queer character dies" /> : null}
                     </span>
                 </h3>
             </header>
             <div className="lw-card__body">
-                {line(text.meta)}
-                {text.onAir ? (
+                {text.meta || text.onAir ? (
                     <p className="lw-app-card__line">
-                        <Badge tone="success">on-air</Badge>
+                        {text.meta}
+                        {text.onAir ? (
+                            <>
+                                {text.meta ? ' ' : null}
+                                <Badge tone="success">on-air</Badge>
+                            </>
+                        ) : null}
                     </p>
                 ) : null}
                 {line(text.trope)}

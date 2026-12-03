@@ -425,6 +425,10 @@ h2 {
 .lw-app-titlestar--anti {
     color: var(--ink);
 }
+.lw-app-titledeath {
+    margin-left: 0.5rem;
+    vertical-align: -0.1em;
+}
 .lw-app-card__score {
     font: var(--text-heading-lg);
 }
