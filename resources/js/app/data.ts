@@ -38,3 +38,11 @@ export function onDataUpdated(cb: (route: DataRoute) => void): () => void {
     sw.addEventListener('message', handler);
     return () => sw.removeEventListener('message', handler);
 }
+
+/**
+ * Asks the server to delete this device's ratings, before "Delete my data"
+ * wipes the device. #19 fills this in, with a short timeout; until then
+ * nothing of the device's is on the server, so it resolves at once and sends
+ * nothing. When it does, put the server back in the delete dialog's wording.
+ */
+export async function deleteServerData(): Promise<void> {}

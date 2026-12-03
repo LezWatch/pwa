@@ -450,6 +450,9 @@ h2 {
 }
 .lw-app-nav__item[aria-current='page'] {
     color: var(--pink-deep);
+    /* A bar as well as the color: the current tab is never shown by color alone. */
+    box-shadow: inset 0 3px 0 var(--pink-deep);
+    font-weight: 600;
 }
 /* Clears the fixed bottom nav (about 4rem plus the home indicator). */
 .lw-app-has-nav {
@@ -682,4 +685,111 @@ h2 {
 .lw-app-home__choose {
     margin: 1.5rem 0;
     text-align: center;
+}
+
+/* Settings (C4) */
+.lw-app-settings__row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    margin: 1rem 0;
+    padding: 0.75rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    color: var(--ink);
+    text-decoration: none;
+}
+.lw-app-settings__row:focus-visible {
+    outline: 3px solid var(--pink-deep);
+    outline-offset: 2px;
+}
+.lw-app-settings__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--pink-deep);
+}
+.lw-app-settings__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.lw-app-settings__name {
+    font-weight: 600;
+}
+.lw-app-settings__sub {
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+}
+.lw-app-settings__card {
+    margin: 1rem 0;
+    padding: 0 1rem 1rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+}
+.lw-app-settings__card--danger {
+    border-color: var(--red);
+}
+.lw-app-settings__pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 0.75rem;
+}
+.lw-app-settings__pair .lw-btn,
+.lw-app-dialog .lw-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 2.75rem;
+}
+/* Destructive actions. White on --red is 5.4:1; the label and icon say what it does. */
+.lw-app-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--red);
+    border-radius: var(--radius-sm);
+    background: var(--red);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lw-app-danger:focus-visible {
+    outline: 3px solid var(--pink-deep);
+    outline-offset: 2px;
+}
+.lw-app-danger:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+/* The delete confirmation sits mid-screen, as in C4, not as a bottom sheet. */
+.lw-app-dialog {
+    align-items: center;
+    padding: 1rem;
+}
+.lw-app-dialog .lw-app-sheet__panel {
+    display: grid;
+    gap: 0.75rem;
+    border-radius: var(--radius-md);
+    padding-bottom: 1.5rem;
+}
+.lw-app-dialog h2 {
+    margin: 0;
 }

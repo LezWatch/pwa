@@ -5,7 +5,7 @@ import { __resetKeySupportForTests, getIdentity, getOrCreateIdentity } from './i
 import { getSettings, saveSettings, defaultSettings } from './settings';
 import { setWatched, setRating, listWatched, listRatings, isWatched, getRating } from './shows';
 import { storageStatus } from './status';
-import { wipeEverything, onWiped, isDeletePending } from './wipe';
+import { wipeEverything, onWiped, isDeletePending, whenWipeFinishes } from './wipe';
 import { MIN_ITERATIONS, encryptBackup } from './backup-format';
 import { importBackup } from './import';
 import * as index from './index';
@@ -370,6 +370,7 @@ test('index exports the wipe API', () => {
     expect(index.wipeEverything).toBe(wipeEverything);
     expect(index.onWiped).toBe(onWiped);
     expect(index.isDeletePending).toBe(isDeletePending);
+    expect(index.whenWipeFinishes).toBe(whenWipeFinishes);
     expect(index.StoreWipedError).toBe(StoreWipedError);
 });
 
@@ -461,4 +462,77 @@ test("a second wipe from an already-wiped tab waits for the holding tab, then le
     await within(second, 2000);
     await vi.waitFor(async () => expect(await dbNames()).not.toContain('lwtv'), { timeout: 2000 });
     await expectEmpty();
+});
+
+test('an existing key read as a wipe starts on this tab is never handed back', async () => {
+    await getOrCreateIdentity();
+    // The key already exists, so this takes the path that reads it and returns.
+    const asked = getOrCreateIdentity().then(
+        () => 'ok',
+        (e: Error) => e.name,
+    );
+    await wipeEverything();
+
+    expect(await asked).toBe('StoreWipedError');
+    await expectEmpty();
+});
+
+test("an existing key read in another tab as this tab wipes is never handed back there", async () => {
+    await getOrCreateIdentity();
+    const b = await openTabB();
+    cleanups.push(() => {
+        b.db.closeDb();
+        b.db.__resetForTests();
+    });
+    await b.index.getSettings();
+    const asked = b.index.getOrCreateIdentity().then(
+        () => 'ok',
+        (e: Error) => e.name,
+    );
+    await wipeEverything();
+
+    // B either finished before the wipe reached it, or was told and must not use the key.
+    const result = await asked;
+    await vi.waitFor(() => expect(b.db.isWiped()).toBe(true), { timeout: 2000 });
+    if (result === 'ok') {
+        await expect(b.index.getOrCreateIdentity()).rejects.toBeInstanceOf(b.index.StoreWipedError);
+    } else {
+        expect(result).toBe('StoreWipedError');
+    }
+});
+
+test('a key asked for in a tab already told of a wipe is refused', async () => {
+    await getOrCreateIdentity();
+    const b = await openTabB();
+    cleanups.push(() => {
+        b.db.closeDb();
+        b.db.__resetForTests();
+    });
+    await b.index.getSettings();
+    await wipeEverything();
+    await vi.waitFor(() => expect(b.db.isWiped()).toBe(true), { timeout: 2000 });
+
+    await expect(b.index.getOrCreateIdentity()).rejects.toBeInstanceOf(b.index.StoreWipedError);
+});
+
+test('whenWipeFinishes resolves at once when no wipe is pending', async () => {
+    await within(whenWipeFinishes(), 100);
+});
+
+test('whenWipeFinishes waits for a delete another connection blocks, then resolves', async () => {
+    await seedAll();
+    const raw: IDBPDatabase = await openDB('lwtv', 1); // never lets go by itself
+    await within(wipeEverything(), 1000);
+    expect(isDeletePending()).toBe(true);
+
+    let done = false;
+    const finished = whenWipeFinishes().then(() => {
+        done = true;
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(done).toBe(false);
+
+    raw.close();
+    await within(finished, 2000);
+    expect(isDeletePending()).toBe(false);
 });

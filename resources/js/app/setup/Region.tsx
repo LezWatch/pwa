@@ -3,7 +3,7 @@ import { getSettings, saveSettings } from "../../store";
 import { loadAvailability, OfflineError } from "../data";
 import { Alert, Field } from "../design";
 import { useReport } from "../errors";
-import { navigate } from "../router";
+import { navigate, regionOpener } from "../router";
 import { RestoreSheet } from "./RestoreSheet";
 import type { Availability } from "../types";
 import { ToggleTile } from "../ui/ToggleTile";
@@ -147,10 +147,10 @@ export function Region() {
     const save = () => {
         if (!region || picked.length === 0) return;
         saveSettings({ region, services: picked })
-            // From Home, Save swaps this entry back to Home, so Back doesn't reopen Region.
+            // After setup, Save swaps this entry back to the screen that opened Region, so Back doesn't reopen it.
             .then(() =>
                 loaded?.setupComplete
-                    ? navigate({ name: "home" }, { replace: true })
+                    ? navigate({ name: regionOpener() }, { replace: true })
                     : navigate({ name: "setup", step: 2 }),
             )
             .catch(report);

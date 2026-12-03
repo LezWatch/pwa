@@ -1,4 +1,4 @@
-import { currentWipeGeneration, readDb, writeTx, type IdentityRecord } from './db';
+import { currentWipeGeneration, isWiped, readDb, StoreWipedError, writeTx, type IdentityRecord } from './db';
 import { toBase64Url } from './base64url';
 
 export type Identity = Omit<IdentityRecord, 'id'>;
@@ -78,9 +78,14 @@ async function create(since: number): Promise<Identity> {
     }, since);
 }
 
-/** Called only when a person saves their first rating. Makes the key once, never twice. */
+/**
+ * Called only when a person saves their first rating. Makes the key once, never twice.
+ * Rejects with StoreWipedError rather than resolve with a key a wipe destroyed:
+ * one this tab started after the call, or another tab's wipe that reached this one.
+ */
 export function getOrCreateIdentity(): Promise<Identity> {
     const since = currentWipeGeneration();
+    if (isWiped()) return Promise.reject(new StoreWipedError());
     if (!creating || creatingSince !== since) {
         const attempt: Promise<Identity> = create(since).finally(() => {
             if (creating === attempt) creating = null;
@@ -88,5 +93,9 @@ export function getOrCreateIdentity(): Promise<Identity> {
         creating = attempt;
         creatingSince = since;
     }
-    return creating;
+    // Checked per caller, on settling: the shared attempt stays usable for calls made after it.
+    return creating.then((identity) => {
+        if (isWiped() || currentWipeGeneration() !== since) throw new StoreWipedError();
+        return identity;
+    });
 }

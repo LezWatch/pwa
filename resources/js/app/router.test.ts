@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
 import { defaultSettings } from '../store';
-import { navigate, parseRoute, resolveRoute } from './router';
+import { navigate, parseRoute, regionOpener, resolveRoute, routePath } from './router';
 
 const fresh = defaultSettings();
 const done = { ...defaultSettings(), setupComplete: true, region: 'US' };
@@ -27,6 +27,8 @@ it('parses known paths and rejects unknown ones', () => {
     expect(parseRoute('/')).toEqual({ name: 'home' });
     expect(parseRoute('/setup/4')).toEqual({ name: 'setup', step: 4 });
     expect(parseRoute('/setup/9')).toBeNull();
+    expect(parseRoute('/settings')).toEqual({ name: 'settings' });
+    expect(parseRoute('/settings/')).toBeNull();
     expect(parseRoute('/elsewhere')).toBeNull();
 });
 
@@ -41,4 +43,24 @@ it('navigate with replace swaps the history entry and tells useRoute', () => {
     expect(location.pathname).toBe('/setup/1');
     expect(history.length).toBe(before);
     expect(popped).toBe(1);
+});
+
+it('sends settings to setup 1 until setup is complete, and keeps it after', () => {
+    expect(resolveRoute({ name: 'settings' }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'settings' }, done)).toEqual({ name: 'settings' });
+});
+
+it('round-trips the settings path', () => {
+    expect(routePath({ name: 'settings' })).toBe('/settings');
+    expect(parseRoute(routePath({ name: 'settings' }))).toEqual({ name: 'settings' });
+});
+
+it('navigate carries state, and regionOpener reads where Region was opened from', () => {
+    navigate({ name: 'setup', step: 1 }, { state: { from: 'settings' } });
+    expect(regionOpener()).toBe('settings');
+    navigate({ name: 'setup', step: 1 });
+    expect(history.state).toBeNull();
+    expect(regionOpener()).toBe('home');
+    history.replaceState({ from: 'elsewhere' }, '', '/setup/1');
+    expect(regionOpener()).toBe('home');
 });

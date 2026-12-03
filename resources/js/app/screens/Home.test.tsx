@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
@@ -409,6 +409,17 @@ it('shows the offline alert when nothing is cached', async () => {
     ).toBeTruthy();
 });
 
+it('a Filters ask from Settings that met no list is dropped, not opened when the list comes later', async () => {
+    data.error = new OfflineError();
+    history.replaceState({ openFilters: true }, '', '/');
+    render(<Home settings={base} />);
+    await screen.findByText(/You're offline/);
+    data.error = null;
+    await act(async () => data.updated?.('/api/shows'));
+    await loaded();
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 it('replaces a leftover sheet entry on mount', async () => {
     history.replaceState({ sheet: 'filters' }, '', '/');
     render(<Home settings={base} />);
@@ -417,10 +428,10 @@ it('replaces a leftover sheet entry on mount', async () => {
     expect(dialog()).toBeNull();
 });
 
-it('has a nav with three items', async () => {
+it('has a nav with four items', async () => {
     render(<Home settings={base} />);
     await loaded();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(3);
+    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(4);
     expect(screen.getByRole('main').classList.contains('lw-app-has-nav')).toBe(true);
 });
