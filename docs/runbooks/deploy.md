@@ -108,6 +108,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    you use a dedicated user, give it no password login and no other key without a
    forced command.
 
+   **On DreamHost, turn on SSH for the user as well as the server.** The panel has
+   separate SSH settings for the server and for each user. A user without SSH access
+   is refused with `Permission denied (publickey,…)` even when the key is right, so
+   it looks exactly like a wrong key.
+
    **Add the user to `docker`.** Docker commands talk to the Docker service through
    `/var/run/docker.sock`. Only root and the `docker` group can use that socket, which is
    why a user outside the group needs `sudo`. The deploy runs without `sudo`, so the
@@ -185,6 +190,12 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    checkout should be edited by hand. The deploy refuses a working tree with local
    changes.
 
+   **On the server, always run `docker compose -f compose.yaml …`.** The checkout also
+   has `compose.override.yaml`, which is tracked for local development, and a plain
+   `docker compose` loads it on top. It mounts the checkout over the built image and
+   sets `APP_ENV=local` and `APP_DEBUG=true`, so `app` never becomes healthy. The
+   deploy script always passes `-f compose.yaml`.
+
 3. **Check the tools are there.** `flock` comes with util-linux, and `setsid` should
    be there too. Both should be on any Debian or Ubuntu install:
 
@@ -192,21 +203,14 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    command -v flock setsid git docker curl
    ```
 
-4. **Install the launcher.** Before 0.0.6 merges, `production` doesn't have the
-   script yet, so take it from the release branch. Run this as the deploy user, in the
-   checkout:
+4. **Install the launcher.** Run this as the deploy user, in the checkout:
 
    ```bash
-   git fetch origin release/0.0.6 && git show FETCH_HEAD:scripts/deploy.sh > /tmp/lwtv-deploy.sh
-   ```
-
-   ```bash
-   DEPLOY_DIR="$PWD" bash /tmp/lwtv-deploy.sh install && rm /tmp/lwtv-deploy.sh
+   bash scripts/deploy.sh install
    ```
 
    It prints `deploy: launcher installed at /path/to/pwa/.git/lwtv-deploy/deploy.sh`.
-   After 0.0.6, `scripts/deploy.sh install` does the same thing, and every good deploy
-   refreshes it anyway.
+   Every good deploy refreshes it after that.
 
 5. **Make the key,** on any machine:
 
@@ -297,6 +301,108 @@ any of this is missing, the job fails at its first SSH step, and the server is u
 
    The DNS for `pwa.lezwatchtv.com` must already point at the server, or certbot can't
    verify it. Until the first deploy, the site answers 502. That's expected.
+
+9. **Keep Docker's firewall rules through DreamHost's nightly reset.** Every night at
+   04:00, DreamHost's own cron (`/etc/cron.d/ndn-iptables`, managed by their Ansible,
+   so don't edit it) reloads the firewall from `/var/lib/iptables/base.rules` and
+   `my.rules` with `iptables-restore`. That replaces the whole `filter` table, so
+   Docker's own chains (`DOCKER`, `DOCKER-FORWARD`, `DOCKER-USER`) disappear.
+
+   Running containers keep working, so nothing looks wrong. The next time a container
+   is created, which every deploy does, Docker fails:
+
+   ```text
+   failed to set up container networking: … iptables: No chain/target/match by that name.
+   ```
+
+   The deploy rolls back, the rollback fails the same way, and the site goes down.
+
+   Docker only builds its chains when the daemon starts. So the fix is a check that
+   runs just after DreamHost's: if the chains are gone, restart Docker. With
+   `live-restore` on, that restart leaves the containers running.
+
+   **Turn on `live-restore`.** Add it to `/etc/docker/daemon.json`, keeping what's
+   there (this server already sets `data-root`):
+
+   ```json
+   {
+     "data-root": "/home/docker-data",
+     "live-restore": true
+   }
+   ```
+
+   `live-restore` is one of the settings a reload picks up, so this restarts nothing:
+
+   ```bash
+   sudo dockerd --validate --config-file /etc/docker/daemon.json && sudo systemctl reload docker
+   ```
+
+   ```bash
+   docker info --format '{{.LiveRestoreEnabled}}'
+   ```
+
+   It should print `true`.
+
+   **Add the check.** Create `/usr/local/sbin/docker-iptables-repair`:
+
+   ```sh
+   #!/bin/sh
+   # DreamHost's ndn-iptables restore at 04:00 deletes Docker's iptables chains.
+   # Docker only rebuilds them when it starts, so restart it if they're gone.
+   if iptables -w -n -L DOCKER >/dev/null 2>&1; then
+       exit 0
+   fi
+   logger -t docker-iptables-repair "Docker's iptables chains are gone; restarting docker"
+   systemctl restart docker
+   ```
+
+   ```bash
+   sudo chmod 755 /usr/local/sbin/docker-iptables-repair
+   ```
+
+   Then create `/etc/cron.d/docker-iptables-repair` (owned by root, and no dot in the
+   name, or cron skips it):
+
+   ```text
+   PATH=/usr/sbin:/usr/bin:/sbin:/bin
+   5 4 * * * root /usr/local/sbin/docker-iptables-repair
+   @reboot root sleep 120 && /usr/local/sbin/docker-iptables-repair
+   ```
+
+   The `@reboot` line is there because nothing orders DreamHost's firewall service
+   and Docker at boot, so the restore can land after Docker has built its chains.
+
+   **Test it** the way 04:00 hits it. The first command reapplies DreamHost's own
+   rules, exactly as their cron does:
+
+   ```bash
+   sudo /etc/init.d/ndn-iptables start
+   ```
+
+   ```bash
+   sudo iptables -w -n -L DOCKER >/dev/null 2>&1 && echo "still there" || echo "gone, as after 04:00"
+   ```
+
+   ```bash
+   sudo /usr/local/sbin/docker-iptables-repair && docker ps --format '{{.Names}}  {{.Status}}'
+   ```
+
+   The containers' "Up" times shouldn't have reset. If they did, `live-restore`
+   isn't on. Then recreate a container, which is the step that used to fail:
+
+   ```bash
+   cd /path/to/pwa && docker compose -f compose.yaml up -d --force-recreate web && curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8069/up
+   ```
+
+   It should print `200`. `grep docker-iptables-repair /var/log/syslog` shows each
+   night the check had to restart Docker.
+
+   **Why not Docker's nftables backend?** Docker 29 can keep its rules in its own
+   nftables table, where `iptables-restore` can't reach them. On this server it can't
+   start. Its rules use the nftables `fib` expression, and DreamHost's kernel doesn't
+   load `nft_fib` (`modprobe nft_fib` returns without loading it). Every `fib` rule
+   fails with `No such file or directory`, and so does Docker. The backend is also
+   still experimental in Docker 29.
 
 ### In GitHub
 
@@ -457,7 +563,7 @@ Actions log was cut short.
 | What you see | What it means | What to do |
 |---|---|---|
 | `Host key verification failed` | `DEPLOY_KNOWN_HOSTS` doesn't match the server. | If you changed the server's host key on purpose, redo step 6 of the setup. If you didn't, stop and find out why. |
-| `Permission denied (publickey)` | The key isn't in `authorized_keys`, or the secret is wrong. | Check the `command=` line and the secret. |
+| `Permission denied (publickey)` | The user isn't allowed SSH, the key isn't in `authorized_keys`, or the secret is wrong. | On DreamHost, check SSH is on for the user itself, not just the server (setup step 1). Then check the `command=` line and the secret. |
 | `…/.git/lwtv-deploy/deploy.sh: No such file or directory` | The launcher isn't installed. | Do setup step 4. |
 | `isn't set on the production environment` | A variable or the secret is missing. | Add it in the environment (section 2). |
 | `permission denied while trying to connect to the docker …` | The deploy user isn't in the `docker` group, it joined after its session started, or the socket's group isn't `docker`. | Run `id` (it should list `docker`) and `ls -l /var/run/docker.sock` (it should read `root docker`), then do the `docker` group part of setup step 1. |
@@ -467,6 +573,8 @@ Actions log was cut short.
 | `deploy: working tree is not clean` | Someone edited files in the checkout. | Run `git status` on the server, and move the changes out. `.env` and `secrets/` are ignored and fine. |
 | `deploy: couldn't read the database's migrations; nothing changed` | The app image couldn't be run to read the database. | Run `docker compose -f compose.yaml ps` and `logs app`. Nothing was touched. |
 | `deploy: build failed; the running version was not touched` | The image build broke. | The old version still serves. Fix it in a PR. |
+| `iptables: No chain/target/match by that name` | DreamHost's 04:00 firewall restore deleted Docker's chains, and the repair check hasn't run since. | Run `sudo /usr/local/sbin/docker-iptables-repair`, then deploy again. If the check isn't installed, do setup step 9. |
+| `app` is unhealthy after you ran `docker compose up` by hand | `compose.override.yaml`, the local-dev file, was loaded on top. | Run it again as `docker compose -f compose.yaml up -d` (setup step 2). |
 | `deploy: not healthy after 180s` | `app` or `web` never became healthy. It rolled back. | Run `docker compose -f compose.yaml logs app web`. |
 | `deploy: smoke check: …` | The new version answered wrongly. It rolled back. | The line says which request failed. A 503 on `/api/shows` means no sync has succeeded yet. |
 | `deploy: the backup pre-<sha>.sqlite is missing or unreadable` | It couldn't roll back the schema, so it left the failed version running rather than take the site down. | Restore a backup by hand and pin (sections 4 and 5), or fix forward. |
