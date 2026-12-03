@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BottomNav } from './BottomNav';
 import { ChipRow } from './ChipRow';
+import { FilterSummary } from './FilterSummary';
 import { ShowCard } from './ShowCard';
 import type { CardText, Chip } from './labels';
 
@@ -110,4 +111,14 @@ it('on Shows, Settings goes to /settings', async () => {
     render(<BottomNav current="shows" onFilters={() => {}} />);
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
     expect(location.pathname).toBe('/settings');
+});
+
+it('shows only the summary lines that have something in them', () => {
+    const { rerender } = render(<FilterSummary summary={{ include: ['A', 'B'], hiding: [] }} />);
+    const box = screen.getByRole('region', { name: 'Filter summary' });
+    expect(box.textContent).toBe('Has at least one of: A, B');
+    rerender(<FilterSummary summary={{ include: [], hiding: ['C'] }} />);
+    expect(box.textContent).toBe('Hiding: C');
+    rerender(<FilterSummary summary={{ include: [], hiding: [] }} />);
+    expect(screen.queryByRole('region')).toBeNull();
 });

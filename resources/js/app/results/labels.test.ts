@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue, Show } from '../types';
-import { applyLabel, cardText, chips, countLabel, headerLine, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
+import { applyLabel, cardText, chips, countLabel, filterSummary, headerLine, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
 
 function show(overrides: Partial<Show> = {}): Show {
     return {
@@ -99,6 +99,29 @@ describe('cardText', () => {
         expect(cardText(r({ star: 'bronze', formats: [99] }, ['x']), cat, av, base())).toMatchObject({
             meta: '', serviceStar: 'x · Bronze star',
         });
+    });
+});
+
+describe('filterSummary', () => {
+    it('is empty for defaults', () => {
+        expect(filterSummary(cat, base({ hideQueerDeath: false }))).toEqual({ include: [], hiding: [] });
+        expect(filterSummary(cat, base()).hiding).toEqual(['Queer character deaths']);
+    });
+    it('lists included tropes, then what is hidden, by name', () => {
+        const s = base({
+            tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'exclude' },
+            hideQueerDeath: true, triggers: 'hide-med-high',
+        });
+        expect(filterSummary(cat, s)).toEqual({
+            include: ['Apple', 'Zebra'],
+            hiding: ['Mango', 'Queer character deaths', 'Medium and High warnings'],
+        });
+    });
+    it('words each trigger level', () => {
+        const hiding = (t: Settings['triggers']) => filterSummary(cat, base({ hideQueerDeath: false, triggers: t })).hiding;
+        expect(hiding('show-all')).toEqual([]);
+        expect(hiding('hide-high')).toEqual(['High warnings']);
+        expect(hiding('hide-any')).toEqual(['Any warning']);
     });
 });
 

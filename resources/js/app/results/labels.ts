@@ -39,13 +39,38 @@ const TRIGGER_CHIP: Partial<Record<Settings['triggers'], string>> = {
 const TIER_ORDER: Settings['starTiers'] = ['gold', 'silver', 'bronze'];
 const TIER_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } as const;
 
+/** Tropes saved as `choice` that the catalogue still has, by name. */
+function pickedTropes(c: Catalogue, s: Settings, choice: 'include' | 'exclude') {
+    return Object.entries(s.tropes)
+        .filter(([id, v]) => v === choice && id in c.terms.tropes)
+        .map(([id]) => ({ id, name: c.terms.tropes[id].name }))
+        .sort((x, y) => byName.compare(x.name, y.name));
+}
+
+const TRIGGER_HIDING: Partial<Record<Settings['triggers'], string>> = {
+    'hide-high': 'High warnings',
+    'hide-med-high': 'Medium and High warnings',
+    'hide-any': 'Any warning',
+};
+
+export interface FilterSummary {
+    /** Shows need at least one of these tropes. */
+    include: string[];
+    /** What the list leaves out. */
+    hiding: string[];
+}
+
+export function filterSummary(c: Catalogue, s: Settings): FilterSummary {
+    const hiding = pickedTropes(c, s, 'exclude').map((t) => t.name);
+    if (s.hideQueerDeath) hiding.push('Queer character deaths');
+    const trigger = TRIGGER_HIDING[s.triggers];
+    if (trigger) hiding.push(trigger);
+    return { include: pickedTropes(c, s, 'include').map((t) => t.name), hiding };
+}
+
 export function chips(c: Catalogue, s: Settings): Chip[] {
     const out: Chip[] = [];
-    const tropes = (choice: 'include' | 'exclude') =>
-        Object.entries(s.tropes)
-            .filter(([id, v]) => v === choice && id in c.terms.tropes)
-            .map(([id]) => ({ id, name: c.terms.tropes[id].name }))
-            .sort((x, y) => byName.compare(x.name, y.name));
+    const tropes = (choice: 'include' | 'exclude') => pickedTropes(c, s, choice);
 
     for (const t of tropes('include')) {
         out.push({ key: `trope-${t.id}`, icon: '✓', text: t.name, name: `${t.name}, included, open filters` });

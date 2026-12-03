@@ -152,6 +152,23 @@ it('saves the death switch, and the count changes', async () => {
     expect((await getSettings()).hideQueerDeath).toBe(false);
 });
 
+it('summarises the filters in words, and shows no summary when there are none', async () => {
+    const plain: Settings = { ...base, hideQueerDeath: false };
+    await saveSettings(plain);
+    const { unmount } = render(<Home settings={plain} />);
+    await loaded();
+    expect(screen.queryByRole('region', { name: 'Filter summary' })).toBeNull();
+    unmount();
+
+    const settings: Settings = { ...plain, tropes: { 101: 'include' }, triggers: 'hide-high' };
+    await saveSettings(settings);
+    render(<Home settings={settings} />);
+    await loaded();
+    const summary = screen.getByRole('region', { name: 'Filter summary' });
+    expect(summary.textContent).toContain('Has at least one of: Law enforcement');
+    expect(summary.textContent).toContain('Hiding: High warnings');
+});
+
 it('a chip opens the sheet, and the back gesture closes it with focus back on the chip', async () => {
     const settings: Settings = { ...base, tropes: { 101: 'include' } };
     await saveSettings(settings);

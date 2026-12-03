@@ -677,6 +677,22 @@ h2 {
     color: var(--ink-muted);
     font: var(--text-small);
 }
+.lw-app-summary {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+.lw-app-summary__line {
+    margin: 0.25rem 0;
+    color: var(--ink-muted);
+    font: var(--text-small);
+    overflow-wrap: anywhere;
+}
+.lw-app-summary__line strong {
+    color: var(--ink);
+}
 .lw-app-home__more .lw-btn,
 .lw-app-home__choose .lw-btn {
     width: 100%;

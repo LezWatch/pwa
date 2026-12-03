@@ -8,7 +8,8 @@ import { BottomNav } from '../results/BottomNav';
 import { ChipRow } from '../results/ChipRow';
 import { FilterSheet } from '../results/FilterSheet';
 import { filterShows, regionKnown } from '../results/filter';
-import { cardText, chips, countLabel, headerLine } from '../results/labels';
+import { FilterSummary } from '../results/FilterSummary';
+import { cardText, chips, countLabel, filterSummary, headerLine } from '../results/labels';
 import { NothingMatches } from '../results/NothingMatches';
 import { ShowCard } from '../results/ShowCard';
 import { nothingMatches, type Suggestion } from '../results/suggest';
@@ -268,6 +269,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
             {data ? (
                 <>
                     <ChipRow chips={chips(data.catalogue, settings)} onOpen={openSheet} />
+                    <FilterSummary summary={filterSummary(data.catalogue, settings)} />
                     <Switch
                         label="Hide shows where a queer character dies"
                         checked={settings.hideQueerDeath}
