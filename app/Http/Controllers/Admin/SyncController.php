@@ -9,6 +9,8 @@ use App\Http\Controllers\Controller;
 use App\Models\SyncRun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Throwable;
 
@@ -32,6 +34,7 @@ class SyncController extends Controller
             'failedOnly' => $failedOnly,
             'lastSuccess' => SyncRun::where('status', SyncRun::STATUS_SUCCEEDED)->latest('started_at')->first(),
             'lastFailure' => SyncRun::failedOrStalled()->latest('started_at')->first(),
+            'clearable' => SyncRun::clearable()->count(),
         ]);
     }
 
@@ -59,5 +62,19 @@ class SyncController extends Controller
         }
 
         return $back->with('admin.status', RunSummary::for($run));
+    }
+
+    public function clear(Request $request): RedirectResponse
+    {
+        $cleared = SyncRun::clearable()->delete();
+
+        // sync_runs never records who; the log does.
+        Log::info('Admin cleared the sync log', [
+            'by' => $request->session()->get('admin.email'),
+            'cleared' => $cleared,
+        ]);
+
+        return redirect()->route('admin.dashboard')
+            ->with('admin.status', 'Cleared '.$cleared.' '.Str::plural('run', $cleared).'.');
     }
 }
