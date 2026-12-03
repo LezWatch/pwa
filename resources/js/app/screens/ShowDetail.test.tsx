@@ -114,6 +114,27 @@ it('marks a show as watched on the device, and unmarks it', async () => {
     expect(await isWatched(90001)).toBe(false);
 });
 
+it('once watched, shows Rate this show, inert until rating arrives', async () => {
+    await open();
+    await vi.waitFor(() => expect(watchButton().getAttribute('aria-pressed')).toBe('false'));
+    expect(screen.queryByRole('button', { name: 'Rate this show' })).toBeNull();
+
+    await userEvent.click(watchButton());
+    const rate = await screen.findByRole('button', { name: 'Rate this show' });
+    // Still focusable and announced, but it says why it does nothing yet.
+    expect(rate.getAttribute('aria-disabled')).toBe('true');
+    expect(rate.hasAttribute('disabled')).toBe(false);
+    const note = document.getElementById(rate.getAttribute('aria-describedby') ?? '');
+    expect(note?.textContent).toBe('Rating comes in a later update.');
+    const before = location.pathname;
+    await userEvent.click(rate);
+    expect(location.pathname).toBe(before);
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    await userEvent.click(watchButton());
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Rate this show' })).toBeNull());
+});
+
 it('starts pressed for a show already watched', async () => {
     await setWatched(90001, true);
     await open();

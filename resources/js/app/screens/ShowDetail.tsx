@@ -133,6 +133,22 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                         {watched === false ? (
                             <p className="lw-app-show__hint">Mark this show as watched to rate it.</p>
                         ) : null}
+                        {watched ? (
+                            <>
+                                {/* Inert until the rate sheet (#10): aria-disabled keeps it focusable, so the note is heard. */}
+                                <button
+                                    type="button"
+                                    className="lw-app-rate"
+                                    aria-disabled="true"
+                                    aria-describedby="rate-later-note"
+                                >
+                                    Rate this show
+                                </button>
+                                <p id="rate-later-note" className="lw-app-show__hint">
+                                    Rating comes in a later update.
+                                </p>
+                            </>
+                        ) : null}
                     </div>
                 </>
             ) : null}

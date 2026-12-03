@@ -9,16 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Open a show from Home: each card is now a link to `/show/<id>`, which also opens offline. The show screen has the title, the same year, service, star and warning lines as the card, and the LWTV score meter, with N/A when a show has no score.
+- Open a show from Home: each card is now a link to `/show/<id>`, which also opens offline. The show screen has the title, the same year, trope, service, star and warning lines as the card, and the LWTV score meter, with N/A when a show has no score.
 - Show a viewer score card on the show screen, apart from the LWTV score, with a popcorn icon. It says "Not enough ratings yet" until the server sends viewer scores.
-- Add "Mark as watched" to the show screen. It is kept on this device, and backup and "Delete my data" already cover the watched list. Unwatched shows say "Mark this show as watched to rate it."
+- Add "Mark as watched" to the show screen. It is kept on this device, and backup and "Delete my data" already cover the watched list. Unwatched shows say "Mark this show as watched to rate it." Watched shows show a "Rate this show" button that does nothing yet, with the note "Rating comes in a later update."
 - Show a friendly "We can't find that show" screen, with a way back, for a show that isn't in the list on this device.
 
 ### Changed
 
 - Back from a show returns to the list with the same number of shows loaded, the same scroll position, and focus on the card you opened.
 
-
+## [0.0.10] - 2026-12-03
 
 ### Added
 

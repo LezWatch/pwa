@@ -927,6 +927,28 @@ h2 {
 .lw-app-watch:disabled {
     cursor: wait;
 }
+/* Rate this show is inert until the rate sheet (#10). It is muted, and the note below it says why. */
+.lw-app-rate {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem;
+    border: 2px solid var(--pink);
+    border-radius: var(--radius-sm);
+    background: var(--pink);
+    color: #fff;
+    font: inherit;
+    font-size: 1.125rem;
+    font-weight: 600;
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+.lw-app-rate:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
 .lw-app-show__hint {
     margin: 0.75rem 0 0;
     color: var(--ink-muted);
