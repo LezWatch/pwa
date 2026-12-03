@@ -47,3 +47,218 @@ h2 {
 .admin-main {
     max-width: 64rem;
 }
+
+/*
+ * The footer is a plum band in both themes: white on plum passes AA, and plum (unlike
+ * plum-deep) still stands out from the dark surface. The issue link is a white outline,
+ * since a pink outline is too faint on plum.
+ */
+.admin-footer {
+    background: var(--plum);
+    color: #fff;
+}
+
+.admin-footer a {
+    color: var(--pink-light);
+}
+
+.admin-footer a:hover,
+.admin-footer a:focus-visible {
+    color: #fff;
+}
+
+.admin-footer .admin-footer-issue {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.125rem;
+    border: 1px solid #fff;
+    border-radius: 0.25rem;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.admin-footer .admin-footer-issue:hover,
+.admin-footer .admin-footer-issue:focus-visible {
+    background: #fff;
+    color: var(--plum);
+}
+
+.admin-footer .admin-footer-issue:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/*
+ * Sync dashboard. Status always has a word beside its colour; the icon circles are
+ * solid fills with white marks, which read in both themes.
+ */
+.sync-health {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem 1.25rem;
+    padding: 1.5rem 1.75rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+}
+
+.sync-health > div {
+    flex: 1 1 20rem;
+    min-width: 0;
+}
+
+.sync-health-title {
+    margin: 0 0 0.25rem;
+    font-size: 1.5rem;
+    line-height: 1.3;
+}
+
+.sync-health-icon {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-pill);
+    background: var(--purple);
+    color: #fff;
+    font-size: 1.5rem;
+}
+
+.sync-health-healthy .sync-health-icon {
+    background: var(--green);
+}
+
+.sync-health-failing .sync-health-icon {
+    background: var(--red);
+}
+
+.sync-health-stalled .sync-health-icon {
+    background: var(--yellow-deep);
+}
+
+.sync-health-failing {
+    border-color: var(--red);
+}
+
+.sync-health-running {
+    flex-basis: 100%;
+    color: var(--ink-muted);
+}
+
+.sync-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+}
+
+.sync-tile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1.125rem 1.25rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+}
+
+.sync-tile-label,
+.sync-tile-meta {
+    font-size: 0.8125rem;
+    color: var(--ink-muted);
+}
+
+.sync-tile-meta code {
+    overflow-wrap: anywhere;
+}
+
+.sync-tile-value {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 1.2;
+}
+
+/* One bar per run, oldest on the left. A problem stands taller than a success. */
+.sync-strip {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 2rem;
+    margin: 0.25rem 0;
+}
+
+.sync-strip-bar {
+    flex: 1 1 0;
+    max-width: 0.75rem;
+    height: 55%;
+    border-radius: 2px;
+    background: var(--green);
+}
+
+.sync-strip-bar.is-failed,
+.sync-strip-bar.is-stalled {
+    height: 100%;
+    background: var(--red);
+}
+
+.sync-strip-bar.is-stalled {
+    background: var(--yellow-deep);
+}
+
+.sync-filter {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--grey);
+    border-radius: var(--radius-pill);
+}
+
+.sync-filter a {
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-pill);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.sync-filter a:hover {
+    color: var(--link-hover);
+}
+
+.sync-filter a[aria-current='page'] {
+    background: var(--pink);
+    color: #fff;
+    font-weight: 600;
+}
+
+.sync-log {
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+}
+
+.sync-log th {
+    font-size: 0.8125rem;
+    color: var(--ink-muted);
+    background: var(--surface-subtle);
+}
+
+.sync-log-failed > td {
+    background: color-mix(in srgb, var(--red) 8%, var(--surface));
+}
+
+.sync-log-error {
+    display: block;
+    font-size: 0.875rem;
+    color: var(--red);
+}
+
+/* A failed run's error is its whole "What happened", so it reads at full size. */
+.sync-log-error.is-only {
+    font-size: inherit;
+}
+
+/* Red text fails contrast on the dark surface; the row's tint and "Failed" carry it there. */
+[data-theme='dark'] .sync-log-error {
+    color: var(--ink);
+}

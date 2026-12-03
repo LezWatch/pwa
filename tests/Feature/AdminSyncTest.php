@@ -8,6 +8,7 @@ use App\Models\Show;
 use App\Models\SyncRun;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Tests\Concerns\ActsAsAdmin;
 use Tests\Concerns\FakesCatalogueSource;
 use Tests\TestCase;
@@ -152,14 +153,15 @@ class AdminSyncTest extends TestCase
         $this->assertSame(0, SyncRun::count());
     }
 
-    public function test_stalled_run_counts_as_the_last_failure(): void
+    public function test_stalled_run_is_the_newest_problem(): void
     {
         $this->run_(SyncRun::STATUS_FAILED, ['error' => 'old', 'started_at' => now()->subDays(3)]);
         $this->run_(SyncRun::STATUS_RUNNING, ['started_at' => now()->subHours(2)]);
 
         $this->signedInAs()->get($this->adminUrl())
             ->assertOk()
-            ->assertSeeInOrder(['Last failure', '2 hours ago', '(stalled)', 'Sync now']);
+            ->assertSee('data-health="stalled"', false)
+            ->assertSeeInOrder(['The newest sync stalled.', '2 hours ago']);
     }
 
     public function test_a_run_in_progress_is_not_a_failure(): void
@@ -168,7 +170,8 @@ class AdminSyncTest extends TestCase
 
         $this->signedInAs()->get($this->adminUrl())
             ->assertOk()
-            ->assertSeeInOrder(['Last failure', 'None', 'Sync now']);
+            ->assertSee('data-health="none"', false)
+            ->assertSee('A sync is running now.');
     }
 
     public function test_failed_filter_includes_stalled_runs(): void
@@ -199,5 +202,91 @@ class AdminSyncTest extends TestCase
         $this->signedInAs()->get($this->adminUrl())
             ->assertOk()
             ->assertSee('title="catalogue sample-catalogue-1 · availability sample-availability-1"', escape: false);
+    }
+
+    /** A good sync of the fixture, then one refused for dropping a show. */
+    private function refusedDrop(): SyncRun
+    {
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('schedule');
+
+        $this->fakeSource($this->catalogueWithout([90009]));
+        $refused = app(CatalogueSync::class)->run('schedule');
+        $this->assertTrue($refused->isForceable());
+
+        return $refused;
+    }
+
+    public function test_force_requires_admin(): void
+    {
+        $this->refusedDrop();
+
+        $this->post($this->adminUrl('force'))->assertRedirect($this->adminUrl('login'));
+        $this->assertSame(2, SyncRun::count());
+        $this->assertSame(9, Show::count());
+    }
+
+    public function test_force_requires_post(): void
+    {
+        $this->refusedDrop();
+
+        $this->signedInAs()->get($this->adminUrl('force'))->assertMethodNotAllowed();
+        $this->assertSame(2, SyncRun::count());
+    }
+
+    public function test_force_accepts_a_refused_drop_and_logs_who(): void
+    {
+        $refused = $this->refusedDrop();
+        Log::spy();
+
+        $this->signedInAs()->post($this->adminUrl('force'))
+            ->assertRedirect($this->adminUrl())
+            ->assertSessionHas('admin.status');
+
+        $run = SyncRun::latest('id')->first();
+        $this->assertSame('admin', $run->trigger);
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $this->assertSame(8, Show::count());
+        Log::shouldHaveReceived('info')->with('Admin forced a sync past the shrink guard', [
+            'by' => 'mika@lezwatchtv.com',
+            'refused_run' => $refused->id,
+            'refusal' => $refused->error,
+        ])->once();
+    }
+
+    public function test_force_refuses_when_the_newest_failure_is_not_a_drop(): void
+    {
+        $this->refusedDrop();
+        $this->run_(SyncRun::STATUS_FAILED, ['started_at' => now(), 'finished_at' => now(), 'error' => 'https://lezwatchtv.com returned HTTP 502.']);
+        $this->fakeSource($this->catalogueWithout([90009]));
+
+        $this->signedInAs()->post($this->adminUrl('force'))
+            ->assertRedirect($this->adminUrl())
+            ->assertSessionHas('admin.error', "The newest sync wasn't refused for a drop, so there's nothing to accept. Nothing was run.");
+
+        $this->assertSame(3, SyncRun::count());
+        $this->assertSame(9, Show::count());
+    }
+
+    public function test_force_refuses_once_a_later_sync_succeeded(): void
+    {
+        $this->refusedDrop();
+        $this->fakeSource();
+        app(CatalogueSync::class)->run('schedule');
+        $this->fakeSource($this->catalogueWithout([90009]));
+
+        $this->signedInAs()->post($this->adminUrl('force'))
+            ->assertSessionHas('admin.error');
+
+        $this->assertSame(3, SyncRun::count());
+        $this->assertSame(9, Show::count());
+    }
+
+    public function test_force_with_no_runs_does_nothing(): void
+    {
+        $this->fakeSource();
+
+        $this->signedInAs()->post($this->adminUrl('force'))->assertSessionHas('admin.error');
+        $this->assertSame(0, SyncRun::count());
     }
 }

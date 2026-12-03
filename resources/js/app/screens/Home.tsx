@@ -32,6 +32,8 @@ interface Data {
 }
 
 const sheetEntry = () => (history.state as { sheet?: string } | null)?.sheet === 'filters';
+/** Filters tapped on another screen: open the sheet once the list is here. */
+const filtersAsked = () => (history.state as { openFilters?: boolean } | null)?.openFilters === true;
 
 export function Home({ settings: initial }: { settings: Settings }) {
     const report = useReport();
@@ -57,6 +59,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
     /** Index of the first card a "Show more" added, to focus once it renders. */
     const firstAdded = useRef<number | null>(null);
     const pending = useRef(new Set<DataRoute>());
+    const openWhenLoaded = useRef(filtersAsked());
 
     const loadAll = useCallback(() => {
         Promise.all([loadCatalogue(), loadAvailability()]).then(
@@ -73,6 +76,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
             },
             (e) => {
                 if (!live.current) return;
+                // A Filters tap from another screen that found no list is spent, not kept for later.
+                openWhenLoaded.current = false;
                 if (e instanceof OfflineError) setOffline(true);
                 else report(e);
             },
@@ -101,8 +106,9 @@ export function Home({ settings: initial }: { settings: Settings }) {
 
     useEffect(() => {
         live.current = true;
-        // A reload with the sheet open leaves its entry behind; drop it.
-        if (sheetEntry()) history.replaceState(null, '', location.pathname);
+        // A reload with the sheet open leaves its entry behind; drop it. So is the ask from
+        // another screen, so Back from the sheet doesn't land on it and open the sheet again.
+        if (sheetEntry() || filtersAsked()) history.replaceState(null, '', location.pathname);
         loadAll();
         return () => {
             live.current = false;
@@ -175,6 +181,14 @@ export function Home({ settings: initial }: { settings: Settings }) {
         sheetOpenRef.current = true;
         setSheetOpen(true);
     };
+
+    useEffect(() => {
+        if (!data || !openWhenLoaded.current) return;
+        openWhenLoaded.current = false;
+        const filters = main.current?.querySelector<HTMLElement>('.lw-app-nav button');
+        if (filters) openSheet(filters);
+        // Runs on the first data only: openSheet reads refs, and the ask is cleared above.
+    }, [data]);
 
     // Drop the sheet's own entry when it is there; otherwise history.back() would leave Home.
     const closeSheet = () => {
@@ -304,7 +318,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
                 </>
             ) : null}
 
-            <BottomNav onFilters={openSheet} filtersDisabled={!data} />
+            <BottomNav current="shows" onFilters={openSheet} filtersDisabled={!data} />
 
             {sheetOpen && data ? (
                 <FilterSheet

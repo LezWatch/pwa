@@ -34,4 +34,10 @@ return [
      */
     'max_shrink' => 0.10,
 
+    /*
+     * When the scheduler runs `lwtv:sync`, as a cron expression in UTC. The
+     * admin dashboard reads it to say when the next sync is due.
+     */
+    'schedule' => '0 */6 * * *',
+
 ];

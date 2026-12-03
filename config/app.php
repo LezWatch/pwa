@@ -1,5 +1,7 @@
 <?php
 
+use App\Support\AppVersion;
+
 return [
 
     /*
@@ -14,6 +16,23 @@ return [
     */
 
     'name' => env('APP_NAME', 'Laravel'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Application Version
+    |--------------------------------------------------------------------------
+    |
+    | From package.json, the one place the release flow bumps it. Outside
+    | local, the entrypoint's config:cache freezes this at container start,
+    | so the file is read once per deploy, not on every request. Null when
+    | it can't be read.
+    |
+    */
+
+    'version' => AppVersion::fromPackageJson(base_path('package.json')),
+
+    // The admin footer's "Open an issue" link opens a new issue here.
+    'repository' => 'https://github.com/LezWatch/pwa',
 
     /*
     |--------------------------------------------------------------------------

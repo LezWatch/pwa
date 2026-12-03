@@ -5,6 +5,7 @@ import { ReportContext } from './errors';
 import { reload } from './reload';
 import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
 import { Home } from './screens/Home';
+import { Settings as SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
 
 /*
@@ -84,6 +85,8 @@ export function App() {
         <ReportContext.Provider value={report}>
             {resolved.name === 'home' ? (
                 <Home key={attempt} settings={read.settings} />
+            ) : resolved.name === 'settings' ? (
+                <SettingsScreen key={attempt} settings={read.settings} />
             ) : (
                 <Setup key={attempt} step={resolved.step} />
             )}

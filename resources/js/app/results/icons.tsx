@@ -39,3 +39,35 @@ export const SearchIcon = () => (
         <path d="M20 20l-4-4" />
     </svg>
 );
+
+export const SettingsIcon = () => (
+    <svg {...props}>
+        <path d="M4 7h9M4 17h3M17 17h3" />
+        <circle cx="16" cy="7" r="3" />
+        <circle cx="10" cy="17" r="3" />
+    </svg>
+);
+
+export const DownloadIcon = () => (
+    <svg {...props}>
+        <path d="M12 4v11M7 10l5 5 5-5M4 20h16" />
+    </svg>
+);
+
+export const UploadIcon = () => (
+    <svg {...props}>
+        <path d="M12 15V4M7 9l5-5 5 5M4 20h16" />
+    </svg>
+);
+
+export const TrashIcon = () => (
+    <svg {...props}>
+        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />
+    </svg>
+);
+
+export const ChevronIcon = () => (
+    <svg {...props}>
+        <path d="M9 6l6 6-6 6" />
+    </svg>
+);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\SyncHealth;
 use App\Catalogue\CatalogueSync;
 use App\Catalogue\RunSummary;
 use App\Catalogue\SyncAlreadyRunning;
@@ -32,36 +33,40 @@ class SyncController extends Controller
         return view('admin.dashboard', [
             'runs' => $runs,
             'failedOnly' => $failedOnly,
-            'lastSuccess' => SyncRun::where('status', SyncRun::STATUS_SUCCEEDED)->latest('started_at')->first(),
-            'lastFailure' => SyncRun::failedOrStalled()->latest('started_at')->first(),
+            'health' => SyncHealth::now(),
             'clearable' => SyncRun::clearable()->count(),
+            // For the footer's issue link, whatever the filter shows.
+            'newestRun' => SyncRun::latest('started_at')->first(),
         ]);
     }
 
     public function sync(CatalogueSync $sync): RedirectResponse
     {
-        // Two routes, each with a 30 s timeout and up to three tries, plus the
-        // writes: about 200 s at worst. Give it room.
-        set_time_limit(300);
+        return $this->runSync($sync, force: false);
+    }
 
-        $back = redirect()->route('admin.dashboard');
+    /**
+     * "Accept the drop once": lwtv:sync --force for staff without a shell.
+     * Only when the newest finished run is a shrink refusal; anything else
+     * (it failed some other way, or a later sync already succeeded) runs nothing.
+     */
+    public function force(Request $request, CatalogueSync $sync): RedirectResponse
+    {
+        $latest = SyncHealth::latestWithOutcome();
 
-        try {
-            $run = $sync->run('admin');
-        } catch (SyncAlreadyRunning) {
-            return $back->with('admin.error', 'A sync is already running. Check back in a minute.');
-        } catch (Throwable $e) {
-            // Already recorded on the run; keep it in the log too.
-            report($e);
-
-            return $back->with('admin.error', 'Sync failed: '.$e->getMessage());
+        if (! $latest?->isForceable()) {
+            return redirect()->route('admin.dashboard')
+                ->with('admin.error', "The newest sync wasn't refused for a drop, so there's nothing to accept. Nothing was run.");
         }
 
-        if ($run->status === SyncRun::STATUS_FAILED) {
-            return $back->with('admin.error', 'Sync failed: '.$run->error);
-        }
+        // sync_runs never records who; the log does.
+        Log::info('Admin forced a sync past the shrink guard', [
+            'by' => $request->session()->get('admin.email'),
+            'refused_run' => $latest->id,
+            'refusal' => $latest->error,
+        ]);
 
-        return $back->with('admin.status', RunSummary::for($run));
+        return $this->runSync($sync, force: true);
     }
 
     public function clear(Request $request): RedirectResponse
@@ -76,5 +81,31 @@ class SyncController extends Controller
 
         return redirect()->route('admin.dashboard')
             ->with('admin.status', 'Cleared '.$cleared.' '.Str::plural('run', $cleared).'.');
+    }
+
+    private function runSync(CatalogueSync $sync, bool $force): RedirectResponse
+    {
+        // Two routes, each with a 30 s timeout and up to three tries, plus the
+        // writes: about 200 s at worst. Give it room.
+        set_time_limit(300);
+
+        $back = redirect()->route('admin.dashboard');
+
+        try {
+            $run = $sync->run('admin', force: $force);
+        } catch (SyncAlreadyRunning) {
+            return $back->with('admin.error', 'A sync is already running. Check back in a minute.');
+        } catch (Throwable $e) {
+            // Already recorded on the run; keep it in the log too.
+            report($e);
+
+            return $back->with('admin.error', 'Sync failed: '.$e->getMessage());
+        }
+
+        if ($run->status === SyncRun::STATUS_FAILED) {
+            return $back->with('admin.error', 'Sync failed: '.$run->error);
+        }
+
+        return $back->with('admin.status', RunSummary::for($run));
     }
 }

@@ -172,6 +172,30 @@ it('shows the offline alert when nothing is cached', async () => {
         await screen.findByText("You're offline, and the show list hasn't downloaded yet. Connect once to finish setup."),
     ).toBeTruthy();
     expect(report).not.toHaveBeenCalled();
+    // Still in setup: the progress and Continue stay.
+    expect(screen.getByText(/Step 1 of 4/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('offline after setup shows Save mode', async () => {
+    await saveSettings({ region: 'US', services: ['netflix'], setupComplete: true });
+    avail.value = new OfflineError();
+    const report = vi.fn();
+    render(
+        <ReportContext.Provider value={report}>
+            <Region />
+        </ReportContext.Provider>,
+    );
+    expect(
+        await screen.findByText(
+            "You're offline, so the list of countries and services can't load. Connect to change your region.",
+        ),
+    ).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText(/Step 1 of 4/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+    expect(screen.queryByText(/finish setup/)).toBeNull();
+    expect(report).not.toHaveBeenCalled();
 });
 
 it('drops a rest-only pick on a country change, even with Show all open', async () => {
@@ -212,6 +236,17 @@ it('after setup is complete, the button says Save and goes home in place of this
     const s = await getSettings();
     expect(s.region).toBe('US');
     expect([...(s.services as string[])].sort()).toEqual(['hulu', 'netflix']);
+});
+
+it('opened from Settings, Save goes back to Settings in place of this entry', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    history.replaceState({ from: 'settings' }, '', '/setup/1');
+    render(<Region />);
+    await country();
+    const before = history.length;
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/settings'));
+    expect(history.length).toBe(before);
 });
 
 it('shows the setup progress only while setup is unfinished', async () => {

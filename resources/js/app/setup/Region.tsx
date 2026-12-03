@@ -3,7 +3,7 @@ import { getSettings, saveSettings } from "../../store";
 import { loadAvailability, OfflineError } from "../data";
 import { Alert, Field } from "../design";
 import { useReport } from "../errors";
-import { navigate } from "../router";
+import { navigate, regionOpener } from "../router";
 import { RestoreSheet } from "./RestoreSheet";
 import type { Availability } from "../types";
 import { ToggleTile } from "../ui/ToggleTile";
@@ -36,6 +36,8 @@ export function Region() {
     const report = useReport();
     const [loaded, setLoaded] = useState<Loaded | null>(null);
     const [offline, setOffline] = useState(false);
+    // Known from the settings alone, so the offline screen can tell setup from a later visit.
+    const [setupComplete, setSetupComplete] = useState(false);
     const [region, setRegion] = useState<string | null>(null);
     const [picked, setPicked] = useState<string[]>([]);
     const [showAll, setShowAll] = useState(false);
@@ -46,6 +48,7 @@ export function Region() {
         let live = true;
         (async () => {
             const settings = await getSettings();
+            if (live) setSetupComplete(settings.setupComplete);
             const { data } = await loadAvailability();
             const saved =
                 settings.region !== null && settings.region in data.regions
@@ -96,11 +99,14 @@ export function Region() {
                 step={1}
                 title="Where are you watching?"
                 onContinue={() => {}}
+                continueLabel={setupComplete ? "Save" : "Continue"}
                 continueDisabled
+                showProgress={!setupComplete}
             >
                 <Alert tone="warning" label="Offline">
-                    You're offline, and the show list hasn't downloaded yet.
-                    Connect once to finish setup.
+                    {setupComplete
+                        ? "You're offline, so the list of countries and services can't load. Connect to change your region."
+                        : "You're offline, and the show list hasn't downloaded yet. Connect once to finish setup."}
                 </Alert>
             </SetupLayout>
         );
@@ -141,10 +147,10 @@ export function Region() {
     const save = () => {
         if (!region || picked.length === 0) return;
         saveSettings({ region, services: picked })
-            // From Home, Save swaps this entry back to Home, so Back doesn't reopen Region.
+            // After setup, Save swaps this entry back to the screen that opened Region, so Back doesn't reopen it.
             .then(() =>
                 loaded?.setupComplete
-                    ? navigate({ name: "home" }, { replace: true })
+                    ? navigate({ name: regionOpener() }, { replace: true })
                     : navigate({ name: "setup", step: 2 }),
             )
             .catch(report);
