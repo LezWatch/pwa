@@ -7,6 +7,7 @@ import {
     isDeletePendingNow,
     noteWipeStarted,
     setPendingDelete,
+    whenDeleteSettles,
     type StoreMessage,
 } from './db';
 
@@ -24,6 +25,14 @@ let running: Promise<void> | null = null;
  */
 export function isDeletePending(): boolean {
     return isDeletePendingNow();
+}
+
+/**
+ * Resolves once no database delete is pending: at once with no wipe, or when a
+ * delete another tab was holding up finishes. Never rejects.
+ */
+export function whenWipeFinishes(): Promise<void> {
+    return whenDeleteSettles().catch(() => {});
 }
 
 /**

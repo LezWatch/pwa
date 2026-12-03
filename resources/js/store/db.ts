@@ -52,6 +52,11 @@ export function markWiped(): void {
     wiped = true;
 }
 
+/** True once this tab was told of a wipe (its own data is gone, or another tab's wipe reached it). */
+export function isWiped(): boolean {
+    return wiped;
+}
+
 export function assertWritable(): void {
     if (wiped) {
         throw new StoreWipedError();
