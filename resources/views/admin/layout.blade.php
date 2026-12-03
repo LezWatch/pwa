@@ -4,22 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title>@yield('title') · {{ config('app.name') }} admin</title>
-    <style>@include('admin.styles')</style>
+    <title>@yield( 'title' ) · {{ config('app.name') }} admin</title>
+    {{-- Bootstrap, its icons and the brand fonts, all built into /build/. Never the PWA's bundle. --}}
+    @vite( 'resources/js/admin/admin.ts' )
 </head>
 <body>
-    <header class="bar">
-        <strong>{{ config('app.name') }} admin</strong>
-        @if (session('admin.email'))
-            <form method="post" action="{{ route('admin.logout') }}">
-                @csrf
-                <span class="muted">{{ session('admin.email') }}</span>
-                <button type="submit" class="btn btn-quiet">Sign out</button>
-            </form>
-        @endif
-    </header>
-    <main>
-        @yield('content')
+    @include( 'admin.header' )
+    <main class="container admin-main py-7">
+        @yield( 'content' )
     </main>
 </body>
 </html>

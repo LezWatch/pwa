@@ -10,6 +10,16 @@ trait ActsAsAdmin
     /** Emails the fake group check asked about. */
     public array $groupChecks = [];
 
+    /**
+     * Laravel runs this before each test. CI runs PHPUnit before the asset build,
+     * so the admin layout's @vite would find no manifest. AdminAssetsTest turns
+     * Vite back on against a manifest of its own.
+     */
+    protected function setUpActsAsAdmin(): void
+    {
+        $this->withoutVite();
+    }
+
     protected function fakeGroup(bool|GroupCheckFailed $answer): void
     {
         $test = $this;
