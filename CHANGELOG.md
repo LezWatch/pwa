@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.7] - 2026-12-03
+
+### Changed
+
+- Document, in the deploy runbook's one-time setup, how to keep Docker working through DreamHost's nightly firewall reset: turn on `live-restore`, and add a check at 04:05 that restarts Docker if its iptables chains are gone. The runbook also says to turn on SSH for the DreamHost user as well as the server, and to always use `docker compose -f compose.yaml` on the server. It adds troubleshooting entries for both problems.
+
 ## [0.0.6] - 2026-12-02
 
 ### Added
