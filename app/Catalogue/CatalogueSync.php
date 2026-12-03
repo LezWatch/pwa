@@ -126,6 +126,7 @@ class CatalogueSync
     private function sync(SyncRun $run, bool $force): SyncRun
     {
         try {
+            self::guardSchema();
             $result = $this->syncCatalogue($force);
             $run->fill([
                 'catalogue_version' => $result['version'],
@@ -276,6 +277,33 @@ class CatalogueSync
      *
      * @throws SyncRefused
      */
+    /**
+     * Code newer than the schema fails deep in a query with "no such table".
+     * Only the app container migrates, and only when it starts. Locally,
+     * compose.override.yaml mounts the checkout, so a pull changes the code
+     * under running containers without migrating.
+     *
+     * @throws SyncRefused when migrations are pending, before anything is fetched
+     */
+    private static function guardSchema(): void
+    {
+        $migrator = app('migrator');
+        $files = $migrator->getMigrationFiles([database_path('migrations'), ...$migrator->paths()]);
+        $pending = array_values(array_diff(array_keys($files), $migrator->getRepository()->getRan()));
+
+        if ($pending === []) {
+            return;
+        }
+
+        $count = count($pending);
+        throw new SyncRefused(sprintf(
+            'The database is behind the code: %d %s not run (%s). Run `php artisan migrate --force` in the app container, or restart it.',
+            $count,
+            $count === 1 ? 'migration has' : 'migrations have',
+            implode(', ', $pending),
+        ));
+    }
+
     private function guardShrink(int $incoming, int $existing): void
     {
         if ($existing === 0) {
