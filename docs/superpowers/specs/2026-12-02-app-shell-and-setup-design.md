@@ -124,6 +124,7 @@ The copy is exactly as drawn in `docs/design/screens/a1` to `a4`, except where n
   - Continue stays disabled until a country and at least one service are chosen (0.0.8).
 - **Service grid, as the contract defines it** (`docs/api/app-catalogue-v1.md`, "regions"): the region's own `services` list, in its order, which WordPress curates as most-watched first.
   - "Show all services" adds every other entry in the top-level `services`, sorted by name. It's hidden when there are none.
+  - **Search (0.0.9):** a "Search services" field above the grid matches every service's name, ignoring case and accents, the same way the trope search does. While it has text, it shows matches from the whole list and hides "Show all services", and "No services match “…”." appears when nothing matches. Picks the search hides stay picked.
   - The phone doesn't count shows to build the grid.
   - **Letter marks:** going through the tiles in order, each gets its name's first character. A later tile whose mark would repeat an earlier one gets two characters: the first, plus `+` when its name ends in `+`, otherwise its second letter. That gives the drawing's "P" (Prime Video), "P+" (Paramount+) and "Pe" (Peacock).
   - Changing the country keeps only the chosen services in the new region's own `services` list.
@@ -131,7 +132,7 @@ The copy is exactly as drawn in `docs/design/screens/a1` to `a4`, except where n
 - **Saving:**
   - The screen saves the picked services. It never saves `services: 'all'` (0.0.8: a person must pick one). The store still accepts `'all'`, and a saved `'all'` opens with no tile pressed.
   - The info `Alert` is the exact text from #3.
-- **Attribution:** under the grid, availability's `attribution.text` as a link to `attribution.url`, in `small` type. The contract says TMDB and JustWatch require it wherever availability is shown. It's a link the person may follow, not a request the app makes.
+- **Attribution (0.0.9):** under the grid, in `small` type, the app's own line "Powered by TMDB and JustWatch". TMDB links to `https://www.themoviedb.org/?language=<lang>-<COUNTRY>`, from the phone's first language and the chosen country (`en-US` until a country is chosen). JustWatch links to its home page. Both open in a new tab. The contract says TMDB and JustWatch require a credit wherever availability is shown. These are links the person may follow, not requests the app makes. Availability's `attribution` field is no longer shown.
 - **Country select** uses the design system's `Field` (`kind: 'select'`). `Field` takes region names, not codes, so the screen maps the chosen name back to its code; names are unique in `regions`.
 - **The backup link** is my addition (see "Restoring from a backup").
 
