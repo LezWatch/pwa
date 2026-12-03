@@ -25,12 +25,13 @@ class ServiceWorkerTest extends TestCase
         File::makeDirectory($this->public.'/icons', recursive: true);
 
         // The real icon names, so the test notices if one goes missing from the list.
-        $this->icons = collect(File::glob(base_path('public/icons/*.png')))
+        // PNGs and the SVG favicon, so the favicon still shows offline.
+        $this->icons = collect(File::glob(base_path('public/icons/*.{png,svg}'), GLOB_BRACE))
             ->map(fn ($path) => basename($path))
             ->sort()
             ->values()
             ->all();
-        $this->assertNotEmpty($this->icons);
+        $this->assertContains('lwtv-toaster.svg', $this->icons);
         foreach ($this->icons as $icon) {
             File::put($this->public.'/icons/'.$icon, '');
         }
