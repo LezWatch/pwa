@@ -1,0 +1,49 @@
+/*
+ * Staff admin styles: Bootstrap 6 and Bootstrap Icons, themed with the LezWatch.TV tokens.
+ * Vite bundles this, with its fonts, into /build/, so nothing loads from another origin.
+ * The public PWA never loads this file.
+ */
+@import 'bootstrap/dist/css/bootstrap.min.css';
+@import 'bootstrap-icons/font/bootstrap-icons.min.css';
+@import '@fontsource/oswald/400.css';
+@import '@fontsource/open-sans/400.css';
+@import '@fontsource/open-sans/600.css';
+@import '../../../docs/design/system/tokens.css';
+
+/*
+ * Bootstrap's own rules sit in cascade layers, so these unlayered overrides win. tokens.css
+ * switches light and dark on [data-theme], which admin.ts sets from the OS preference.
+ */
+:root {
+    --bs-body-font-family: var(--font-sans);
+    --bs-bg-body: var(--surface);
+    --bs-bg-1: var(--surface-subtle);
+    --bs-fg-body: var(--ink);
+    --bs-fg-2: var(--ink-muted);
+    --bs-border-color: var(--surface-border);
+    --bs-link-color: var(--link);
+    --bs-link-hover-color: var(--link-hover);
+
+    /* .theme-primary: pink fills with white text (4.6:1), deep pink on hover. */
+    --bs-primary-base: var(--pink);
+    --bs-primary-bg: var(--pink);
+    --bs-primary-fg: var(--link);
+    --bs-primary-fg-emphasis: var(--link-hover);
+    --bs-primary-border: var(--pink);
+    --bs-primary-contrast: #fff;
+}
+
+h1,
+h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+}
+
+.btn-solid.theme-primary:hover {
+    --bs-btn-hover-bg: var(--pink-deep);
+    --bs-btn-hover-border-color: var(--pink-deep);
+}
+
+.admin-main {
+    max-width: 64rem;
+}

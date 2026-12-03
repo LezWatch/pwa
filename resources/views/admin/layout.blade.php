@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>@yield( 'title' ) · {{ config('app.name') }} admin</title>
-    <style>@include( 'admin.styles' )</style>
+    {{-- Bootstrap, its icons and the brand fonts, all built into /build/. Never the PWA's bundle. --}}
+    @vite( 'resources/js/admin/admin.ts' )
 </head>
 <body>
     @include( 'admin.header' )
-    <main>
+    <main class="container admin-main py-7">
         @yield( 'content' )
     </main>
 </body>

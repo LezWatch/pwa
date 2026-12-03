@@ -187,6 +187,8 @@ class ServiceWorkerTest extends TestCase
     public function test_it_sets_no_cookies(): void
     {
         $this->manifest($this->viteManifest());
+        // The admin page is only here to start a session; its assets don't matter.
+        $this->withoutVite();
 
         $this->get('/secret-door/login')->assertOk();
         $response = $this->get('/sw.js')->assertOk();
@@ -209,5 +211,51 @@ class ServiceWorkerTest extends TestCase
         File::put($this->public.'/build/manifest.json', '{not json');
 
         $this->get('/sw.js')->assertStatus(503);
+    }
+
+    public function test_it_is_unavailable_without_the_app_entry(): void
+    {
+        $manifest = $this->viteManifest();
+        unset($manifest['resources/js/app/main.tsx']);
+        $this->manifest($manifest);
+
+        $this->get('/sw.js')->assertStatus(503);
+    }
+
+    public function test_it_caches_what_the_app_imports_but_never_the_admin_bundle(): void
+    {
+        $manifest = $this->viteManifest();
+        $manifest['resources/js/app/main.tsx']['imports'] = ['_shared-Sh4r.js'];
+        $manifest['resources/js/app/main.tsx']['dynamicImports'] = ['resources/js/app/screens/Results.tsx'];
+        $manifest['_shared-Sh4r.js'] = ['file' => 'assets/shared-Sh4r.js'];
+        $manifest['resources/js/app/screens/Results.tsx'] = [
+            'file' => 'assets/Results-R3s.js',
+            'isDynamicEntry' => true,
+            'imports' => ['resources/js/app/main.tsx'],
+            'css' => ['assets/Results-R3s.css'],
+        ];
+        // The admin shares a font with the app and also has files of its own.
+        $manifest['node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2'] = [
+            'file' => 'assets/bootstrap-icons-Ic0n.woff2',
+            'src' => 'node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2',
+        ];
+        $manifest['resources/js/admin/admin.ts'] = [
+            'file' => 'assets/admin-Adm1n.js',
+            'isEntry' => true,
+            'imports' => ['_shared-Sh4r.js'],
+            'css' => ['assets/admin-Adm1n.css'],
+            'assets' => ['assets/oswald-latin-400-normal-F0nt.woff2', 'assets/bootstrap-icons-Ic0n.woff2'],
+        ];
+        $this->manifest($manifest);
+
+        $files = $this->build($this->get('/sw.js')->assertOk()->getContent())['files'];
+
+        foreach (['shared-Sh4r.js', 'Results-R3s.js', 'Results-R3s.css', 'oswald-latin-400-normal-F0nt.woff2'] as $file) {
+            $this->assertContains("/build/assets/{$file}", $files);
+        }
+        foreach ($files as $file) {
+            $this->assertStringNotContainsString('admin', $file);
+            $this->assertStringNotContainsString('bootstrap-icons', $file);
+        }
     }
 }
