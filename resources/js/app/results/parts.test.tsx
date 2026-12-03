@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SHOW_FROM_LIST } from '../router';
 import { BottomNav } from './BottomNav';
 import { ChipRow } from './ChipRow';
 import { FilterSummary } from './FilterSummary';
@@ -23,12 +24,14 @@ const text = (score: number | null): CardText => ({
     service: 'Netflix',
     star: 'gold',
     starLabel: 'Gold star',
+    serviceStar: 'Netflix · Gold star',
     score,
     warning: 'Low warning',
+    hasWarning: true,
 });
 
 it('shows the score out of 100', () => {
-    render(<ShowCard title="The Lantern Years" text={text(84)} />);
+    render(<ShowCard id={90001} title="The Lantern Years" text={text(84)} />);
     const card = cardOf('The Lantern Years');
     expect(card.textContent).toContain('84 / 100');
     expect(card.textContent).toContain('Low warning');
@@ -44,7 +47,7 @@ it('shows the score out of 100', () => {
 });
 
 it('shows N/A when there is no score', () => {
-    render(<ShowCard title="Harbor Street" text={text(null)} />);
+    render(<ShowCard id={90001} title="Harbor Street" text={text(null)} />);
     const card = cardOf('Harbor Street');
     expect(card.textContent).toContain('N/A');
     expect(card.textContent).not.toContain('/ 100');
@@ -52,11 +55,38 @@ it('shows N/A when there is no score', () => {
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', onAir: false, death: false, service: '', star: null, starLabel: '', score: 84, warning: '' }} />);
+    render(<ShowCard id={90001} title="Untitled" text={{ meta: '', trope: '', onAir: false, death: false, service: '', star: null, starLabel: '', serviceStar: '', score: 84, warning: '', hasWarning: false }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
     expect(lines).toHaveLength(0);
     expect(card.textContent).toContain('84 / 100');
+});
+
+it('is a link to the show, named by its title first', () => {
+    render(<ShowCard id={90001} title="The Lantern Years" text={text(84)} />);
+    const link = screen.getByRole('link', { name: /^The Lantern Years/ });
+    expect(link.getAttribute('href')).toBe('/show/90001');
+    expect(link.contains(cardOf('The Lantern Years'))).toBe(true);
+});
+
+it('opens the show in place, marked as opened from the list, after telling the list', async () => {
+    const onOpen = vi.fn(() => expect(location.pathname).toBe('/'));
+    render(<ShowCard id={90001} title="The Lantern Years" text={text(84)} onOpen={onOpen} />);
+    await userEvent.click(screen.getByRole('link', { name: /^The Lantern Years/ }));
+    expect(onOpen).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe('/show/90001');
+    expect(history.state).toEqual(SHOW_FROM_LIST);
+});
+
+it('leaves a modified click to the browser', () => {
+    const onOpen = vi.fn();
+    render(<ShowCard id={90001} title="The Lantern Years" text={text(84)} onOpen={onOpen} />);
+    const link = screen.getByRole('link', { name: /^The Lantern Years/ });
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(location.pathname).toBe('/');
 });
 
 const chips: Chip[] = [
@@ -111,6 +141,25 @@ it('on Settings, Settings is current, and Region and Settings navigate', async (
     expect((history.state as { from?: string } | null)?.from).toBe('settings');
 });
 
+it('on a show, Shows is current and goes back to the list it came from', async () => {
+    history.replaceState(SHOW_FROM_LIST, '', '/show/90001');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    render(<BottomNav current="show" />);
+    const shows = screen.getByRole('link', { name: 'Shows' });
+    expect(shows.getAttribute('aria-current')).toBe('page');
+    await userEvent.click(shows);
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
+});
+
+it('on a show, Filters goes to Shows asking for the sheet', async () => {
+    history.replaceState(null, '', '/show/90001');
+    render(<BottomNav current="show" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(location.pathname).toBe('/');
+    expect((history.state as { openFilters?: boolean } | null)?.openFilters).toBe(true);
+});
+
 it('on Settings, Filters goes to Shows asking for the sheet', async () => {
     history.replaceState(null, '', '/settings');
     render(<BottomNav current="settings" />);
@@ -145,7 +194,7 @@ it('a chip has a separate remove button that reports its change', async () => {
 });
 
 it('shows no star for a show without a star', () => {
-    render(<ShowCard title="Plain" text={{ ...text(50), star: null, starLabel: '' }} />);
+    render(<ShowCard id={90001} title="Plain" text={{ ...text(50), star: null, starLabel: '', serviceStar: 'Netflix · No star' }} />);
     const card = cardOf('Plain');
     expect(within(card).queryByRole('img')).toBeNull();
     expect(card.textContent).toContain('Netflix');
@@ -153,29 +202,29 @@ it('shows no star for a show without a star', () => {
 });
 
 it('shows a green on-air badge only for a show on the air', () => {
-    const { rerender } = render(<ShowCard title="Live" text={{ ...text(50), onAir: true }} />);
+    const { rerender } = render(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: true }} />);
     const badge = within(cardOf('Live')).getByText('on-air');
     expect(badge.classList.contains('lw-badge--success')).toBe(true);
-    rerender(<ShowCard title="Live" text={{ ...text(50), onAir: false }} />);
+    rerender(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: false }} />);
     expect(screen.queryByText('on-air')).toBeNull();
 });
 
 it('writes nothing when there is no warning', () => {
-    render(<ShowCard title="Quiet" text={{ ...text(50), warning: '' }} />);
+    render(<ShowCard id={90001} title="Quiet" text={{ ...text(50), warning: 'No warning listed', hasWarning: false }} />);
     expect(cardOf('Quiet').textContent).not.toContain('No warning listed');
 });
 
 it('puts the on-air badge on the same line as the year and type', () => {
-    render(<ShowCard title="Live" text={{ ...text(50), onAir: true }} />);
+    render(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: true }} />);
     const badge = within(cardOf('Live')).getByText('on-air');
     expect(badge.closest('p')?.textContent).toBe('2021 · Drama on-air');
 });
 
 it('marks a death with a named skull in the header', () => {
-    const { rerender } = render(<ShowCard title="Grim" text={{ ...text(50), death: true }} />);
+    const { rerender } = render(<ShowCard id={90001} title="Grim" text={{ ...text(50), death: true }} />);
     const card = cardOf('Grim');
     const skull = within(card).getByRole('img', { name: 'A queer character dies' });
     expect(card.querySelector('header')?.contains(skull)).toBe(true);
-    rerender(<ShowCard title="Grim" text={{ ...text(50), death: false }} />);
+    rerender(<ShowCard id={90001} title="Grim" text={{ ...text(50), death: false }} />);
     expect(screen.queryByRole('img', { name: 'A queer character dies' })).toBeNull();
 });

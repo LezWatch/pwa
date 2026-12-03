@@ -1,49 +1,72 @@
+import type { MouseEvent } from 'react';
 import { Badge, ScoreMeter } from '../design';
+import { navigate, routePath, SHOW_FROM_LIST } from '../router';
 import { SkullIcon, StarFillIcon } from './icons';
 import type { CardText } from './labels';
 
 /**
- * Built from the design system's card classes rather than its `Card`, whose title is plain text and
- * can't hold the star beside the name.
+ * The card's markup is the design system's own card classes rather than its `Card`, whose title is
+ * plain text and can't hold the star beside the name. The whole card is the link to its show.
  */
-export function ShowCard({ title, text }: { title: string; text: CardText }) {
+export function ShowCard({
+    id,
+    title,
+    text,
+    onOpen,
+}: {
+    id: number;
+    title: string;
+    text: CardText;
+    /** Called just before the show opens, while the list's history entry is still current. */
+    onOpen?(): void;
+}) {
     const space = title.lastIndexOf(' ');
     const head = space === -1 ? '' : title.slice(0, space + 1);
     const tail = space === -1 ? title : title.slice(space + 1);
     const line = (s: string) => (s ? <p className="lw-app-card__line">{s}</p> : null);
+    const open = (e: MouseEvent<HTMLAnchorElement>) => {
+        // A new tab or window is the browser's to open.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        onOpen?.();
+        navigate({ name: 'show', id }, { state: SHOW_FROM_LIST });
+    };
     return (
-        <article className="lw-card">
-            <header className="lw-card__header">
-                <h3 className="lw-card__title">
-                    {head}
-                    {/* The star alone says the tier, by color; its name carries it for screen readers.
-                        It stays with the last word so it never wraps onto a line of its own. */}
-                    <span className="lw-app-card__tail">
-                        {tail}
-                        {text.star ? (
-                            <StarFillIcon className={`lw-app-titlestar lw-app-titlestar--${text.star}`} label={text.starLabel} />
-                        ) : null}
-                        {text.death ? <SkullIcon className="lw-app-titledeath" label="A queer character dies" /> : null}
-                    </span>
-                </h3>
-            </header>
-            <div className="lw-card__body">
-                {text.meta || text.onAir ? (
-                    <p className="lw-app-card__line">
-                        {text.meta}
-                        {text.onAir ? (
-                            <>
-                                {text.meta ? ' ' : null}
-                                <Badge tone="success">on-air</Badge>
-                            </>
-                        ) : null}
-                    </p>
-                ) : null}
-                {line(text.trope)}
-                {line(text.service)}
-                <ScoreMeter score={text.score} />
-                {line(text.warning)}
-            </div>
-        </article>
+        // The link's name reads the title first, then the lines below it.
+        <a className="lw-app-card-link" href={routePath({ name: 'show', id })} data-show-id={id} onClick={open}>
+            <article className="lw-card">
+                <header className="lw-card__header">
+                    <h3 className="lw-card__title">
+                        {head}
+                        {/* The star alone says the tier, by color; its name carries it for screen readers.
+                            It stays with the last word so it never wraps onto a line of its own. */}
+                        <span className="lw-app-card__tail">
+                            {tail}
+                            {text.star ? (
+                                <StarFillIcon className={`lw-app-titlestar lw-app-titlestar--${text.star}`} label={text.starLabel} />
+                            ) : null}
+                            {text.death ? <SkullIcon className="lw-app-titledeath" label="A queer character dies" /> : null}
+                        </span>
+                    </h3>
+                </header>
+                <div className="lw-card__body">
+                    {text.meta || text.onAir ? (
+                        <p className="lw-app-card__line">
+                            {text.meta}
+                            {text.onAir ? (
+                                <>
+                                    {text.meta ? ' ' : null}
+                                    <Badge tone="success">on-air</Badge>
+                                </>
+                            ) : null}
+                        </p>
+                    ) : null}
+                    {line(text.trope)}
+                    {line(text.service)}
+                    <ScoreMeter score={text.score} />
+                    {text.hasWarning ? line(text.warning) : null}
+                </div>
+            </article>
+        </a>
     );
 }

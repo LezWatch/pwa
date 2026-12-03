@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { defaultSettings } from '../store';
-import { navigate, parseRoute, regionOpener, resolveRoute, routePath } from './router';
+import { backToList, navigate, parseRoute, regionOpener, resolveRoute, routePath, SHOW_FROM_LIST } from './router';
 
 const fresh = defaultSettings();
 const done = { ...defaultSettings(), setupComplete: true, region: 'US' };
@@ -63,4 +63,32 @@ it('navigate carries state, and regionOpener reads where Region was opened from'
     expect(regionOpener()).toBe('home');
     history.replaceState({ from: 'elsewhere' }, '', '/setup/1');
     expect(regionOpener()).toBe('home');
+});
+
+it('parses a show path with a positive whole-number id', () => {
+    expect(parseRoute('/show/90001')).toEqual({ name: 'show', id: 90001 });
+    expect(routePath({ name: 'show', id: 90001 })).toBe('/show/90001');
+    for (const bad of ['/show', '/show/', '/show/0', '/show/012', '/show/-1', '/show/1.5', '/show/abc', '/show/1/', '/show/99999999999999999']) {
+        expect(parseRoute(bad)).toBeNull();
+    }
+});
+
+it('sends a show to setup 1 until setup is complete, and keeps it after', () => {
+    expect(resolveRoute({ name: 'show', id: 5 }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'show', id: 5 }, done)).toEqual({ name: 'show', id: 5 });
+});
+
+it('backToList goes back when the list opened the show, and to home otherwise', () => {
+    history.replaceState(null, '', '/');
+    navigate({ name: 'show', id: 90001 }, { state: SHOW_FROM_LIST });
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    backToList();
+    expect(back).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe('/show/90001');
+
+    history.replaceState(null, '', '/show/90001');
+    backToList();
+    expect(back).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe('/');
+    back.mockRestore();
 });

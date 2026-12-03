@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import { resetFilters, saveSettings, type Settings } from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError, onDataUpdated } from '../data';
@@ -36,6 +36,21 @@ const sheetEntry = () => (history.state as { sheet?: string } | null)?.sheet ===
 /** Filters tapped on another screen: open the sheet once the list is here. */
 const filtersAsked = () => (history.state as { openFilters?: boolean } | null)?.openFilters === true;
 
+/** Where the list was when a show was opened from it, kept in the list's own history entry. */
+interface Place {
+    shown: number;
+    scrollY: number;
+    showId: number;
+}
+
+function savedPlace(): Place | null {
+    const p = (history.state as { list?: Partial<Place> } | null)?.list;
+    if (!p) return null;
+    const { shown, scrollY, showId } = p;
+    if (!Number.isSafeInteger(shown) || !Number.isFinite(scrollY) || !Number.isSafeInteger(showId)) return null;
+    return { shown: Math.max(PAGE, shown as number), scrollY: Math.max(0, scrollY as number), showId: showId as number };
+}
+
 export function Home({ settings: initial }: { settings: Settings }) {
     const report = useReport();
     const { canInstall, install } = useInstallPrompt();
@@ -46,7 +61,10 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const [data, setData] = useState<Data | null>(null);
     const [offline, setOffline] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
-    const [shown, setShown] = useState(PAGE);
+    /** Read once: coming Back from a show puts the list where it was. */
+    const place = useRef<Place | null | undefined>(undefined);
+    if (place.current === undefined) place.current = savedPlace();
+    const [shown, setShown] = useState(place.current?.shown ?? PAGE);
 
     const live = useRef(true);
     const loadedRef = useRef(false);
@@ -109,7 +127,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
         live.current = true;
         // A reload with the sheet open leaves its entry behind; drop it. So is the ask from
         // another screen, so Back from the sheet doesn't land on it and open the sheet again.
-        if (sheetEntry() || filtersAsked()) history.replaceState(null, '', location.pathname);
+        // A saved place is spent once read, so a reload starts at the top.
+        if (sheetEntry() || filtersAsked() || place.current) history.replaceState(null, '', location.pathname);
         loadAll();
         return () => {
             live.current = false;
@@ -158,16 +177,38 @@ export function Home({ settings: initial }: { settings: Settings }) {
         opener.current = null;
     }, [sheetOpen]);
 
-    useEffect(() => setShown(PAGE), [settings]);
+    // New filters start the list from the top. Not on the first run: that would undo a restored place.
+    const firstSettings = useRef(true);
+    useEffect(() => {
+        if (firstSettings.current) {
+            firstSettings.current = false;
+            return;
+        }
+        setShown(PAGE);
+    }, [settings]);
+
+    // Before paint, so the list doesn't flash at the top first.
+    useLayoutEffect(() => {
+        const p = place.current;
+        if (!data || !p) return;
+        place.current = null;
+        const card = cardList.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`);
+        card?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+    }, [data]);
+
+    /** Saves the list's place in its own entry, before the show's entry is pushed. */
+    const keepPlace = (showId: number) => {
+        history.replaceState({ list: { shown, scrollY: window.scrollY, showId } }, '', location.pathname);
+    };
 
     // "Show more" may unmount itself on the last page; focus the first card it added.
     useEffect(() => {
         if (firstAdded.current === null) return;
+        // Each card is a link, so it takes focus as it is.
         const card = cardList.current?.children[firstAdded.current] as HTMLElement | undefined;
         firstAdded.current = null;
-        if (!card) return;
-        card.tabIndex = -1;
-        card.focus();
+        card?.focus();
     }, [shown]);
 
     const showMore = () => {
@@ -307,6 +348,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
                                         {results.slice(0, shown).map((r) => (
                                             <ShowCard
                                                 key={r.show.id}
+                                                id={r.show.id}
+                                                onOpen={() => keepPlace(r.show.id)}
                                                 title={r.show.title}
                                                 text={cardText(r, data.catalogue, data.availability, settings)}
                                             />

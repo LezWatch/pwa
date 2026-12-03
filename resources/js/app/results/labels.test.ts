@@ -83,12 +83,15 @@ describe('cardText', () => {
     const r = (o: Partial<Show>, services: string[]) => ({ show: show(o), services });
     it('builds every line', () => {
         expect(cardText(r({ year_start: 2019, formats: [7], star: 'gold', lwtv_score: 88, trigger: 'low' }, ['netflix', 'max']), cat, av, base())).toEqual({
-            meta: '2019 · TV Show', trope: '', onAir: false, death: false, service: 'Netflix +1', star: 'gold', starLabel: 'Gold star', score: 88, warning: 'Low warning',
+            meta: '2019 · TV Show', trope: '', onAir: false, death: false, service: 'Netflix +1', star: 'gold', starLabel: 'Gold star', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning', hasWarning: true,
         });
+    });
+    it('leaves out the service part when the show is on none of the picked services', () => {
+        expect(cardText(r({ star: 'gold' }, []), cat, av, base()).serviceStar).toBe('Gold star');
     });
     it('handles gaps', () => {
         expect(cardText(r({}, ['max']), cat, av, base())).toEqual({
-            meta: '', trope: '', onAir: false, death: false, service: 'Max', star: null, starLabel: '', score: null, warning: '',
+            meta: '', trope: '', onAir: false, death: false, service: 'Max', star: null, starLabel: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed', hasWarning: false,
         });
         expect(cardText(r({ on_air: true }, ['max']), cat, av, base()).onAir).toBe(true);
         expect(cardText(r({ queer_death: true }, ['max']), cat, av, base()).death).toBe(true);

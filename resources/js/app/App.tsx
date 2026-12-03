@@ -7,6 +7,7 @@ import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } f
 import { Home } from './screens/Home';
 import { Settings as SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
+import { ShowDetail } from './screens/ShowDetail';
 
 /*
  * Contract for screens: call `saveSettings(patch)`, then `navigate(next)`.
@@ -87,6 +88,8 @@ export function App() {
                 <Home key={attempt} settings={read.settings} />
             ) : resolved.name === 'settings' ? (
                 <SettingsScreen key={attempt} settings={read.settings} />
+            ) : resolved.name === 'show' ? (
+                <ShowDetail key={`${attempt}-${resolved.id}`} id={resolved.id} settings={read.settings} />
             ) : (
                 <Setup key={attempt} step={resolved.step} />
             )}

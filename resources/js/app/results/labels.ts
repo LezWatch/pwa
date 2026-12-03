@@ -26,8 +26,13 @@ export interface CardText {
     /** The star tier, shown as an icon. `starLabel` is its accessible name, empty with no star. */
     star: Star | null;
     starLabel: string;
+    /** The service and star in words, like "Netflix · Gold star". The show screen reads this one. */
+    serviceStar: string;
     score: number | null;
+    /** "Low warning" and so on, or "No warning listed". */
     warning: string;
+    /** False when the show has no warning: the list card then says nothing, the show screen still does. */
+    hasWarning: boolean;
 }
 
 const num = (n: number) => n.toLocaleString('en-US');
@@ -138,6 +143,7 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
 
     const first = services[0] ? (a.services[services[0]]?.name ?? services[0]) : '';
     const more = services.length > 1 ? ` +${num(services.length - 1)}` : '';
+    const star = show.star ? STAR_TEXT[show.star] : 'No star';
 
     return {
         meta,
@@ -147,8 +153,10 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
         service: `${first}${more}`,
         star: show.star,
         starLabel: show.star ? STAR_TEXT[show.star] : '',
+        serviceStar: first ? `${first}${more} · ${star}` : star,
         score: show.lwtv_score,
-        warning: show.trigger ? WARNING_TEXT[show.trigger] : '',
+        warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
+        hasWarning: show.trigger !== null,
     };
 }
 
