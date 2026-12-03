@@ -37,6 +37,7 @@
   - Known gap: if a wipe lands while `getOrCreateIdentity()` is running, the call can resolve with the key the wipe just destroyed. Nothing is saved, but a screen must not sign with that key.
 - [ ] **Results, filters and show detail screens, #7 to #9.**
   - Empty-state suggestions (B3) are computed on the phone, by testing each loosening of the filters.
+  - No included tropes means no trope filter: list every show on the chosen services, minus excluded tropes and the safety filters (Mika, 2026-12-03).
 - [ ] **The ratings service, #15 to #19**, whenever. It signs with the anonymous key from #13.
 
 ## Server and ops chores

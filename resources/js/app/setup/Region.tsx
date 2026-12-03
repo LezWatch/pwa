@@ -84,8 +84,8 @@ export function Region() {
         setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]));
 
     const save = () => {
-        if (!region) return;
-        saveSettings({ region, services: picked.length ? picked : 'all' })
+        if (!region || picked.length === 0) return;
+        saveSettings({ region, services: picked })
             .then(() => navigate({ name: 'setup', step: 2 }))
             .catch(report);
     };
@@ -94,9 +94,9 @@ export function Region() {
         <SetupLayout
             step={1}
             title="Where are you watching?"
-            intro="Pick your country and the services you have. We'll only list shows you can stream."
+            intro="Pick your country and at least one service you have. We'll only list shows you can stream."
             onContinue={save}
-            continueDisabled={region === null}
+            continueDisabled={region === null || picked.length === 0}
         >
             {loaded?.setupComplete === false ? (
                 <button type="button" className="lw-app-linkbtn" onClick={() => setRestoring(true)}>
