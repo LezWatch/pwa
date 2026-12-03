@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.9] - 2026-12-03
+
+### Added
+
+- Show your shows on Home: the shows you can stream on your services in your country, sorted by LWTV score, in a two-column grid of compact cards, 40 at a time with "Show more". Filter chips, the "Hide shows where a queer character dies" switch and a bottom nav (Shows, Filters, Region) sit around it.
+- Add the filter sheet over Home. It edits a draft with a live "Show N Shows" count, and only that button saves; closing it any other way, including the back gesture, throws the draft away.
+- When nothing matches, explain what is filtering and offer up to three loosenings that would add shows. None turns off the death or Black-star switches.
+- Add a search for streaming services in setup step 1. It matches every service, including ones outside the chosen country's list, and keeps picks a search hides.
+- Add PWA and LWTV links to the staff admin header, and a "Clear log" button for the sync log that keeps the newest success and any run still in progress.
+
+### Changed
+
+- Credit "Powered by TMDB and JustWatch" under the services grid. The TMDB link's language follows the phone's language and the chosen country (`en-US` by default).
+- Style the staff admin with Bootstrap 6 and Bootstrap Icons, bundled into `/build/` with no CDN. The service worker now precaches only what the app loads, not the admin's files.
+- Use the LezWatch.TV toaster as the favicon for the app and the admin, cached for offline use.
+- After setup, Region opens from the nav with a "Save" button and no step bar.
+
+### Fixed
+
+- Refuse a sync with a clear error, naming the pending migrations, instead of failing with "no such table".
+
 ## [0.0.8] - 2026-12-03
 
 ### Changed
