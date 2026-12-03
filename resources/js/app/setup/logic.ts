@@ -1,5 +1,6 @@
 import type { Settings } from '../../store';
 import type { Availability, Catalogue } from '../types';
+import { zoneCountry } from './zones';
 
 const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name);
 
@@ -9,12 +10,34 @@ export function regionOptions(a: Availability): Array<{ code: string; name: stri
         .sort(byName);
 }
 
-/** `en-GB` gives `GB` when availability has that region; otherwise null. */
-export function defaultRegion(a: Availability, language: string): string | null {
-    const part = language.split('-')[1];
-    if (!part) return null;
-    const code = part.toUpperCase();
-    return Object.prototype.hasOwnProperty.call(a.regions, code) ? code : null;
+export interface DeviceHints {
+    timeZone?: string;
+    languages: readonly string[];
+}
+
+/**
+ * The time zone's country first, since streaming catalogues follow where the person is and
+ * iOS reports the language setting (often en-US) whatever the region. Then each language's
+ * region in order: en-GB gives GB. Only regions availability has count; otherwise null.
+ */
+function languageRegion(language: string): string | null {
+    try {
+        return new Intl.Locale(language).region ?? null;
+    } catch {
+        return null;
+    }
+}
+
+export function defaultRegion(a: Availability, hints: DeviceHints): string | null {
+    const has = (code: string | null | undefined): code is string =>
+        !!code && Object.prototype.hasOwnProperty.call(a.regions, code);
+    const fromZone = hints.timeZone ? zoneCountry(hints.timeZone) : null;
+    if (has(fromZone)) return fromZone;
+    for (const language of hints.languages) {
+        const code = languageRegion(language);
+        if (has(code)) return code;
+    }
+    return null;
 }
 
 /** The region's own list in its order, then every other top-level service by name. */
