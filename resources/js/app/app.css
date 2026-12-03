@@ -378,6 +378,20 @@ h2 {
     gap: 0.75rem;
     margin: 1rem 0;
 }
+/* The whole card is the link to its show. It looks the same as before; only focus shows it. */
+.lw-app-card-link {
+    display: block;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+.lw-app-card-link > .lw-card {
+    height: 100%;
+}
+.lw-app-card-link:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
 .lw-app-card__line {
     margin: 0.25rem 0;
     color: var(--ink);
@@ -792,4 +806,139 @@ h2 {
 }
 .lw-app-dialog h2 {
     margin: 0;
+}
+
+/* C1, Show detail */
+.lw-app-show__top {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.lw-app-show__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+}
+.lw-app-show__back:focus-visible,
+.lw-app-show__wide:focus-visible,
+.lw-app-watch:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-show__title {
+    margin: 0.75rem 0 0.25rem;
+    font-size: 2.25rem;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+}
+.lw-app-show__lines {
+    margin-bottom: 1rem;
+}
+.lw-app-show__line {
+    margin: 0.125rem 0;
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+}
+.lw-app-show__score {
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+/* The viewer score is the viewers', not LezWatch.TV's: a dashed box, apart from the LWTV score. */
+.lw-app-viewer {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin: 1rem 0;
+    padding: 1rem;
+    border: 1px dashed var(--ink-muted);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+}
+.lw-app-viewer__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+}
+.lw-app-viewer__text {
+    min-width: 0;
+}
+.lw-app-viewer__label {
+    margin: 0;
+    color: var(--ink-muted);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 600;
+}
+.lw-app-viewer__line,
+.lw-app-viewer__note {
+    margin: 0;
+}
+.lw-app-viewer__value {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 1.2;
+}
+.lw-app-viewer__count,
+.lw-app-viewer__note {
+    color: var(--ink-muted);
+}
+.lw-app-show__actions {
+    margin: 2rem 0 1rem;
+}
+/* Pressed shows a check mark as well as the tint, so the state is never color alone. */
+.lw-app-watch {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.75rem;
+    border: 2px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 1.125rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lw-app-watch[aria-pressed='true'] {
+    border-color: var(--pink);
+    background: var(--pink-light);
+    color: #333333;
+}
+.lw-app-watch:disabled {
+    cursor: wait;
+}
+.lw-app-show__hint {
+    margin: 0.75rem 0 0;
+    color: var(--ink-muted);
+    text-align: center;
+}
+.lw-app-show__wide {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 2.75rem;
+    margin: 1rem 0;
+    text-decoration: none;
 }

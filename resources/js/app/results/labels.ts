@@ -94,7 +94,7 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
     return {
         meta,
         trope: cardTrope(show, c, s),
-        serviceStar: `${first}${more} · ${star}`,
+        serviceStar: first ? `${first}${more} · ${star}` : star,
         score: show.lwtv_score,
         warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
     };
