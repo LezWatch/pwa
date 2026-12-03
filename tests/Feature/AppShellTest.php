@@ -23,6 +23,7 @@ class AppShellTest extends TestCase
             'step 3' => ['/setup/3'],
             'step 4' => ['/setup/4'],
             'settings' => ['/settings'],
+            'show' => ['/show/90001'],
         ];
     }
 
@@ -46,6 +47,14 @@ class AppShellTest extends TestCase
     {
         $this->get('/setup/5')->assertNotFound();
         $this->get('/setup/0')->assertNotFound();
+    }
+
+    public function test_malformed_show_ids_are_not_found(): void
+    {
+        $this->get('/show')->assertNotFound();
+        $this->get('/show/0')->assertNotFound();
+        $this->get('/show/012')->assertNotFound();
+        $this->get('/show/abc')->assertNotFound();
     }
 
     public function test_manifest_is_valid_and_its_icons_exist(): void

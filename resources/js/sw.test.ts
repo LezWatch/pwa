@@ -260,6 +260,14 @@ it('falls back to the cached shell page when the network fails', async () => {
     expect(await response!.text()).toBe('body of /');
 });
 
+it('serves a show page from the cached shell when offline', async () => {
+    await install();
+    worker.fetch.mockRejectedValue(new TypeError('offline'));
+
+    const response = await dispatch('/show/90001', { mode: 'navigate' });
+    expect(await response!.text()).toBe('body of /');
+});
+
 it('falls back to the cached shell page after 3 seconds', async () => {
     await install();
     vi.useFakeTimers();

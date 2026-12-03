@@ -1,11 +1,21 @@
 import { useEffect, useState } from 'react';
 import type { Settings } from '../store';
 
-export type Route = { name: 'home' } | { name: 'settings' } | { name: 'setup'; step: 1 | 2 | 3 | 4 };
+export type Route =
+    | { name: 'home' }
+    | { name: 'settings' }
+    | { name: 'show'; id: number }
+    | { name: 'setup'; step: 1 | 2 | 3 | 4 };
 
 export function parseRoute(pathname: string): Route | null {
     if (pathname === '/') return { name: 'home' };
     if (pathname === '/settings') return { name: 'settings' };
+    // The same shape the server and the service worker accept: no leading zero, no sign.
+    const show = /^\/show\/([1-9]\d*)$/.exec(pathname);
+    if (show) {
+        const id = Number(show[1]);
+        return Number.isSafeInteger(id) ? { name: 'show', id } : null;
+    }
     const m = /^\/setup\/([1-4])$/.exec(pathname);
     return m ? { name: 'setup', step: Number(m[1]) as 1 | 2 | 3 | 4 } : null;
 }
@@ -13,12 +23,13 @@ export function parseRoute(pathname: string): Route | null {
 export function routePath(route: Route): string {
     if (route.name === 'home') return '/';
     if (route.name === 'settings') return '/settings';
+    if (route.name === 'show') return `/show/${route.id}`;
     return `/setup/${route.step}`;
 }
 
 /** Applies the redirects: unfinished setup goes to step 1, and later steps need a region. */
 export function resolveRoute(route: Route, settings: Settings): Route {
-    if (route.name === 'home' || route.name === 'settings') {
+    if (route.name === 'home' || route.name === 'settings' || route.name === 'show') {
         return settings.setupComplete ? route : { name: 'setup', step: 1 };
     }
     if (route.step > 1 && settings.region === null) return { name: 'setup', step: 1 };
@@ -48,6 +59,19 @@ export type RegionOpener = 'home' | 'settings';
 
 export function regionOpener(): RegionOpener {
     return (history.state as { from?: unknown } | null)?.from === 'settings' ? 'settings' : 'home';
+}
+
+/** The state a show is opened with from the list, so Back can return to that same entry. */
+export const SHOW_FROM_LIST = { from: 'list' } as const;
+
+/**
+ * Leaves a show for the list. Opened from the list, it goes back in history,
+ * so the list entry (and the place saved in it) comes back. Opened any other
+ * way, such as a shared link, there may be no list behind it, so it opens one.
+ */
+export function backToList(): void {
+    if ((history.state as { from?: unknown } | null)?.from === SHOW_FROM_LIST.from) history.back();
+    else navigate({ name: 'home' });
 }
 
 const current = (): Route => parseRoute(location.pathname) ?? { name: 'home' };

@@ -137,8 +137,76 @@ it('shows 40 cards, then the rest with Show more', async () => {
     const all = screen.getAllByRole('article');
     expect(all).toHaveLength(47);
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-    // The button is gone, so focus moves to the first card it added.
-    expect(document.activeElement).toBe(all[40]);
+    // The button is gone, so focus moves to the link of the first card it added.
+    expect(document.activeElement).toBe(all[40].closest('a'));
+});
+
+function manyShows(n: number) {
+    const c = structuredClone(catalogueFixture) as unknown as Catalogue;
+    const a = structuredClone(availabilityFixture) as unknown as Availability;
+    const template = c.shows.find((s) => s.title === 'Harbor Street') as Show;
+    for (let i = 1; i <= n; i++) {
+        const id = 80000 + i;
+        c.shows.push({ ...template, id, slug: `extra-${i}`, title: `Extra ${i}`, lwtv_score: 50 });
+        a.shows[id] = { US: { flatrate: [8] } };
+    }
+    data.catalogue = c;
+    data.availability = a;
+}
+
+it('each card is a link to its show', async () => {
+    render(<Home settings={base} />);
+    await loaded();
+    const link = screen.getByRole('link', { name: /^Harbor Street/ });
+    expect(link.getAttribute('href')).toBe('/show/90004');
+});
+
+it('opening a show keeps how far down the list was, in the list entry', async () => {
+    manyShows(45);
+    render(<Home settings={base} />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    window.scrollY = 1234;
+    const back = history.length;
+    await userEvent.click(screen.getByRole('link', { name: /^Extra 42/ }));
+    expect(location.pathname).toBe('/show/80042');
+    expect(history.length).toBe(back + 1);
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    expect(history.state).toEqual({ list: { shown: 80, scrollY: 1234, showId: 80042 } });
+});
+
+it('coming back to the list restores Show more, the scroll and focus on the opened card', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 80, scrollY: 900, showId: 80042 } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(47);
+    expect(scrollTo).toHaveBeenCalledWith(0, 900);
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Extra 42/ }));
+    // Spent once used, so a reload starts at the top.
+    expect(history.state).toBeNull();
+});
+
+it('a saved place for a show no longer listed still restores the rest', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 80, scrollY: 900, showId: 1 } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(47);
+    expect(scrollTo).toHaveBeenCalledWith(0, 900);
+});
+
+it('ignores a saved place that is not the right shape', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 'lots', scrollY: null } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(40);
+    expect(scrollTo).not.toHaveBeenCalled();
 });
 
 it('saves the death switch, and the count changes', async () => {

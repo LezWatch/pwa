@@ -86,6 +86,9 @@ describe('cardText', () => {
             meta: '2019 · TV Show', trope: '', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning',
         });
     });
+    it('leaves out the service part when the show is on none of the picked services', () => {
+        expect(cardText(r({ star: 'gold' }, []), cat, av, base()).serviceStar).toBe('Gold star');
+    });
     it('handles gaps', () => {
         expect(cardText(r({}, ['max']), cat, av, base())).toEqual({
             meta: '', trope: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed',

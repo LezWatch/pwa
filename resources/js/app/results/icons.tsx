@@ -71,3 +71,24 @@ export const ChevronIcon = () => (
         <path d="M9 6l6 6-6 6" />
     </svg>
 );
+
+export const BackIcon = () => (
+    <svg {...props}>
+        <path d="M15 6l-6 6 6 6" />
+    </svg>
+);
+
+export const CheckIcon = () => (
+    <svg {...props}>
+        <path d="M5 12l5 5 9-10" />
+    </svg>
+);
+
+/** The viewer score's mark. Never a star or a heart: those are LezWatch.TV's own ratings. */
+export const PopcornIcon = () => (
+    <svg {...props}>
+        <path d="M6 10a2.5 2.5 0 0 1 2-4 3 3 0 0 1 4-2 3 3 0 0 1 4 2 2.5 2.5 0 0 1 2 4" />
+        <path d="M5 10h14l-1.5 10h-11z" />
+        <path d="M9.5 10l.5 10M14.5 10l-.5 10" />
+    </svg>
+);
