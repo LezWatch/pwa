@@ -17,6 +17,7 @@ Route::name('admin.')->group(function () {
     Route::middleware(RequireAdmin::class)->group(function () {
         Route::get('/', [SyncController::class, 'index'])->name('dashboard');
         Route::post('sync', [SyncController::class, 'sync'])->name('sync');
+        Route::post('force', [SyncController::class, 'force'])->name('force');
         Route::post('clear', [SyncController::class, 'clear'])->name('clear');
     });
 });
