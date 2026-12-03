@@ -12,6 +12,7 @@ use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Mockery;
 use PDOException;
@@ -60,6 +61,33 @@ class CatalogueSyncTest extends TestCase
         Log::shouldHaveReceived('error')
             ->with('Catalogue sync failed', ['reason' => 'https://lwtv.local returned HTTP 500.'])
             ->once();
+    }
+
+    /**
+     * Locally, compose.override.yaml mounts the checkout into long-running
+     * containers, so a pull changes the code without migrating. The sync must
+     * say so instead of failing on a missing table.
+     */
+    public function test_pending_migrations_refuse_before_fetching(): void
+    {
+        Log::spy();
+        DB::table('migrations')
+            ->whereIn('migration', [
+                '2026_12_01_000002_create_catalogue_snapshots_table',
+                '2026_12_01_000003_add_versions_to_sync_runs_table',
+            ])
+            ->delete();
+        // If the sync fetched, this would surface instead of the refusal.
+        $this->fakeSource(new RuntimeException('fetched despite pending migrations'));
+
+        $run = $this->sync()->run('schedule');
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertStringContainsString('2 migrations', $run->error);
+        $this->assertStringContainsString('2026_12_01_000002_create_catalogue_snapshots_table', $run->error);
+        $this->assertStringContainsString('php artisan migrate', $run->error);
+        $this->assertNotNull($run->finished_at);
+        Log::shouldHaveReceived('error')->with('Catalogue sync failed', Mockery::any())->once();
     }
 
     public function test_unexpected_exception_is_recorded_then_rethrown(): void

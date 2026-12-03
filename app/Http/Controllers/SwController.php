@@ -48,8 +48,15 @@ class SwController extends Controller
     }
 
     /**
+     * The PWA's Vite entry. The build has others (the staff admin's), and
+     * phones must never download those, so only this entry's files are cached.
+     */
+    private const APP_ENTRY = 'resources/js/app/main.tsx';
+
+    /**
      * Everything the worker pre-caches, as root-relative URLs: the shell page,
-     * the web app manifest, the icons, and every built file in Vite's manifest.
+     * the web app manifest, the icons, and every built file the PWA's entry
+     * loads, including the chunks it imports.
      *
      * @return list<string>|null null when there is no readable build.
      */
@@ -65,7 +72,7 @@ class SwController extends Controller
         } catch (JsonException) {
             return null;
         }
-        if (! is_array($manifest) || $manifest === []) {
+        if (! is_array($manifest) || ! is_array($manifest[self::APP_ENTRY] ?? null)) {
             return null;
         }
 
@@ -75,11 +82,8 @@ class SwController extends Controller
             $files[] = '/icons/'.basename($icon);
         }
 
-        foreach ($manifest as $chunk) {
-            if (! is_array($chunk)) {
-                continue;
-            }
-            $built = [$chunk['file'] ?? null, ...($chunk['css'] ?? []), ...($chunk['assets'] ?? [])];
+        foreach ($this->appChunks($manifest) as $chunk) {
+            $built = [$chunk['file'] ?? null, ...$this->strings($chunk['css'] ?? []), ...$this->strings($chunk['assets'] ?? [])];
             foreach ($built as $file) {
                 if (is_string($file) && $file !== '') {
                     $files[] = '/build/'.ltrim($file, '/');
@@ -88,6 +92,37 @@ class SwController extends Controller
         }
 
         return array_values(array_unique($files));
+    }
+
+    /**
+     * The PWA entry's chunk and every chunk it reaches through imports, static
+     * or dynamic, so lazily loaded screens still work offline.
+     *
+     * @param  array<mixed>  $manifest
+     * @return list<array<mixed>>
+     */
+    private function appChunks(array $manifest): array
+    {
+        $chunks = [];
+        $queue = [self::APP_ENTRY];
+
+        while ($queue !== []) {
+            $key = array_shift($queue);
+            if (isset($chunks[$key]) || ! is_array($manifest[$key] ?? null)) {
+                continue;
+            }
+            $chunk = $manifest[$key];
+            $chunks[$key] = $chunk;
+            array_push($queue, ...$this->strings($chunk['imports'] ?? []), ...$this->strings($chunk['dynamicImports'] ?? []));
+        }
+
+        return array_values($chunks);
+    }
+
+    /** @return list<string> the strings in a manifest list; anything else is ignored. */
+    private function strings(mixed $list): array
+    {
+        return is_array($list) ? array_values(array_filter($list, 'is_string')) : [];
     }
 
     /**
@@ -121,7 +156,8 @@ class SwController extends Controller
     /** @return list<string> the icon files, sorted. */
     private function icons(): array
     {
-        $icons = glob(public_path('icons/*.png')) ?: [];
+        // The PNG app icons and the SVG favicon, so the favicon still shows offline.
+        $icons = glob(public_path('icons/*.{png,svg}'), GLOB_BRACE) ?: [];
         sort($icons);
 
         return $icons;

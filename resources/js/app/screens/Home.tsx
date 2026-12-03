@@ -1,45 +1,323 @@
-import type { Settings } from '../../store';
-import { navigate } from '../router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
+import { resetFilters, saveSettings, type Settings } from '../../store';
+import { loadAvailability, loadCatalogue, OfflineError, onDataUpdated } from '../data';
 import { Alert, Button } from '../design';
+import { useReport } from '../errors';
+import { BottomNav } from '../results/BottomNav';
+import { ChipRow } from '../results/ChipRow';
+import { FilterSheet } from '../results/FilterSheet';
+import { filterShows, regionKnown } from '../results/filter';
+import { cardText, chips, countLabel, headerLine } from '../results/labels';
+import { NothingMatches } from '../results/NothingMatches';
+import { ShowCard } from '../results/ShowCard';
+import { nothingMatches, type Suggestion } from '../results/suggest';
+import { navigate } from '../router';
 import { useInstallPrompt } from '../setup/finish';
 import { useUpdateReady } from '../sw-register';
+import type { Availability, Catalogue } from '../types';
+import { Switch } from '../ui/Switch';
 
-function plural(n: number, one: string, many: string): string {
-    return `${n} ${n === 1 ? one : many}`;
+/** Cards rendered at first, and added by each "Show more". */
+const PAGE = 40;
+
+type DataRoute = Parameters<Parameters<typeof onDataUpdated>[0]>[0];
+
+interface Data {
+    catalogue: Catalogue;
+    availability: Availability;
+    /** Per file, so reloading one doesn't clear the other's flag. */
+    catalogueCached: boolean;
+    availabilityCached: boolean;
 }
 
-export function summarise(s: Settings, regionName: string | null = null): string {
-    const parts = [
-        regionName ?? s.region ?? 'No country chosen',
-        s.services === 'all' ? 'all services' : plural(s.services.length, 'service', 'services'),
-        plural(Object.keys(s.tropes).length, 'trope', 'tropes'),
-        s.hideQueerDeath || s.triggers !== 'show-all' ? 'safety filters on' : 'safety filters off',
-    ];
-    return parts.join(' · ');
-}
+const sheetEntry = () => (history.state as { sheet?: string } | null)?.sheet === 'filters';
 
-export function Home({ settings }: { settings: Settings }) {
+export function Home({ settings: initial }: { settings: Settings }) {
+    const report = useReport();
     const { canInstall, install } = useInstallPrompt();
     const update = useUpdateReady();
+
+    // App re-renders with its old read after a popstate, so the prop only seeds this.
+    const [settings, setSettings] = useState(initial);
+    const [data, setData] = useState<Data | null>(null);
+    const [offline, setOffline] = useState(false);
+    const [sheetOpen, setSheetOpen] = useState(false);
+    const [shown, setShown] = useState(PAGE);
+
+    const live = useRef(true);
+    const loadedRef = useRef(false);
+    const sheetOpenRef = useRef(false);
+    const applying = useRef(false);
+    const goingBack = useRef(false);
+    const opener = useRef<HTMLElement | null>(null);
+    const main = useRef<HTMLElement>(null);
+    const count = useRef<HTMLParagraphElement>(null);
+    const cardList = useRef<HTMLDivElement>(null);
+    /** Index of the first card a "Show more" added, to focus once it renders. */
+    const firstAdded = useRef<number | null>(null);
+    const pending = useRef(new Set<DataRoute>());
+
+    const loadAll = useCallback(() => {
+        Promise.all([loadCatalogue(), loadAvailability()]).then(
+            ([c, a]) => {
+                if (!live.current) return;
+                loadedRef.current = true;
+                setOffline(false);
+                setData({
+                    catalogue: c.data,
+                    availability: a.data,
+                    catalogueCached: c.fromCache,
+                    availabilityCached: a.fromCache,
+                });
+            },
+            (e) => {
+                if (!live.current) return;
+                if (e instanceof OfflineError) setOffline(true);
+                else report(e);
+            },
+        );
+    }, [report]);
+
+    const reload = useCallback(
+        (route: DataRoute) => {
+            if (!loadedRef.current) {
+                loadAll();
+                return;
+            }
+            const done = (patch: Partial<Data>) => live.current && setData((d) => (d ? { ...d, ...patch } : d));
+            const failed = (e: unknown) => {
+                // Offline now: keep the list already on screen.
+                if (live.current && !(e instanceof OfflineError)) report(e);
+            };
+            if (route === '/api/shows') {
+                loadCatalogue().then((r) => done({ catalogue: r.data, catalogueCached: r.fromCache }), failed);
+            } else {
+                loadAvailability().then((r) => done({ availability: r.data, availabilityCached: r.fromCache }), failed);
+            }
+        },
+        [loadAll, report],
+    );
+
+    useEffect(() => {
+        live.current = true;
+        // A reload with the sheet open leaves its entry behind; drop it.
+        if (sheetEntry()) history.replaceState(null, '', location.pathname);
+        loadAll();
+        return () => {
+            live.current = false;
+        };
+    }, [loadAll]);
+
+    // Hold updates while the sheet is open, so the list doesn't change under the person's finger.
+    useEffect(
+        () =>
+            onDataUpdated((route) => {
+                if (sheetOpenRef.current) pending.current.add(route);
+                else reload(route);
+            }),
+        [reload],
+    );
+
+    const finishClose = useCallback(() => {
+        if (!sheetOpenRef.current) return;
+        sheetOpenRef.current = false;
+        goingBack.current = false;
+        setSheetOpen(false);
+        const routes = [...pending.current];
+        pending.current.clear();
+        routes.forEach(reload);
+    }, [reload]);
+
+    useEffect(() => {
+        const onPop = () => {
+            // Our own back() may land on a stale sheet entry (left by Back then Forward): close anyway.
+            if (sheetOpenRef.current && (goingBack.current || !sheetEntry())) finishClose();
+            // With the sheet closed, a sheet entry is stale; clear it so the next back() can't land on it.
+            if (!sheetOpenRef.current && sheetEntry()) history.replaceState(null, '', location.pathname);
+        };
+        window.addEventListener('popstate', onPop);
+        return () => window.removeEventListener('popstate', onPop);
+    }, [finishClose]);
+
+    // Focus goes back to whatever opened the sheet.
+    useEffect(() => {
+        if (sheetOpen || !opener.current) return;
+        // The opening chip may be gone after an apply; the Filters chip is always first.
+        const target = opener.current.isConnected
+            ? opener.current
+            : main.current?.querySelector<HTMLElement>('.lw-app-chips button');
+        target?.focus();
+        opener.current = null;
+    }, [sheetOpen]);
+
+    useEffect(() => setShown(PAGE), [settings]);
+
+    // "Show more" may unmount itself on the last page; focus the first card it added.
+    useEffect(() => {
+        if (firstAdded.current === null) return;
+        const card = cardList.current?.children[firstAdded.current] as HTMLElement | undefined;
+        firstAdded.current = null;
+        if (!card) return;
+        card.tabIndex = -1;
+        card.focus();
+    }, [shown]);
+
+    const showMore = () => {
+        firstAdded.current = shown;
+        setShown((n) => n + PAGE);
+    };
+
+    const openSheet = (from: HTMLElement) => {
+        if (!data || sheetOpenRef.current) return;
+        opener.current = from;
+        history.pushState({ sheet: 'filters' }, '', location.pathname);
+        sheetOpenRef.current = true;
+        setSheetOpen(true);
+    };
+
+    // Drop the sheet's own entry when it is there; otherwise history.back() would leave Home.
+    const closeSheet = () => {
+        if (goingBack.current) return;
+        if (sheetEntry()) {
+            goingBack.current = true;
+            history.back();
+        } else {
+            finishClose();
+        }
+    };
+
+    const onApply = async (draft: Settings) => {
+        applying.current = true;
+        try {
+            const next = await saveSettings(draft);
+            setSettings(next);
+            closeSheet();
+        } catch (e) {
+            report(e);
+            throw e;
+        } finally {
+            applying.current = false;
+        }
+    };
+
+    const save = (p: Promise<Settings>, then?: () => void) =>
+        p
+            .then((next) => {
+                if (!live.current) return;
+                setSettings(next);
+                then?.();
+            })
+            .catch(report);
+
+    // The tapped suggestion or Reset goes away when the list returns; the count line stays.
+    const focusCount = () => count.current?.focus();
+
+    const onSuggestion = (s: Suggestion) => {
+        if (s.kind === 'services') navigate({ name: 'setup', step: 1 });
+        else void save(saveSettings(s.patch), focusCount);
+    };
+
+    const results = useMemo(
+        () => (data ? filterShows(data.catalogue, data.availability, settings) : []),
+        [data, settings],
+    );
+    const known = data ? regionKnown(data.availability, settings) : false;
+    const empty = useMemo(
+        () => (data && known && results.length === 0 ? nothingMatches(data.catalogue, data.availability, settings) : null),
+        [data, known, results, settings],
+    );
+
     return (
-        <main>
-            <h1>Your list</h1>
+        <main className="lw-app-home lw-app-has-nav" ref={main}>
+            <header className="lw-app-home__top">
+                <img className="lw-app-home__logo" src={logo} alt="LezWatch.TV" />
+                <div className="lw-app-home__heading">
+                    <h1 className="lw-app-home__title">Your Shows</h1>
+                    {data ? <p className="lw-app-home__sub">{headerLine(data.availability, settings)}</p> : null}
+                </div>
+            </header>
+
             {update.ready ? (
                 <Alert tone="info">
                     A new version is ready. <Button onClick={update.reload}>Reload</Button>
                 </Alert>
             ) : null}
-            <p>{summarise(settings)}</p>
-            <a
-                href="/setup/1"
-                onClick={(e) => {
-                    e.preventDefault();
-                    navigate({ name: 'setup', step: 1 });
-                }}
-            >
-                Change my choices
-            </a>
             {canInstall ? <Button onClick={() => void install()}>Install LezWatch.TV</Button> : null}
+
+            {offline ? (
+                <Alert tone="warning" label="Offline">
+                    You're offline, and the show list hasn't downloaded yet. Connect once to see your shows.
+                </Alert>
+            ) : null}
+
+            {data ? (
+                <>
+                    <ChipRow chips={chips(data.catalogue, settings)} onOpen={openSheet} />
+                    <Switch
+                        label="Hide shows where a queer character dies"
+                        checked={settings.hideQueerDeath}
+                        onChange={(v) => void save(saveSettings({ hideQueerDeath: v }))}
+                    />
+
+                    {!known ? (
+                        <section className="lw-app-home__choose">
+                            <p>Choose your country to see shows.</p>
+                            <Button onClick={() => navigate({ name: 'setup', step: 1 })}>Choose your country</Button>
+                        </section>
+                    ) : (
+                        <>
+                            {/* One live region for the list and B3, so emptying or refilling is announced. */}
+                            <p className="lw-app-home__count" aria-live="polite" tabIndex={-1} ref={count}>
+                                {countLabel(results.length)}
+                            </p>
+                            {data.catalogueCached || data.availabilityCached ? (
+                                <p className="lw-app-home__note">Showing the last saved list.</p>
+                            ) : null}
+                            {empty ? (
+                                <NothingMatches
+                                    empty={empty}
+                                    regionName={data.availability.regions[settings.region as string].name}
+                                    onSuggestion={onSuggestion}
+                                    onReset={() => void save(resetFilters(), focusCount)}
+                                />
+                            ) : (
+                                <>
+                                    <div className="lw-app-cards" ref={cardList}>
+                                        {results.slice(0, shown).map((r) => (
+                                            <ShowCard
+                                                key={r.show.id}
+                                                title={r.show.title}
+                                                text={cardText(r, data.catalogue, data.availability)}
+                                            />
+                                        ))}
+                                    </div>
+                                    {shown < results.length ? (
+                                        <div className="lw-app-home__more">
+                                            <Button onClick={showMore}>Show more</Button>
+                                        </div>
+                                    ) : null}
+                                </>
+                            )}
+                        </>
+                    )}
+                </>
+            ) : null}
+
+            <BottomNav onFilters={openSheet} filtersDisabled={!data} />
+
+            {sheetOpen && data ? (
+                <FilterSheet
+                    catalogue={data.catalogue}
+                    availability={data.availability}
+                    settings={settings}
+                    onApply={onApply}
+                    onClose={() => {
+                        // A close during the save could trigger a second history.back() and leave Home.
+                        if (!applying.current) closeSheet();
+                    }}
+                />
+            ) : null}
         </main>
     );
 }

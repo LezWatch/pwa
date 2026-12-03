@@ -13,6 +13,8 @@ export interface SetupLayoutProps {
     onContinue(): void;
     continueLabel?: string;
     continueDisabled?: boolean;
+    /** Off once setup is done: a settings visit isn't a step of setup. */
+    showProgress?: boolean;
 }
 
 export function SetupLayout({
@@ -24,12 +26,13 @@ export function SetupLayout({
     onContinue,
     continueLabel = 'Continue',
     continueDisabled = false,
+    showProgress = true,
 }: SetupLayoutProps) {
     return (
         <main className="lw-app-setup">
             <header className="lw-app-setup__top">
                 {step === 1 ? <img className="lw-app-setup__logo" src={logo} alt="LezWatch.TV" /> : null}
-                <Progress step={step} />
+                {showProgress ? <Progress step={step} /> : null}
             </header>
             <h1>{title}</h1>
             {intro ? <p className="lw-app-setup__intro">{intro}</p> : null}

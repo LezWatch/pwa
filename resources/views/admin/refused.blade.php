@@ -4,6 +4,6 @@
 
 @section('content')
     <h1>No access</h1>
-    <p class="alert alert-bad">{{ $reason }}</p>
-    <p><a class="btn btn-quiet" href="{{ route('admin.login') }}">Back to sign in</a></p>
+    <p class="alert theme-danger" role="alert"><i class="bi bi-x-octagon" aria-hidden="true"></i> {{ $reason }}</p>
+    <p><a class="btn-outline theme-primary" href="{{ route('admin.login') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back to sign in</a></p>
 @endsection

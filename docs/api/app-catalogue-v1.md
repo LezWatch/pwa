@@ -147,7 +147,7 @@ their order and wording.
 
 | Field | Notes |
 |-------|-------|
-| `attribution` | Required by TMDB/JustWatch wherever availability is shown. |
+| `attribution` | Required by TMDB/JustWatch wherever availability is shown. Since 0.0.9 the PWA renders its own "Powered by TMDB and JustWatch" credit instead of this text. |
 | `services` | What a person picks on A1: one entry per streaming service, keyed by a stable slug. |
 | `providers` | TMDB provider ids, each mapped to one `service`. This is the grouping map from #755: ad tiers and variants collapse into one service. A provider with `"service": null` is listed but can't be picked. `logo` is TMDB's `logo_path`. |
 | `regions` | ISO 3166-1 alpha-2 codes. `services` is the A1 grid for that country, most-watched first; "Show all services" lists the rest from `services`. |

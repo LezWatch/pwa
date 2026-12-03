@@ -110,8 +110,25 @@ it('shows the exact on-device alert and the attribution link', async () => {
             { exact: false },
         ),
     ).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Streaming data from JustWatch.' });
-    expect(link.getAttribute('href')).toBe('https://www.justwatch.com/');
+    expect(screen.getByText(/Powered by/).textContent).toBe('Powered by TMDB and JustWatch');
+    const tmdb = screen.getByRole('link', { name: /TMDB/ });
+    const jw = screen.getByRole('link', { name: /JustWatch/ });
+    // No country yet (the fixture has no German region), so TMDB gets the default.
+    expect(tmdb.getAttribute('href')).toBe('https://www.themoviedb.org/?language=en-US');
+    expect(jw.getAttribute('href')).toBe('https://www.justwatch.com/');
+    for (const link of [tmdb, jw]) {
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+});
+
+it('points TMDB at the chosen country in the phone\'s language', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United Kingdom');
+    // The phone's language is German (beforeEach), so the UK gives de-GB.
+    expect(screen.getByRole('link', { name: /TMDB/ }).getAttribute('href')).toBe(
+        'https://www.themoviedb.org/?language=de-GB',
+    );
 });
 
 it('starts from the saved choices', async () => {
@@ -180,4 +197,74 @@ it('on reload keeps a saved rest-only service pressed with Show all open', async
     await country();
     expect(tile('BBC iPlayer').getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
+});
+
+it('after setup is complete, the button says Save and goes home in place of this entry', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    render(<Region />);
+    await country();
+    await userEvent.click(tile('Hulu'));
+    const before = history.length;
+    const save = await screen.findByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    expect(history.length).toBe(before);
+    const s = await getSettings();
+    expect(s.region).toBe('US');
+    expect([...(s.services as string[])].sort()).toEqual(['hulu', 'netflix']);
+});
+
+it('shows the setup progress only while setup is unfinished', async () => {
+    render(<Region />);
+    await country();
+    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    cleanup();
+
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    render(<Region />);
+    await screen.findByRole('button', { name: 'Save' });
+    expect(screen.queryByText('Step 1 of 4')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+});
+
+const search = () => screen.getByLabelText('Search services') as HTMLInputElement;
+
+it('searches every service by name, including ones outside the country list', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.type(search(), 'bbc');
+    expect(screen.getByRole('button', { name: /BBC iPlayer/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Netflix' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
+});
+
+it('matches without case and says when nothing matches', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.type(search(), 'NETF');
+    expect(tile('Netflix')).toBeTruthy();
+    await userEvent.clear(search());
+    await userEvent.type(search(), 'zzz');
+    expect(screen.getByText('No services match “zzz”.')).toBeTruthy();
+    await userEvent.clear(search());
+    expect(tile('Netflix')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show all services' })).toBeTruthy();
+});
+
+it('keeps a pick that the search hides, and saves it', async () => {
+    render(<Region />);
+    await userEvent.selectOptions(await country(), 'United States');
+    await userEvent.click(tile('Netflix'));
+    await userEvent.type(search(), 'bbc');
+    await userEvent.click(screen.getByRole('button', { name: /BBC iPlayer/ }));
+    expect(cont().disabled).toBe(false);
+    await userEvent.click(cont());
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/2'));
+    expect([...((await getSettings()).services as string[])].sort()).toEqual(['bbc-iplayer', 'netflix']);
+});
+
+it('has no service search until a country is chosen', async () => {
+    render(<Region />);
+    await country();
+    expect(screen.queryByLabelText('Search services')).toBeNull();
 });

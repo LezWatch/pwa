@@ -48,6 +48,28 @@ class SyncRun extends Model
                 ->where('started_at', '<', now()->subMinutes(self::STALLED_AFTER_MINUTES))));
     }
 
+    /**
+     * What "Clear log" deletes: everything but the newest success, which the
+     * "Last success" card reads, and runs still in progress. A live sync
+     * updates its own row when it ends; deleted, its result would be lost.
+     * Stalled runs go: the sync lock expires long before a run counts as
+     * stalled, so nothing is still writing to them.
+     */
+    public function scopeClearable(Builder $query): Builder
+    {
+        $newestSuccess = self::query()
+            ->where('status', self::STATUS_SUCCEEDED)
+            ->orderByDesc('started_at')
+            ->orderByDesc('id')
+            ->value('id');
+
+        return $query
+            ->when($newestSuccess !== null, fn (Builder $q) => $q->whereKeyNot($newestSuccess))
+            ->where(fn (Builder $q) => $q
+                ->where('status', '!=', self::STATUS_RUNNING)
+                ->orWhere('started_at', '<', now()->subMinutes(self::STALLED_AFTER_MINUTES)));
+    }
+
     public function isStalled(): bool
     {
         return $this->status === self::STATUS_RUNNING

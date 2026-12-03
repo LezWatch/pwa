@@ -61,7 +61,7 @@ class AdminSyncTest extends TestCase
         $this->signedInAs()->get($this->adminUrl().'?failed=1')
             ->assertOk()
             ->assertSee('timed out')
-            ->assertDontSee('class="badge badge-succeeded"', false);
+            ->assertDontSee('data-status="succeeded"', false);
     }
 
     public function test_stalled_run_is_labelled(): void
@@ -178,8 +178,8 @@ class AdminSyncTest extends TestCase
 
         $this->signedInAs()->get($this->adminUrl().'?failed=1')
             ->assertOk()
-            ->assertSee('class="badge badge-stalled"', false)
-            ->assertDontSee('class="badge badge-running"', false);
+            ->assertSee('data-status="stalled"', false)
+            ->assertDontSee('data-status="running"', false);
     }
 
     public function test_sync_now_says_when_routes_are_unchanged(): void

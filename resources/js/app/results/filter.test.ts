@@ -1,0 +1,269 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSettings, type Settings } from '../../store';
+import type { Availability, Catalogue, OfferType, Show } from '../types';
+import { compareShows, filterShows, orderServices, passesFilters, regionKnown, showServices } from './filter';
+
+let nextId = 1;
+function show(overrides: Partial<Show> = {}): Show {
+    const id = overrides.id ?? nextId++;
+    return {
+        id,
+        slug: `show-${id}`,
+        title: `Show ${id}`,
+        url: '',
+        year_start: null,
+        year_end: null,
+        on_air: false,
+        formats: [],
+        countries: [],
+        stations: [],
+        genres: [],
+        tropes: [],
+        queer_death: false,
+        trigger: null,
+        star: null,
+        lwtv_score: null,
+        viewer_score: null,
+        viewer_votes: null,
+        tmdb_id: null,
+        similar: [],
+        ...overrides,
+    };
+}
+
+function catalogue(shows: Show[], tropeIds: number[] = [101, 102]): Catalogue {
+    const tropes: Catalogue['terms']['tropes'] = {};
+    for (const id of tropeIds) tropes[id] = { slug: `t${id}`, name: `Trope ${id}` };
+    return {
+        schema_version: 1,
+        generated_at: '',
+        data_version: '',
+        terms: { tropes, genres: {}, formats: {}, countries: {}, stations: {} },
+        shows,
+    };
+}
+
+type Offers = Partial<Record<OfferType, number[]>>;
+
+function avail(shows: Record<number, Record<string, Offers>> = {}): Availability {
+    return {
+        schema_version: 1,
+        generated_at: '',
+        data_version: '',
+        attribution: { text: '', url: '' },
+        services: {
+            netflix: { name: 'Netflix' },
+            hulu: { name: 'Hulu' },
+            max: { name: 'Max' },
+            tubi: { name: 'Tubi' },
+        },
+        providers: {
+            '8': { name: 'Netflix', service: 'netflix', logo: null },
+            '1796': { name: 'Netflix basic with Ads', service: 'netflix', logo: null },
+            '15': { name: 'Hulu', service: 'hulu', logo: null },
+            '1899': { name: 'Max', service: 'max', logo: null },
+            '73': { name: 'Tubi', service: 'tubi', logo: null },
+            '99': { name: 'Orphan', service: null, logo: null },
+        },
+        regions: {
+            US: { name: 'United States', services: ['hulu', 'netflix', 'max'] },
+            GB: { name: 'United Kingdom', services: ['netflix'] },
+        },
+        shows: Object.fromEntries(Object.entries(shows)),
+    };
+}
+
+function settings(overrides: Partial<Settings> = {}): Settings {
+    return { ...defaultSettings(), region: 'US', services: ['netflix'], setupComplete: true, ...overrides };
+}
+
+const onNetflix = (id: number) => ({ [id]: { US: { flatrate: [8] } } });
+
+describe('streaming', () => {
+    it.each<OfferType>(['flatrate', 'free', 'ads'])('counts %s offers', (type) => {
+        const s = show({ id: 1 });
+        const a = avail({ 1: { US: { [type]: [8] } } });
+        expect(showServices(s, a, settings())).toEqual(['netflix']);
+    });
+
+    it('does not count rent or buy alone', () => {
+        const s = show({ id: 1 });
+        const a = avail({ 1: { US: { rent: [8], buy: [8] } } });
+        expect(showServices(s, a, settings())).toEqual([]);
+    });
+
+    it('ignores a provider on an unpicked service', () => {
+        const s = show({ id: 1 });
+        const a = avail({ 1: { US: { flatrate: [15] } } });
+        expect(showServices(s, a, settings())).toEqual([]);
+    });
+
+    it("ignores another region's offers", () => {
+        const s = show({ id: 1 });
+        const a = avail({ 1: { GB: { flatrate: [8] } } });
+        expect(showServices(s, a, settings())).toEqual([]);
+    });
+
+    it("counts any service with 'all'", () => {
+        const s = show({ id: 1 });
+        const a = avail({ 1: { US: { flatrate: [15, 8], free: [73] } } });
+        expect(showServices(s, a, settings({ services: 'all' }))).toEqual(['hulu', 'netflix', 'tubi']);
+    });
+
+    it('skips unknown providers and providers with no service', () => {
+        const s = show({ id: 1 });
+        const a = avail({ 1: { US: { flatrate: [12345, 99] } } });
+        expect(showServices(s, a, settings({ services: 'all' }))).toEqual([]);
+    });
+
+    it('treats a missing region as unknown, and finds nothing', () => {
+        const a = avail(onNetflix(1));
+        const c = catalogue([show({ id: 1 })]);
+        expect(regionKnown(a, settings({ region: null }))).toBe(false);
+        expect(regionKnown(a, settings({ region: 'ZZ' }))).toBe(false);
+        expect(regionKnown(a, settings())).toBe(true);
+        expect(filterShows(c, a, settings({ region: null }))).toEqual([]);
+        expect(filterShows(c, a, settings({ region: 'ZZ' }))).toEqual([]);
+    });
+});
+
+describe('tropes', () => {
+    const c = catalogue([]);
+
+    it('hides nothing with no choices', () => {
+        expect(passesFilters(show({ tropes: [] }), settings({ tropes: {} }), c)).toBe(true);
+    });
+
+    it('needs at least one included trope', () => {
+        const s = settings({ tropes: { 101: 'include', 102: 'include' } });
+        expect(passesFilters(show({ tropes: [102] }), s, c)).toBe(true);
+        expect(passesFilters(show({ tropes: [] }), s, c)).toBe(false);
+    });
+
+    it('hides an excluded trope even beside an included one', () => {
+        const s = settings({ tropes: { 101: 'include', 102: 'exclude' } });
+        expect(passesFilters(show({ tropes: [101, 102] }), s, c)).toBe(false);
+    });
+
+    it('ignores saved includes the catalogue no longer has', () => {
+        const s = settings({ tropes: { 999: 'include' } });
+        expect(passesFilters(show({ tropes: [] }), s, c)).toBe(true);
+    });
+});
+
+describe('queer death', () => {
+    it('hides queer_death shows only when the switch is on', () => {
+        const c = catalogue([]);
+        const dead = show({ queer_death: true });
+        expect(passesFilters(dead, settings({ hideQueerDeath: true }), c)).toBe(false);
+        expect(passesFilters(dead, settings({ hideQueerDeath: false }), c)).toBe(true);
+    });
+});
+
+describe('trigger warnings', () => {
+    const c = catalogue([]);
+    const hidden = (level: Settings['triggers']) =>
+        (['low', 'med', 'high'] as const).filter(
+            (trigger) => !passesFilters(show({ trigger }), settings({ triggers: level }), c),
+        );
+
+    it('hides the right levels for each setting', () => {
+        expect(hidden('show-all')).toEqual([]);
+        expect(hidden('hide-high')).toEqual(['high']);
+        expect(hidden('hide-med-high')).toEqual(['med', 'high']);
+        expect(hidden('hide-any')).toEqual(['low', 'med', 'high']);
+    });
+
+    it('never hides a show with no trigger', () => {
+        expect(passesFilters(show({ trigger: null }), settings({ triggers: 'hide-any' }), c)).toBe(true);
+    });
+});
+
+describe('stars', () => {
+    const c = catalogue([]);
+
+    it('passes only the picked tiers with starsOnly', () => {
+        const s = settings({ starsOnly: true, starTiers: ['gold'] });
+        expect(passesFilters(show({ star: 'gold' }), s, c)).toBe(true);
+        expect(passesFilters(show({ star: 'silver' }), s, c)).toBe(false);
+        expect(passesFilters(show({ star: 'bronze' }), s, c)).toBe(false);
+        expect(passesFilters(show({ star: null }), s, c)).toBe(false);
+    });
+
+    it('hides anti shows unless showAnti is on', () => {
+        expect(passesFilters(show({ star: 'anti' }), settings({ showAnti: false }), c)).toBe(false);
+    });
+
+    it('shows anti shows with showAnti, whatever starsOnly says', () => {
+        const anti = show({ star: 'anti' });
+        expect(passesFilters(anti, settings({ showAnti: true, starsOnly: true }), c)).toBe(true);
+        expect(passesFilters(anti, settings({ showAnti: true, starsOnly: false }), c)).toBe(true);
+    });
+
+    it('with starsOnly and no tiers passes only anti, and only when showAnti is on', () => {
+        const base = { starsOnly: true, starTiers: [] as Settings['starTiers'] };
+        expect(passesFilters(show({ star: 'anti' }), settings({ ...base, showAnti: true }), c)).toBe(true);
+        expect(passesFilters(show({ star: 'anti' }), settings({ ...base, showAnti: false }), c)).toBe(false);
+        expect(passesFilters(show({ star: 'gold' }), settings({ ...base, showAnti: true }), c)).toBe(false);
+        expect(passesFilters(show({ star: null }), settings({ ...base, showAnti: true }), c)).toBe(false);
+    });
+});
+
+describe('order of services', () => {
+    it("follows the region's own order, then others by name", () => {
+        const a = avail();
+        // US order: hulu, netflix, max. tubi is not in it, nor is a second unlisted one.
+        a.services.zed = { name: 'Aardvark' };
+        expect(orderServices(['tubi', 'max', 'zed', 'netflix', 'hulu'], a, 'US')).toEqual([
+            'hulu',
+            'netflix',
+            'max',
+            'zed',
+            'tubi',
+        ]);
+    });
+
+    it('lists only picked services, once each', () => {
+        const a = avail({ 1: { US: { flatrate: [8, 15], ads: [1796] } } });
+        const r = filterShows(catalogue([show({ id: 1 })]), a, settings({ services: ['netflix'] }));
+        expect(r.map((x) => x.services)).toEqual([['netflix']]);
+    });
+});
+
+describe('filterShows', () => {
+    it('keeps shows that stream and pass the filters, best score first', () => {
+        const shows = [
+            show({ id: 1, lwtv_score: 50 }),
+            show({ id: 2, lwtv_score: 90 }),
+            show({ id: 3, lwtv_score: 99, queer_death: true }),
+            show({ id: 4, lwtv_score: 95 }),
+        ];
+        const a = avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
+        const r = filterShows(catalogue(shows), a, settings());
+        expect(r.map((x) => x.show.id)).toEqual([2, 1]);
+    });
+});
+
+describe('compareShows', () => {
+    const sorted = (shows: Show[]) => [...shows].sort(compareShows).map((s) => s.id);
+
+    it('sorts by score, highest first', () => {
+        expect(sorted([show({ id: 1, lwtv_score: 10 }), show({ id: 2, lwtv_score: 80 })])).toEqual([2, 1]);
+    });
+
+    it('puts a null score last', () => {
+        expect(sorted([show({ id: 1, lwtv_score: null }), show({ id: 2, lwtv_score: 0 })])).toEqual([2, 1]);
+    });
+
+    it('breaks score ties by title, numerically', () => {
+        const x = show({ id: 1, title: 'Show 10', lwtv_score: 5 });
+        const y = show({ id: 2, title: 'Show 2', lwtv_score: 5 });
+        expect(sorted([x, y])).toEqual([2, 1]);
+    });
+
+    it('breaks equal titles by id', () => {
+        const x = show({ id: 9, title: 'Same', lwtv_score: 5 });
+        const y = show({ id: 3, title: 'Same', lwtv_score: 5 });
+        expect(sorted([x, y])).toEqual([3, 9]);
+    });
+});

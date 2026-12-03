@@ -71,6 +71,18 @@ before the first `npm run build`, and again whenever `composer.json` or
 straight away, and `docker compose logs app` says `vendor/autoload.php is
 missing`.
 
+The mount also means a `git pull` or a branch switch changes the code in the
+running containers, but the database migrates only when `app` starts. After
+pulling a migration, run it:
+
+```bash
+docker compose exec -u www-data app php artisan migrate
+```
+
+`npm run start` after `npm run stop` does the same, because the new `app`
+container migrates on start. Until you migrate, every sync fails with "The
+database is behind the code" and names the migrations that haven't run.
+
 The app itself is React and TypeScript, built by Vite from `resources/js/app/`.
 `/` serves its shell page, which loads `public/build`. The images build those
 files in a Node stage, but the override mounts your checkout over them, and

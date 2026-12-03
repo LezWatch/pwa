@@ -1,7 +1,8 @@
 // Fails when the built app could make a third-party request.
 //
 // 1. Every absolute URL in public/build/**/*.{js,css} must be on the allowlist. The
-//    allowed ones are text, not requests: React's error-decoder links and XML namespaces.
+//    allowed ones are text, not requests: React's error-decoder links, XML namespaces, the
+//    Floating UI link in Bootstrap's error messages, and the TMDB and JustWatch credit links.
 // 2. Inside resources/js/app/**, only data.ts may call fetch(), XMLHttpRequest or
 //    sendBeacon, so the app's only requests are the two it makes there.
 //
@@ -21,6 +22,11 @@ const ALLOWED_EXACT = [
     'http://www.w3.org/1999/xhtml',
     'http://www.w3.org/1999/xlink',
     'http://www.w3.org/XML/1998/namespace',
+    // Text in the admin's Bootstrap errors ("Bootstrap's menus require Floating UI (...)").
+    'https://floating-ui.com',
+    // The credit links under setup step 1's service grid. Links a person may follow, not requests.
+    'https://www.themoviedb.org/',
+    'https://www.justwatch.com/',
 ];
 
 function walk(dir, keep) {
