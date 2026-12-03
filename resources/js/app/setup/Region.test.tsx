@@ -214,6 +214,17 @@ it('after setup is complete, the button says Save and goes home in place of this
     expect([...(s.services as string[])].sort()).toEqual(['hulu', 'netflix']);
 });
 
+it('opened from Settings, Save goes back to Settings in place of this entry', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    history.replaceState({ from: 'settings' }, '', '/setup/1');
+    render(<Region />);
+    await country();
+    const before = history.length;
+    await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/settings'));
+    expect(history.length).toBe(before);
+});
+
 it('shows the setup progress only while setup is unfinished', async () => {
     render(<Region />);
     await country();

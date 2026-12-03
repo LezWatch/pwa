@@ -1,0 +1,198 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { IDBFactory } from 'fake-indexeddb';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
+import { exportBackup, getIdentity, getOrCreateIdentity, getSettings, saveSettings, type Settings as S } from '../../store';
+import { __resetForTests, closeDb } from '../../store/db';
+import { OfflineError } from '../data';
+import { ReportContext } from '../errors';
+import { reload } from '../reload';
+import { Settings } from './Settings';
+
+vi.mock('../reload', () => ({ reload: vi.fn() }));
+const avail = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('../data', async (orig) => ({
+    ...(await orig<typeof import('../data')>()),
+    loadAvailability: vi.fn(async () => {
+        if (avail.value instanceof Error) throw avail.value;
+        return { data: avail.value, fromCache: false };
+    }),
+}));
+
+const PASS = 'correct horse battery';
+const done = { region: 'US', services: ['netflix', 'max'], setupComplete: true } as Partial<S>;
+
+beforeEach(async () => {
+    closeDb();
+    __resetForTests();
+    avail.value = structuredClone(availabilityFixture);
+    vi.mocked(reload).mockClear();
+    history.replaceState(null, '', '/settings');
+});
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+const show = async (report = vi.fn()) => {
+    await saveSettings(done);
+    render(
+        <ReportContext.Provider value={report}>
+            <Settings settings={await getSettings()} />
+        </ReportContext.Provider>,
+    );
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+    return report;
+};
+const regionRow = () => screen.getByRole('link', { name: /Region and services/ });
+
+it('sums up the region and services, and opens Region from Settings', async () => {
+    await show();
+    await vi.waitFor(() => expect(regionRow().textContent).toContain('United States · Netflix, Max'));
+    await userEvent.click(regionRow());
+    expect(location.pathname).toBe('/setup/1');
+    expect((history.state as { from?: string } | null)?.from).toBe('settings');
+});
+
+it('offline, the region row has no summary and nothing is reported', async () => {
+    avail.value = new OfflineError();
+    const report = await show();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(regionRow().textContent).not.toContain('United States');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(report).not.toHaveBeenCalled();
+});
+
+it('has the Backup card with its note, and a danger Delete my data', async () => {
+    await show();
+    const backup = screen.getByRole('region', { name: 'Backup' });
+    expect(within(backup).getByRole('button', { name: 'Export' })).toBeTruthy();
+    expect(within(backup).getByRole('button', { name: 'Import' })).toBeTruthy();
+    expect(
+        within(backup).getByText(
+            "Your backup is encrypted with a passphrase you choose. We can't recover it if you forget it.",
+        ),
+    ).toBeTruthy();
+    const data = screen.getByRole('region', { name: 'Your data' });
+    expect(within(data).getByRole('button', { name: 'Delete my data' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeTruthy();
+});
+
+it('Export downloads the backup and says so', async () => {
+    const created: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => {
+        created.push(b);
+        return 'blob:lwtv';
+    }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    const clicked: HTMLAnchorElement[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        clicked.push(this);
+    });
+    await show();
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const sheet = screen.getByRole('dialog', { name: 'Export a backup' });
+    expect(document.activeElement).toBe(within(sheet).getByLabelText('Passphrase'));
+    await userEvent.type(within(sheet).getByLabelText('Passphrase'), PASS);
+    await userEvent.type(within(sheet).getByLabelText('Confirm passphrase'), PASS);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Export' }));
+
+    expect(await screen.findByText('Backup saved.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(created).toHaveLength(1);
+    expect(clicked).toHaveLength(1);
+    expect(clicked[0].download).toMatch(/^lwtv-backup-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(clicked[0].getAttribute('href')).toBe('blob:lwtv');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:lwtv');
+});
+
+it('Export refuses mismatched or short passphrases, and Escape closes it', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:lwtv') as typeof URL.createObjectURL;
+    await show();
+    await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+    const sheet = screen.getByRole('dialog', { name: 'Export a backup' });
+    await userEvent.type(within(sheet).getByLabelText('Passphrase'), PASS);
+    await userEvent.type(within(sheet).getByLabelText('Confirm passphrase'), PASS + 'x');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Export' }));
+    expect(await within(sheet).findByText("The passphrases don't match.")).toBeTruthy();
+
+    await userEvent.clear(within(sheet).getByLabelText('Passphrase'));
+    await userEvent.clear(within(sheet).getByLabelText('Confirm passphrase'));
+    await userEvent.type(within(sheet).getByLabelText('Passphrase'), 'seven77');
+    await userEvent.type(within(sheet).getByLabelText('Confirm passphrase'), 'seven77');
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Export' }));
+    expect(await within(sheet).findByText('That passphrase is too short.')).toBeTruthy();
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+/** A backup made on another phone, with its own rating key, and that key's public half. */
+async function backupFromAnotherPhone(): Promise<{ blob: Blob; key: string }> {
+    await saveSettings({ ...done, region: 'GB' });
+    const key = (await getOrCreateIdentity()).publicKeyRaw;
+    const { blob } = await exportBackup(PASS);
+    closeDb();
+    globalThis.indexedDB = new IDBFactory();
+    __resetForTests();
+    return { blob, key };
+}
+
+const importFile = async (blob: Blob) => {
+    await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+    const sheet = screen.getByRole('dialog', { name: 'Restore from a backup' });
+    expect(within(sheet).getByText('Restoring replaces everything on this device.')).toBeTruthy();
+    await userEvent.upload(within(sheet).getByLabelText('Backup file'), new File([blob], 'b.json'));
+    await userEvent.type(within(sheet).getByLabelText('Passphrase'), PASS);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Restore' }));
+    return sheet;
+};
+
+it('Import of a backup with another key asks first, then replaces the key and reloads to Shows', async () => {
+    const other = await backupFromAnotherPhone();
+    await getOrCreateIdentity(); // this phone's own key
+    await show();
+    const sheet = await importFile(other.blob);
+
+    expect(
+        await within(sheet).findByText(
+            "This backup has a different rating key from this device. Replace this device's key with the one in the backup?",
+        ),
+    ).toBeTruthy();
+    expect(reload).not.toHaveBeenCalled();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Replace key' }));
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(location.pathname).toBe('/');
+    expect((await getIdentity())?.publicKeyRaw).toBe(other.key);
+    expect((await getSettings()).region).toBe('GB');
+});
+
+it('Import: Cancel at the key question keeps this device as it was', async () => {
+    const other = await backupFromAnotherPhone();
+    const mine = (await getOrCreateIdentity()).publicKeyRaw;
+    await show();
+    const sheet = await importFile(other.blob);
+    await within(sheet).findByRole('button', { name: 'Replace key' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+    expect((await getIdentity())?.publicKeyRaw).toBe(mine);
+    expect((await getSettings()).region).toBe('US');
+});
+
+it('Import of a backup with this phone\'s own key restores without asking', async () => {
+    await saveSettings({ ...done, region: 'GB' });
+    await getOrCreateIdentity();
+    const { blob } = await exportBackup(PASS);
+    await show(); // saves US over GB
+    await importFile(blob);
+
+    await vi.waitFor(() => expect(reload).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Replace key' })).toBeNull();
+    expect((await getSettings()).region).toBe('GB');
+});

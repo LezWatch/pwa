@@ -10,12 +10,15 @@ describe('route', () => {
         for (const step of ['1', '2', '3', '4']) {
             expect(route(at(`/setup/${step}`), 'GET', null, origin)).toBe('shell');
         }
+        expect(route(at('/settings'), 'GET', null, origin)).toBe('shell');
     });
 
     it('leaves other pages to the network', () => {
         expect(route(at('/setup/5'), 'GET', null, origin)).toBe('network');
         expect(route(at('/setup/2/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/setup'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/settings/'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/settingsx'), 'GET', null, origin)).toBe('network');
         expect(route(at('/up'), 'GET', null, origin)).toBe('network');
         expect(route(at('/sw.js'), 'GET', null, origin)).toBe('network');
     });

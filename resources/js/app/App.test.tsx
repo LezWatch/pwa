@@ -85,6 +85,32 @@ it('renders the home screen once setup is complete', async () => {
     expect(screen.getByRole('link', { name: 'Region' }).getAttribute('href')).toBe('/setup/1');
 });
 
+it('sends /settings to setup step 1 until setup is complete', async () => {
+    history.replaceState(null, '', '/settings');
+    render(<App />);
+    expect(await screen.findByText('step 1')).toBeTruthy();
+    expect(location.pathname).toBe('/setup/1');
+});
+
+it('renders Settings at /settings once setup is complete', async () => {
+    await saveSettings({ setupComplete: true, region: 'US' });
+    history.replaceState(null, '', '/settings');
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+});
+
+it('Settings in the nav opens Settings, and Filters there opens the filter sheet on Shows', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Your Shows' });
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    await screen.findByRole('heading', { level: 1, name: 'Settings' });
+    expect(location.pathname).toBe('/settings');
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(location.pathname).toBe('/');
+});
+
 it('reloads when another tab wipes the store', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Where are you watching?' });

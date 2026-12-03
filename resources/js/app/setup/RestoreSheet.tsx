@@ -19,13 +19,21 @@ export function backupMessage(code: BackupError['code']): string {
     return MESSAGES[code];
 }
 
-export function RestoreSheet({ onClose }: { onClose(): void }) {
+const KEY_QUESTION =
+    "This backup has a different rating key from this device. Replace this device's key with the one in the backup?";
+
+/**
+ * Restores a backup over everything on this device. In setup there is no key to
+ * replace. After setup (`afterSetup`), a backup with a different key asks first.
+ */
+export function RestoreSheet({ onClose, afterSetup = false }: { onClose(): void; afterSetup?: boolean }) {
     const report = useReport();
     const fileRef = useRef<HTMLInputElement>(null);
     const [file, setFile] = useState<File | null>(null);
     const [passphrase, setPassphrase] = useState('');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [askKey, setAskKey] = useState(false);
 
     useEffect(() => {
         fileRef.current?.focus();
@@ -39,18 +47,19 @@ export function RestoreSheet({ onClose }: { onClose(): void }) {
         return () => document.removeEventListener('keydown', onKey);
     }, [onClose, busy]);
 
-    const restore = async () => {
+    const restore = async (allowKeyChange = false) => {
         if (!file || busy) return;
         setBusy(true);
         setError(null);
         try {
-            // Never allowKeyChange: a device in setup has no key to replace.
-            await importBackup(file, passphrase);
+            // In setup, never allowKeyChange: a device in setup has no key to replace.
+            await importBackup(file, passphrase, { allowKeyChange });
             history.replaceState(null, '', '/');
             reload();
         } catch (e) {
             setBusy(false);
-            if (e instanceof BackupError) setError(backupMessage(e.code));
+            if (afterSetup && e instanceof BackupError && e.code === 'key-change-needs-confirmation') setAskKey(true);
+            else if (e instanceof BackupError) setError(backupMessage(e.code));
             else report(e);
         }
     };
@@ -61,6 +70,7 @@ export function RestoreSheet({ onClose }: { onClose(): void }) {
                 <h2 id="restore-title" className="lw-app-setup__h2">
                     Restore from a backup
                 </h2>
+                {afterSetup ? <p className="lw-app-small">Restoring replaces everything on this device.</p> : null}
                 <div className="lw-field">
                     <label className="lw-field__label" htmlFor="restore-file">
                         Backup file
@@ -70,7 +80,10 @@ export function RestoreSheet({ onClose }: { onClose(): void }) {
                         id="restore-file"
                         type="file"
                         className="lw-input"
-                        onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                        onChange={(e) => {
+                            setFile(e.target.files?.[0] ?? null);
+                            setAskKey(false);
+                        }}
                     />
                 </div>
                 <Field
@@ -79,16 +92,30 @@ export function RestoreSheet({ onClose }: { onClose(): void }) {
                     // The design system passes kind straight to the input's type; its typings omit password.
                     kind={'password' as 'text'}
                     value={passphrase}
-                    onChange={(e) => setPassphrase(e.target.value as string)}
+                    onChange={(e) => {
+                        setPassphrase(e.target.value as string);
+                        setAskKey(false);
+                    }}
                 />
                 {error ? (
                     <Alert tone="danger" label="Couldn't restore">
                         {error}
                     </Alert>
                 ) : null}
-                <Button onClick={restore} disabled={!file || passphrase === '' || busy}>
-                    Restore
-                </Button>
+                {askKey ? (
+                    <>
+                        <Alert tone="warning" label="Rating key">
+                            {KEY_QUESTION}
+                        </Alert>
+                        <Button onClick={() => void restore(true)} disabled={busy}>
+                            Replace key
+                        </Button>
+                    </>
+                ) : (
+                    <Button onClick={() => void restore()} disabled={!file || passphrase === '' || busy}>
+                        Restore
+                    </Button>
+                )}
                 <button type="button" className="lw-app-linkbtn" onClick={onClose} disabled={busy}>
                     Cancel
                 </button>

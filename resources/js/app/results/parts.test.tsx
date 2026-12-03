@@ -58,25 +58,51 @@ it('names chips accessibly and reports the clicked button', async () => {
     expect(onOpen).toHaveBeenLastCalledWith(filters);
 });
 
-it('has three nav items, Shows current', () => {
-    render(<BottomNav onFilters={() => {}} />);
+it('has four nav items, Shows current', () => {
+    render(<BottomNav current="shows" onFilters={() => {}} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(3);
+    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(4);
     expect(within(nav).getByRole('link', { name: 'Shows' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBeNull();
 });
 
 it('Region navigates to setup step 1', async () => {
-    render(<BottomNav onFilters={() => {}} />);
+    render(<BottomNav current="shows" onFilters={() => {}} />);
     await userEvent.click(screen.getByRole('link', { name: 'Region' }));
     expect(location.pathname).toBe('/setup/1');
 });
 
 it('Shows click stays put and Filters calls onFilters', async () => {
     const onFilters = vi.fn();
-    render(<BottomNav onFilters={onFilters} />);
+    render(<BottomNav current="shows" onFilters={onFilters} />);
     await userEvent.click(screen.getByRole('link', { name: 'Shows' }));
     expect(location.pathname).toBe('/');
     const button = screen.getByRole('button', { name: 'Filters' });
     await userEvent.click(button);
     expect(onFilters).toHaveBeenCalledWith(button);
+});
+
+it('on Settings, Settings is current, and Region and Settings navigate', async () => {
+    history.replaceState(null, '', '/settings');
+    render(<BottomNav current="settings" />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Shows' }).getAttribute('aria-current')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Region' }));
+    expect(location.pathname).toBe('/setup/1');
+    expect((history.state as { from?: string } | null)?.from).toBe('settings');
+});
+
+it('on Settings, Filters goes to Shows asking for the sheet', async () => {
+    history.replaceState(null, '', '/settings');
+    render(<BottomNav current="settings" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
+    expect(location.pathname).toBe('/');
+    expect((history.state as { openFilters?: boolean } | null)?.openFilters).toBe(true);
+});
+
+it('on Shows, Settings goes to /settings', async () => {
+    render(<BottomNav current="shows" onFilters={() => {}} />);
+    await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
+    expect(location.pathname).toBe('/settings');
 });

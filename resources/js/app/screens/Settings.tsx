@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react';
+import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
+import type { Settings as SavedSettings } from '../../store';
+import { loadAvailability } from '../data';
+import { Alert, Button } from '../design';
+import { BottomNav } from '../results/BottomNav';
+import { headerLine } from '../results/labels';
+import { ChevronIcon, DownloadIcon, GlobeIcon, TrashIcon, UploadIcon } from '../results/icons';
+import { navigate } from '../router';
+import { DeleteDialog } from '../settings/DeleteDialog';
+import { ExportSheet } from '../settings/ExportSheet';
+import { RestoreSheet } from '../setup/RestoreSheet';
+
+type Open = 'export' | 'import' | 'delete' | null;
+
+export function Settings({ settings }: { settings: SavedSettings }) {
+    const [line, setLine] = useState<string | null>(null);
+    const [open, setOpen] = useState<Open>(null);
+    const [saved, setSaved] = useState(false);
+
+    useEffect(() => {
+        let live = true;
+        // The same line Shows has. It's a nicety: offline, or on any failure, the row just has no second line.
+        loadAvailability().then(
+            ({ data }) => live && setLine(headerLine(data, settings)),
+            () => {},
+        );
+        return () => {
+            live = false;
+        };
+    }, [settings]);
+
+    const close = () => setOpen(null);
+
+    return (
+        <main className="lw-app-settings lw-app-has-nav">
+            <header className="lw-app-home__top">
+                <img className="lw-app-home__logo" src={logo} alt="LezWatch.TV" />
+                <h1 className="lw-app-home__title">Settings</h1>
+            </header>
+
+            <a
+                href="/setup/1"
+                className="lw-app-settings__row"
+                onClick={(e) => {
+                    e.preventDefault();
+                    navigate({ name: 'setup', step: 1 }, { state: { from: 'settings' } });
+                }}
+            >
+                <span className="lw-app-settings__icon">
+                    <GlobeIcon />
+                </span>
+                <span className="lw-app-settings__text">
+                    <span className="lw-app-settings__name">Region and services</span>
+                    {line ? <span className="lw-app-settings__sub">{line}</span> : null}
+                </span>
+                <ChevronIcon />
+            </a>
+
+            <section className="lw-app-settings__card" aria-labelledby="backup-title">
+                <h2 id="backup-title" className="lw-app-setup__h2">
+                    Backup
+                </h2>
+                <div className="lw-app-settings__pair">
+                    <Button variant="outline" onClick={() => setOpen('export')}>
+                        <DownloadIcon /> Export
+                    </Button>
+                    <Button variant="outline" onClick={() => setOpen('import')}>
+                        <UploadIcon /> Import
+                    </Button>
+                </div>
+                <p className="lw-app-small">
+                    Your backup is encrypted with a passphrase you choose. We can't recover it if you forget it.
+                </p>
+                {saved ? (
+                    <div role="status">
+                        <Alert tone="success" label="Saved">
+                            Backup saved.
+                        </Alert>
+                    </div>
+                ) : null}
+            </section>
+
+            <section className="lw-app-settings__card lw-app-settings__card--danger" aria-labelledby="data-title">
+                <h2 id="data-title" className="lw-app-setup__h2">
+                    Your data
+                </h2>
+                <button type="button" className="lw-app-danger" onClick={() => setOpen('delete')}>
+                    <TrashIcon /> Delete my data
+                </button>
+            </section>
+
+            <BottomNav current="settings" />
+
+            {open === 'export' ? (
+                <ExportSheet
+                    onClose={close}
+                    onSaved={() => {
+                        close();
+                        setSaved(true);
+                    }}
+                />
+            ) : null}
+            {open === 'import' ? <RestoreSheet afterSetup onClose={close} /> : null}
+            {open === 'delete' ? <DeleteDialog onClose={close} /> : null}
+        </main>
+    );
+}
