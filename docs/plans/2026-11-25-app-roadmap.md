@@ -27,26 +27,28 @@
 - **0.0.4** (#43, #48): the on-device store (#13): settings, watched list, ratings, the anonymous key, encrypted backup and the panic wipe. Spec: `docs/superpowers/specs/2026-11-24-on-device-storage-design.md`.
 - **0.0.5** (#49, #50, #51): the v2 catalogue sync. `lwtv:sync` reads `lwtv/v2/app/catalogue` and `/availability` (lwtv-underscores 8.1.0 and 8.1.1), checks each against the contract (`app/Catalogue/AppCatalogueContract.php`), skips an unchanged `data_version`, and refuses a response that shrinks sharply (`--force` accepts it once). `/api/shows` serves the contract's catalogue and `/api/availability` the availability file, both with ETags. Spec: `docs/superpowers/specs/2026-12-01-catalogue-v2-sync-design.md`.
 - **0.0.6** (#53): the app shell and setup screens #3 to #6. The React app at `/`, built in a Node stage of the images, with the manifest, the offline service worker (`docs/runbooks/service-worker.md`), the update prompt, the install prompt and restore from backup. Spec: `docs/superpowers/specs/2026-12-02-app-shell-and-setup-design.md`.
-  - Still to do before production: the iPhone checks (does an installed app keep the choices made in Safari?) and a dry run of the service-worker kill switch.
+  - Also in 0.0.6 (#55, #56): a merge into `production` deploys itself once CI passes, over an SSH key that can only start the deploy script. A failed deploy rolls back by itself (`docs/runbooks/deploy.md`).
+- **0.0.7** (#58): deploys survive DreamHost's nightly firewall reset. (0.0.5 first reached production with 0.0.6.)
+- **0.0.8** (#59, #61, #62): fixes from the first iPhone run of setup step 1. The services grid no longer scrolls the page sideways, at least one service is required, and the default country comes from the phone's time zone before its languages.
 
 ## Next, in order
 
-- [ ] **Backup screens, #12.**
+- [ ] **0.0.9: Results and filter screens, #7 and #8** (B1, B2, B3).
+  - There's one home screen, B1 "Your Shows": filter chips, the queer-death switch, a two-column grid of shows, and the bottom nav. A5 isn't a separate screen (Mika, 2026-12-03).
+  - Empty-state suggestions (B3) are computed on the phone, by testing each loosening of the filters.
+  - No included tropes means no trope filter: list every show on the chosen services, minus excluded tropes and the safety filters (Mika, 2026-12-03).
+  - Spec: `docs/superpowers/specs/2026-12-03-results-and-filters-design.md` (being written).
+- [ ] **0.0.10: Backup screens, #12.** They also bring back the Settings tab in the bottom nav.
   - "Delete my data" calls the server delete (#19) first, with a short timeout, then `wipeEverything()`.
   - After a wipe, a tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds.
   - Known gap: if a wipe lands while `getOrCreateIdentity()` is running, the call can resolve with the key the wipe just destroyed. Nothing is saved, but a screen must not sign with that key.
-- [ ] **Results, filters and show detail screens, #7 to #9.**
-  - Empty-state suggestions (B3) are computed on the phone, by testing each loosening of the filters.
-  - No included tropes means no trope filter: list every show on the chosen services, minus excluded tropes and the safety filters (Mika, 2026-12-03).
+- [ ] **Show detail, #9.**
 - [ ] **The ratings service, #15 to #19**, whenever. It signs with the anonymous key from #13.
 
 ## Server and ops chores
 
 - [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
-- [ ] **Nothing is in production yet.** The first deploy is 0.0.5 and 0.0.6 together.
-- [ ] **Deploy setup, before the 0.0.6 release merges:** the server key, `authorized_keys` line, firewall and the `production` environment (`docs/runbooks/deploy.md`, section 2). That merge is the first automatic deploy, of 0.0.5 and 0.0.6 together.
-- [ ] **Deploy 0.0.5:** the deploy runs `migrate` and `lwtv:sync` and checks `/api/shows` for 200, then `304` to its own `ETag`. Check `/api/availability` the same way by hand afterwards.
-- [ ] **Deploy 0.0.6:** the deploy rebuilds the images (the Node stage builds the app's assets). Afterwards, open `/` on an iPhone and run the checks listed under 0.0.6 above.
+- [ ] **Dry-run the service-worker kill switch** (`docs/runbooks/service-worker.md`), so it's known to work before it's needed.
 
 ## Known gaps (from the 0.0.5 review, not scheduled)
 
