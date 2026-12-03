@@ -18,12 +18,19 @@ vi.mock('../data', async (orig) => ({
     }),
 }));
 
+const zone = vi.hoisted(() => ({ value: 'Europe/Berlin' }));
+vi.mock('./device', async (orig) => ({
+    ...(await orig<typeof import('./device')>()),
+    deviceTimeZone: () => zone.value,
+}));
+
 beforeEach(() => {
     closeDb();
     __resetForTests();
     avail.value = structuredClone(availabilityFixture);
     history.replaceState(null, '', '/setup/1');
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE');
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['de-DE']);
+    zone.value = 'Europe/Berlin';
 });
 afterEach(() => {
     cleanup();
@@ -34,29 +41,32 @@ const country = async () => (await screen.findByLabelText('Country')) as HTMLSel
 const tile = (name: string) => screen.getByRole('button', { name });
 const cont = () => screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement;
 
-it('disables Continue until a country is chosen', async () => {
+it('disables Continue until a country and one service are chosen', async () => {
     render(<Region />);
     const select = await country();
     expect(cont().disabled).toBe(true);
     await userEvent.selectOptions(select, 'United States');
+    expect(cont().disabled).toBe(true);
+    await userEvent.click(tile('Netflix'));
     expect(cont().disabled).toBe(false);
+    await userEvent.click(tile('Netflix'));
+    expect(cont().disabled).toBe(true);
 });
 
-it('defaults the country from the language', async () => {
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('en-GB');
+it('defaults the country from the time zone over the language', async () => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-US']);
+    zone.value = 'Europe/London';
     render(<Region />);
     expect((await country()).value).toBe('United Kingdom');
-    expect(cont().disabled).toBe(false);
+    expect(cont().disabled).toBe(true);
 });
 
-it('saves services all when none is picked, and goes to step 2', async () => {
+it('saves nothing when no service is picked', async () => {
     render(<Region />);
     await userEvent.selectOptions(await country(), 'United States');
     await userEvent.click(cont());
-    await vi.waitFor(() => expect(location.pathname).toBe('/setup/2'));
-    const s = await getSettings();
-    expect(s.region).toBe('US');
-    expect(s.services).toBe('all');
+    expect(location.pathname).toBe('/setup/1');
+    expect((await getSettings()).region).toBeNull();
 });
 
 it('saves the picked tiles and the region', async () => {
@@ -117,6 +127,7 @@ it('shows no tile pressed when the saved value is all', async () => {
     render(<Region />);
     await country();
     expect(screen.getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true')).toHaveLength(0);
+    expect(cont().disabled).toBe(true);
 });
 
 it('keeps only the services the new region has when the country changes', async () => {

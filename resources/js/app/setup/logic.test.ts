@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import type { Availability, Catalogue } from '../types';
+import { zoneCountry } from './zones';
 import {
     cleanServices,
     cleanTropes,
@@ -32,10 +33,36 @@ describe('regions', () => {
         ]);
     });
 
-    it('defaults from the language when the region exists', () => {
-        expect(defaultRegion(a, 'en-GB')).toBe('GB');
-        expect(defaultRegion(a, 'fr-FR')).toBeNull();
-        expect(defaultRegion(a, 'en')).toBeNull();
+    it('defaults from the time zone before the language', () => {
+        // An iPhone set to English (US) in the UK: the time zone says where they are.
+        expect(defaultRegion(a, { timeZone: 'Europe/London', languages: ['en-US'] })).toBe('GB');
+        expect(defaultRegion(a, { timeZone: 'America/New_York', languages: ['en-GB'] })).toBe('US');
+    });
+
+    it('falls back to the languages, in order, when the time zone gives no region', () => {
+        // Canada isn't in the fixture, so Toronto gives nothing and en-US wins.
+        expect(defaultRegion(a, { timeZone: 'America/Toronto', languages: ['en-US'] })).toBe('US');
+        expect(defaultRegion(a, { timeZone: 'Etc/UTC', languages: ['fr-FR', 'en-GB'] })).toBe('GB');
+        expect(defaultRegion(a, { timeZone: 'Not/AZone', languages: ['en-gb'] })).toBe('GB');
+        expect(defaultRegion(a, { languages: ['zh-Hant-US'] })).toBe('US');
+        expect(defaultRegion(a, { languages: ['not a tag', 'en-GB'] })).toBe('GB');
+    });
+
+    it('gives null with nothing to go on', () => {
+        expect(defaultRegion(a, { languages: ['fr-FR', 'en'] })).toBeNull();
+        expect(defaultRegion(a, { languages: [] })).toBeNull();
+    });
+});
+
+describe('zoneCountry', () => {
+    it('maps zones from zone.tab, plus the old names some browsers report', () => {
+        expect(zoneCountry('America/Toronto')).toBe('CA');
+        expect(zoneCountry('America/St_Johns')).toBe('CA');
+        expect(zoneCountry('America/Montreal')).toBe('CA');
+        expect(zoneCountry('Asia/Calcutta')).toBe('IN');
+        expect(zoneCountry('Europe/London')).toBe('GB');
+        expect(zoneCountry('Etc/UTC')).toBeNull();
+        expect(zoneCountry('toString')).toBeNull();
     });
 });
 

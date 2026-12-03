@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.8] - 2026-12-03
+
+### Changed
+
+- Require at least one streaming service in setup step 1. Continue stays disabled until a country and a service are chosen, and choosing no service no longer saves "all services".
+- Default the country in setup from the phone's time zone first, then from each preferred language. An iPhone set to English (US) in Canada now starts on Canada. Both are read on the phone only.
+
+### Fixed
+
+- Stop the services grid in setup step 1 from scrolling the page sideways on iPhone at large text sizes. Long service names now wrap, and the grid drops to one column when two don't fit.
+
 ## [0.0.7] - 2026-12-03
 
 ### Changed

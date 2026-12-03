@@ -118,8 +118,10 @@ The copy is exactly as drawn in `docs/design/screens/a1` to `a4`, except where n
 
 **A1, Region and services (#3)**
 - **Country select:** every region in availability's `regions`, sorted by name.
-  - The default is the region from `navigator.language` (for example `en-GB` gives `GB`) when availability has it. Otherwise no country is chosen.
-  - Continue stays disabled until a country is chosen.
+  - The default (0.0.8) is the time zone's country (`America/Toronto` gives `CA`), from a table built from tzdata's `zone.tab` by `scripts/build-zone-map.mjs`. If availability doesn't have that country, each of `navigator.languages` in order gives its region (`en-GB` gives `GB`). Otherwise no country is chosen.
+    - The time zone comes first because iOS reports the language setting, often `en-US`, whatever the phone's region. Streaming catalogues follow where the person is.
+    - Both are read on the phone. Nothing is sent, and the app doesn't ask for location.
+  - Continue stays disabled until a country and at least one service are chosen (0.0.8).
 - **Service grid, as the contract defines it** (`docs/api/app-catalogue-v1.md`, "regions"): the region's own `services` list, in its order, which WordPress curates as most-watched first.
   - "Show all services" adds every other entry in the top-level `services`, sorted by name. It's hidden when there are none.
   - The phone doesn't count shows to build the grid.
@@ -127,7 +129,7 @@ The copy is exactly as drawn in `docs/design/screens/a1` to `a4`, except where n
   - Changing the country keeps only the chosen services in the new region's own `services` list.
   - A pick made under "Show all services" is kept when the screen is opened again (it's still in the top-level `services`), and the "Show all" list opens to show it.
 - **Saving:**
-  - No service chosen saves `services: 'all'`.
+  - The screen saves the picked services. It never saves `services: 'all'` (0.0.8: a person must pick one). The store still accepts `'all'`, and a saved `'all'` opens with no tile pressed.
   - The info `Alert` is the exact text from #3.
 - **Attribution:** under the grid, availability's `attribution.text` as a link to `attribution.url`, in `small` type. The contract says TMDB and JustWatch require it wherever availability is shown. It's a link the person may follow, not a request the app makes.
 - **Country select** uses the design system's `Field` (`kind: 'select'`). `Field` takes region names, not codes, so the screen maps the chosen name back to its code; names are unique in `regions`.
