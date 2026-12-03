@@ -181,3 +181,31 @@ it('on reload keeps a saved rest-only service pressed with Show all open', async
     expect(tile('BBC iPlayer').getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
 });
+
+it('after setup is complete, the button says Save and goes home in place of this entry', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    render(<Region />);
+    await country();
+    await userEvent.click(tile('Hulu'));
+    const before = history.length;
+    const save = await screen.findByRole('button', { name: 'Save' });
+    await userEvent.click(save);
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    expect(history.length).toBe(before);
+    const s = await getSettings();
+    expect(s.region).toBe('US');
+    expect([...(s.services as string[])].sort()).toEqual(['hulu', 'netflix']);
+});
+
+it('shows the setup progress only while setup is unfinished', async () => {
+    render(<Region />);
+    await country();
+    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    cleanup();
+
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    render(<Region />);
+    await screen.findByRole('button', { name: 'Save' });
+    expect(screen.queryByText('Step 1 of 4')).toBeNull();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+});
