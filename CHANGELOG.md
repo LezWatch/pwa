@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.0.6] - 2026-12-02
 
 ### Added
 
@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add four setup steps (region, services, tropes, and safety and stars), with a restore-from-backup link on the first step and an install prompt for the home screen.
 - Add an offline service worker at `/sw.js`, so the app and the show list open with no signal, and an update prompt ("A new version is ready.") that reloads into the new version when asked.
 - Build the app's assets in a Node stage of the Docker images, and check in CI that the built files name no outside URL and that only `data.ts` makes requests.
+- Deploy `production` to the server automatically once CI passes, over an SSH key that can only start the deploy script. Each deploy backs up the database, checks the new version answers, and rolls back on its own if it doesn't. `docs/runbooks/deploy.md` covers the setup, deploying by hand and rolling back.
 
 ### Removed
 
