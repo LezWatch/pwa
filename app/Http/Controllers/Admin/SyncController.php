@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Admin\SyncHealth;
 use App\Catalogue\CatalogueSync;
 use App\Catalogue\RunSummary;
 use App\Catalogue\SyncAlreadyRunning;
@@ -32,8 +33,7 @@ class SyncController extends Controller
         return view('admin.dashboard', [
             'runs' => $runs,
             'failedOnly' => $failedOnly,
-            'lastSuccess' => SyncRun::where('status', SyncRun::STATUS_SUCCEEDED)->latest('started_at')->first(),
-            'lastFailure' => SyncRun::failedOrStalled()->latest('started_at')->first(),
+            'health' => SyncHealth::now(),
             'clearable' => SyncRun::clearable()->count(),
             // For the footer's issue link, whatever the filter shows.
             'newestRun' => SyncRun::latest('started_at')->first(),

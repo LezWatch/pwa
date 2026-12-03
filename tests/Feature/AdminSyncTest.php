@@ -152,14 +152,15 @@ class AdminSyncTest extends TestCase
         $this->assertSame(0, SyncRun::count());
     }
 
-    public function test_stalled_run_counts_as_the_last_failure(): void
+    public function test_stalled_run_is_the_newest_problem(): void
     {
         $this->run_(SyncRun::STATUS_FAILED, ['error' => 'old', 'started_at' => now()->subDays(3)]);
         $this->run_(SyncRun::STATUS_RUNNING, ['started_at' => now()->subHours(2)]);
 
         $this->signedInAs()->get($this->adminUrl())
             ->assertOk()
-            ->assertSeeInOrder(['Last failure', '2 hours ago', '(stalled)', 'Sync now']);
+            ->assertSee('data-health="stalled"', false)
+            ->assertSeeInOrder(['The newest sync stalled.', '2 hours ago']);
     }
 
     public function test_a_run_in_progress_is_not_a_failure(): void
@@ -168,7 +169,8 @@ class AdminSyncTest extends TestCase
 
         $this->signedInAs()->get($this->adminUrl())
             ->assertOk()
-            ->assertSeeInOrder(['Last failure', 'None', 'Sync now']);
+            ->assertSee('data-health="none"', false)
+            ->assertSee('A sync is running now.');
     }
 
     public function test_failed_filter_includes_stalled_runs(): void
