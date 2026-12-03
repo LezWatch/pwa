@@ -48,13 +48,13 @@ it('renders no empty lines', () => {
 });
 
 const chips: Chip[] = [
-    { key: 'a', icon: '✓', text: 'Law enforcement', name: 'Law enforcement, included, open filters' },
-    { key: 'b', icon: null, text: 'Hiding High', name: 'Hiding High, open filters' },
+    { key: 'a', icon: '✓', text: 'Law enforcement', name: 'Law enforcement, included, open filters', removeName: 'Remove Law enforcement', remove: { tropes: {} } },
+    { key: 'b', icon: null, text: 'Hiding High', name: 'Hiding High, open filters', removeName: 'Remove Hiding High', remove: { triggers: 'show-all' } },
 ];
 
 it('names chips accessibly and reports the clicked button', async () => {
     const onOpen = vi.fn();
-    render(<ChipRow chips={chips} onOpen={onOpen} />);
+    render(<ChipRow chips={chips} onOpen={onOpen} onRemove={vi.fn()} />);
     const group = screen.getByRole('group', { name: 'Active filters' });
     const chip = within(group).getByRole('button', { name: 'Law enforcement, included, open filters' });
     await userEvent.click(chip);
@@ -121,4 +121,13 @@ it('shows only the summary lines that have something in them', () => {
     expect(box.textContent).toBe('Hiding: C');
     rerender(<FilterSummary summary={{ include: [], hiding: [] }} />);
     expect(screen.queryByRole('region')).toBeNull();
+});
+
+it('a chip has a separate remove button that reports its change', async () => {
+    const onOpen = vi.fn();
+    const onRemove = vi.fn();
+    render(<ChipRow chips={chips} onOpen={onOpen} onRemove={onRemove} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Hiding High' }));
+    expect(onRemove).toHaveBeenCalledWith({ triggers: 'show-all' });
+    expect(onOpen).not.toHaveBeenCalled();
 });

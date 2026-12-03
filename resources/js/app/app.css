@@ -410,6 +410,22 @@ h2 {
     white-space: nowrap;
     cursor: pointer;
 }
+.lw-app-chipset {
+    display: inline-flex;
+    flex: none;
+}
+.lw-app-chip--label {
+    border-right: 0;
+    border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+    padding-right: 0.75rem;
+}
+.lw-app-chip--remove {
+    justify-content: center;
+    min-width: 2.75rem;
+    padding: 0;
+    border-left: 1px solid var(--pink);
+    border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
 .lw-app-chip--filters {
     background: var(--pink);
     color: var(--surface);

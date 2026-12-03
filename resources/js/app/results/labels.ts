@@ -8,6 +8,10 @@ export interface Chip {
     text: string;
     /** Accessible name. */
     name: string;
+    /** Accessible name of the remove button. */
+    removeName: string;
+    /** The settings change that takes this filter off. */
+    remove: Partial<Settings>;
 }
 
 export interface CardText {
@@ -72,23 +76,36 @@ export function chips(c: Catalogue, s: Settings): Chip[] {
     const out: Chip[] = [];
     const tropes = (choice: 'include' | 'exclude') => pickedTropes(c, s, choice);
 
+    const without = (id: string) => {
+        const rest = { ...s.tropes };
+        delete rest[Number(id)];
+        return { tropes: rest };
+    };
     for (const t of tropes('include')) {
-        out.push({ key: `trope-${t.id}`, icon: '✓', text: t.name, name: `${t.name}, included, open filters` });
+        out.push({
+            key: `trope-${t.id}`, icon: '✓', text: t.name, name: `${t.name}, included, open filters`,
+            removeName: `Remove ${t.name}`, remove: without(t.id),
+        });
     }
     for (const t of tropes('exclude')) {
-        out.push({ key: `trope-${t.id}`, icon: '✕', text: t.name, name: `${t.name}, excluded, open filters` });
+        out.push({
+            key: `trope-${t.id}`, icon: '✕', text: t.name, name: `${t.name}, excluded, open filters`,
+            removeName: `Remove ${t.name}`, remove: without(t.id),
+        });
     }
 
-    const plain = (key: string, text: string) => out.push({ key, icon: null, text, name: `${text}, open filters` });
+    const plain = (key: string, text: string, remove: Partial<Settings>) =>
+        out.push({ key, icon: null, text, name: `${text}, open filters`, removeName: `Remove ${text}`, remove });
     const trigger = TRIGGER_CHIP[s.triggers];
-    if (trigger) plain('triggers', trigger);
+    if (trigger) plain('triggers', trigger, { triggers: 'show-all' });
     if (s.starsOnly) {
         const picked = TIER_ORDER.filter((t) => s.starTiers.includes(t));
-        if (picked.length === 3) plain('stars', 'Starred only');
-        else if (picked.length === 0) plain('stars', 'No star picked');
-        else plain('stars', `${picked.map((t) => TIER_NAME[t]).join(' and ')} only`);
+        const off = { starsOnly: false };
+        if (picked.length === 3) plain('stars', 'Starred only', off);
+        else if (picked.length === 0) plain('stars', 'No star picked', off);
+        else plain('stars', `${picked.map((t) => TIER_NAME[t]).join(' and ')} only`, off);
     }
-    if (s.showAnti) plain('anti', 'Showing Black stars');
+    if (s.showAnti) plain('anti', 'Showing Black stars', { showAnti: false });
     return out;
 }
 

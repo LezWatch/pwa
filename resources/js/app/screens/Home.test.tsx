@@ -169,6 +169,18 @@ it('summarises the filters in words, and shows no summary when there are none', 
     expect(summary.textContent).toContain('Hiding: High warnings');
 });
 
+it('a chip\'s remove button drops that filter and the list updates', async () => {
+    const settings: Settings = { ...base, tropes: { 101: 'include' } };
+    await saveSettings(settings);
+    render(<Home settings={settings} />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Law enforcement' }));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /Law enforcement/ })).toBeNull());
+    expect((await getSettings()).tropes).toEqual({});
+    expect(dialog()).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-live')).toBe('polite');
+});
+
 it('a chip opens the sheet, and the back gesture closes it with focus back on the chip', async () => {
     const settings: Settings = { ...base, tropes: { 101: 'include' } };
     await saveSettings(settings);

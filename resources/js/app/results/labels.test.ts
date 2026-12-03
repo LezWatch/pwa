@@ -58,7 +58,7 @@ describe('chips', () => {
             tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'include' },
             triggers: 'hide-high', starsOnly: true, starTiers: ['bronze', 'gold'], showAnti: true,
         });
-        expect(chips(cat, s)).toEqual([
+        expect(chips(cat, s).map(({ remove, removeName, ...c }) => c)).toEqual([
             { key: 'trope-102', icon: '✓', text: 'Apple', name: 'Apple, included, open filters' },
             { key: 'trope-101', icon: '✓', text: 'Zebra', name: 'Zebra, included, open filters' },
             { key: 'trope-103', icon: '✕', text: 'Mango', name: 'Mango, excluded, open filters' },
@@ -122,6 +122,22 @@ describe('filterSummary', () => {
         expect(hiding('show-all')).toEqual([]);
         expect(hiding('hide-high')).toEqual(['High warnings']);
         expect(hiding('hide-any')).toEqual(['Any warning']);
+    });
+});
+
+describe('chip removal', () => {
+    it('each chip carries the change that removes it', () => {
+        const s = base({
+            tropes: { 101: 'include', 103: 'exclude' },
+            triggers: 'hide-any', starsOnly: true, showAnti: true,
+        });
+        const remove = Object.fromEntries(chips(cat, s).map((c) => [c.key, c.remove]));
+        expect(remove['trope-101']).toEqual({ tropes: { 103: 'exclude' } });
+        expect(remove['trope-103']).toEqual({ tropes: { 101: 'include' } });
+        expect(remove.triggers).toEqual({ triggers: 'show-all' });
+        expect(remove.stars).toEqual({ starsOnly: false });
+        expect(remove.anti).toEqual({ showAnti: false });
+        expect(chips(cat, s)[0].removeName).toBe('Remove Zebra');
     });
 });
 

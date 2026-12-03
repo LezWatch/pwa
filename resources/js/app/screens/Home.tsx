@@ -268,7 +268,11 @@ export function Home({ settings: initial }: { settings: Settings }) {
 
             {data ? (
                 <>
-                    <ChipRow chips={chips(data.catalogue, settings)} onOpen={openSheet} />
+                    <ChipRow
+                        chips={chips(data.catalogue, settings)}
+                        onOpen={openSheet}
+                        onRemove={(patch) => void save(saveSettings(patch), focusCount)}
+                    />
                     <FilterSummary summary={filterSummary(data.catalogue, settings)} />
                     <Switch
                         label="Hide shows where a queer character dies"
