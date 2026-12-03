@@ -52,6 +52,7 @@
             @csrf
             <button type="submit" class="btn-solid theme-primary"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Sync now</button>
         </form>
+        <button type="button" class="btn-outline theme-danger" data-bs-toggle="dialog" data-bs-target="#clear-log" @disabled($clearable === 0)><i class="bi bi-trash" aria-hidden="true"></i> Clear log</button>
         @if ($failedOnly)
             <a href="{{ route('admin.dashboard') }}">Show all runs</a>
         @else
@@ -95,4 +96,21 @@
             </table>
         </div>
     @endif
+
+    {{-- Bootstrap 6's dialog, a native <dialog>; admin.ts's data API opens it. --}}
+    <dialog class="dialog" id="clear-log" aria-labelledby="clear-log-title">
+        <div class="dialog-header">
+            <h2 class="dialog-title fs-5" id="clear-log-title">Clear the sync log?</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+        </div>
+        <div class="dialog-body">
+            <p>This deletes {{ number_format($clearable) }} {{ Str::plural('run', $clearable) }} and can't be undone.</p>
+            <p class="mb-0">The newest successful run stays, so "Last success" isn't emptied. So do runs still in progress.</p>
+        </div>
+        <form class="dialog-footer m-0" method="post" action="{{ route('admin.clear') }}">
+            @csrf
+            <button type="button" class="btn-text" data-bs-dismiss="dialog">Cancel</button>
+            <button type="submit" class="btn-solid theme-danger"><i class="bi bi-trash" aria-hidden="true"></i> Clear log</button>
+        </form>
+    </dialog>
 @endsection
