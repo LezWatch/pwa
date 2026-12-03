@@ -102,8 +102,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    checkout (`chown -R lwtv-deploy: <checkout>`).
 
    Either way, membership of `docker` is effectively root on the box. The forced command
-   is what keeps the key from using it. So don't give this user a password login or any
-   other key that isn't forced.
+   is what keeps the deploy key from using it. The forced command applies only to the
+   deploy key's line in `authorized_keys`, so your own key still logs in as usual. If
+   you use your own user, which already has `sudo`, joining `docker` changes little. If
+   you use a dedicated user, give it no password login and no other key without a
+   forced command.
 
    **Add the user to `docker`.** Docker commands talk to the Docker service through
    `/var/run/docker.sock`. Only root and the `docker` group can use that socket, which is
@@ -219,7 +222,8 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    ```
 
    `restrict` turns off port, agent and X11 forwarding and the terminal. Keep the
-   private half, `lwtv-pwa-deploy`, until GitHub has it (below).
+   private half, `lwtv-pwa-deploy`. It becomes the `DEPLOY_SSH_KEY` secret in GitHub
+   (below), and you delete it after that.
 
 6. **Get the host key line** that GitHub will pin:
 
@@ -296,20 +300,47 @@ any of this is missing, the job fails at its first SSH step, and the server is u
 
 ### In GitHub
 
-In **Settings → Environments → New environment**, create **`production`**:
+In **Settings → Environments → New environment**, create **`production`**. Everything
+below goes on that environment, not under the repo's **Secrets and variables → Actions**.
 
-* **Deployment branches and tags:** "Selected branches", with only `production`.
-* **Required reviewers:** none. The merge after `human-reviewed` is the approval.
-* **Environment secret:** `DEPLOY_SSH_KEY`, the whole private key file
-  `lwtv-pwa-deploy`.
-* **Environment variables:**
+1. **Deployment branches and tags:** choose "Selected branches and tags" and add
+   `production`. Without this, a workflow on any branch, even one nobody has
+   reviewed, can name the environment and read the key.
+2. **Required reviewers:** none. The merge after `human-reviewed` is the approval.
+3. **Environment secrets → Add environment secret:** exactly one.
 
-  | Name | Value |
-  |---|---|
-  | `DEPLOY_HOST` | the server's hostname |
-  | `DEPLOY_USER` | the deploy user |
-  | `DEPLOY_PORT` | the SSH port (`22` if unset) |
-  | `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from step 6 |
+   | Name | Value |
+   |---|---|
+   | `DEPLOY_SSH_KEY` | the whole private key file `lwtv-pwa-deploy` from step 5, from `-----BEGIN OPENSSH PRIVATE KEY-----` to `-----END OPENSSH PRIVATE KEY-----` |
+
+4. **Environment variables → Add environment variable:** these four. They're
+   variables, not secrets. None of them is secret, and the workflow reads them only as
+   variables (`vars.DEPLOY_HOST` and so on), so a secret with the same name is never
+   seen. The deploy then stops with "isn't set on the production environment".
+
+   | Name | Value |
+   |---|---|
+   | `DEPLOY_HOST` | the server's hostname |
+   | `DEPLOY_USER` | the deploy user (the login name; the checkout path lives only in `authorized_keys`) |
+   | `DEPLOY_PORT` | the SSH port (`22` if unset) |
+   | `DEPLOY_KNOWN_HOSTS` | the `ssh-keyscan` line from step 6 |
+
+To check the setup from your own machine (it shows names, never the secret's value):
+
+```bash
+gh api repos/LezWatch/pwa/environments/production --jq .deployment_branch_policy
+```
+
+```bash
+gh api repos/LezWatch/pwa/environments/production/secrets --jq '[.secrets[].name]'
+```
+
+```bash
+gh api repos/LezWatch/pwa/environments/production/variables --jq '[.variables[].name]'
+```
+
+You want a branch policy that isn't `null`, `["DEPLOY_SSH_KEY"]`, and the four
+variable names.
 
 ### Test the key, then delete the local copy
 
