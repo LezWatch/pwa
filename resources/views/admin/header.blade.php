@@ -1,7 +1,7 @@
 <header class="navbar bg-1 border-bottom">
 	<div class="container admin-main d-flex flex-wrap align-items-center justify-content-between gap-5">
 		<span class="navbar-brand d-flex align-items-center gap-4">
-			<img src="/icons/icon-maskable-512.png" width="50" height="50" alt="">
+			<img src="/icons/lwtv-toaster.svg" width="50" height="50" alt="">
 			<strong>{{ config('app.name') }} admin</strong>
 		</span>
 		<div class="d-flex flex-wrap align-items-center gap-5">
