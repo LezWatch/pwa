@@ -88,7 +88,7 @@ describe('cardText', () => {
     });
     it('handles gaps', () => {
         expect(cardText(r({}, ['max']), cat, av, base())).toEqual({
-            meta: '', trope: '', service: 'Max', star: null, starLabel: 'No star', score: null, warning: 'No warning listed',
+            meta: '', trope: '', service: 'Max', star: null, starLabel: '', score: null, warning: 'No warning listed',
         });
         expect(cardText(r({ year_start: 2001, trigger: 'med', star: 'anti' }, ['max']), cat, av, base())).toMatchObject({
             meta: '2001', service: 'Max', star: 'anti', starLabel: 'Black star', warning: 'Medium warning',

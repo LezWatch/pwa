@@ -29,8 +29,12 @@ it('shows the score out of 100', () => {
     expect(card.textContent).toContain('84 / 100');
     expect(card.textContent).toContain('Low warning');
     expect(card.textContent).toContain('Period drama');
-    expect(card.textContent).toContain('Netflix · Gold star');
-    expect(card.querySelector('svg.lw-app-star--gold')?.getAttribute('aria-hidden')).toBe('true');
+    expect(card.textContent).toContain('Netflix');
+    // The tier is the icon alone: its name is for screen readers, and no word is written out.
+    expect(within(card).getByRole('img', { name: 'Gold star' }).classList.contains('lw-app-star--gold')).toBe(true);
+    const line = Array.from(card.querySelectorAll('p')).find((p) => p.textContent?.includes('Netflix')) as HTMLElement;
+    line.querySelector('svg')?.remove();
+    expect(line.textContent).toBe('Netflix · ');
     const meter = within(card).getByRole('meter');
     expect(meter.getAttribute('aria-valuenow')).toBe('84');
 });
@@ -136,9 +140,10 @@ it('a chip has a separate remove button that reports its change', async () => {
     expect(onOpen).not.toHaveBeenCalled();
 });
 
-it('shows no star icon for a show without a star, only the words', () => {
-    render(<ShowCard title="Plain" text={{ ...text(50), star: null, starLabel: 'No star' }} />);
+it('shows no star and no dot for a show without a star', () => {
+    render(<ShowCard title="Plain" text={{ ...text(50), star: null, starLabel: '' }} />);
     const card = cardOf('Plain');
-    expect(card.querySelector('.lw-app-star')).toBeNull();
-    expect(card.textContent).toContain('Netflix · No star');
+    expect(within(card).queryByRole('img')).toBeNull();
+    const service = Array.from(card.querySelectorAll('p')).find((p) => p.textContent?.includes('Netflix'));
+    expect(service?.textContent).toBe('Netflix');
 });

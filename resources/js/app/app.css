@@ -407,18 +407,17 @@ h2 {
     vertical-align: -0.125em;
     /* A thin dark edge keeps the pale tiers visible on the white card. */
     stroke: var(--ink);
-    stroke-width: 0.5px;
+    stroke-width: 0.75px;
     paint-order: stroke;
 }
-/* The design system has no tier colors, so these are the app's own. */
 .lw-app-star--gold {
-    color: #e0a800;
+    color: var(--lwtv-gold);
 }
 .lw-app-star--silver {
-    color: #a7b0b8;
+    color: var(--lwtv-silver);
 }
 .lw-app-star--bronze {
-    color: #b8692b;
+    color: var(--lwtv-bronze);
 }
 .lw-app-star--anti {
     color: var(--ink);

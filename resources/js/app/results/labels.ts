@@ -20,7 +20,7 @@ export interface CardText {
     trope: string;
     /** The first service and how many more, like "Netflix +1". */
     service: string;
-    /** The star tier, for its icon. The words are in `starLabel`. */
+    /** The star tier, shown as an icon. `starLabel` is its accessible name, empty with no star. */
     star: Star | null;
     starLabel: string;
     score: number | null;
@@ -141,7 +141,7 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
         trope: cardTrope(show, c, s),
         service: `${first}${more}`,
         star: show.star,
-        starLabel: show.star ? STAR_TEXT[show.star] : 'No star',
+        starLabel: show.star ? STAR_TEXT[show.star] : '',
         score: show.lwtv_score,
         warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
     };
