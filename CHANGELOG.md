@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.0.10] - 2026-12-03
+
+### Added
+
+- Add a Settings tab to the bottom nav, at `/settings`, which also opens offline. It shows your region and services, and Region opened from there returns to Settings on Save.
+- Export an encrypted backup from Settings with a passphrase, and restore one on this device. Restoring asks first before it replaces a different rating key.
+- Add "Delete my data" to Settings. It removes your filters, watched list and ratings from this device after a confirmation, then starts setup again.
+- Show the app version in a plum footer on every staff admin page, with an "Open an issue" link that fills in the version, the page and the newest sync run. The link never includes the admin path or the signed-in email.
+- Let staff accept a sync that was refused for shrinking the catalogue, once, from the admin dashboard, after a confirmation that states the numbers. Each forced sync is logged with who ran it.
+
+### Changed
+
+- Redesign the admin sync dashboard around the app's health: a status box (all good, needs a look, stalled, or no syncs yet), tiles for the shows served and the last stored catalogue and availability, a 7-day strip of runs, and a run log that says what each run did and how long it took.
+- Explain a sync refused for shrinking in plain words, with the numbers, such as "The new catalogue has 1,180 shows, down from 2,266."
+- Mark the current bottom nav item with a bar as well as its color.
+
+### Fixed
+
+- Show Save mode, not "Step 1 of 4", when Region is opened offline after setup.
+- Stop a tab from getting back a rating key that a wipe in another tab has destroyed.
+
 ## [0.0.9] - 2026-12-03
 
 ### Added
