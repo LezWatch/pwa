@@ -12,18 +12,22 @@ afterEach(cleanup);
 
 const cardOf = (title: string) => screen.getByText(title).closest('article') as HTMLElement;
 
-const text = (score: string | null): CardText => ({
+const text = (score: number | null): CardText => ({
     meta: '2021 · Drama',
+    trope: 'Period drama',
     serviceStar: 'Netflix · Gold star',
     score,
     warning: 'Low warning',
 });
 
 it('shows the score out of 100', () => {
-    render(<ShowCard title="The Lantern Years" text={text('84')} />);
+    render(<ShowCard title="The Lantern Years" text={text(84)} />);
     const card = cardOf('The Lantern Years');
     expect(card.textContent).toContain('84 / 100');
     expect(card.textContent).toContain('Low warning');
+    expect(card.textContent).toContain('Period drama');
+    const meter = within(card).getByRole('meter');
+    expect(meter.getAttribute('aria-valuenow')).toBe('84');
 });
 
 it('shows N/A when there is no score', () => {
@@ -31,14 +35,15 @@ it('shows N/A when there is no score', () => {
     const card = cardOf('Harbor Street');
     expect(card.textContent).toContain('N/A');
     expect(card.textContent).not.toContain('/ 100');
+    expect(within(card).queryByRole('meter')).toBeNull();
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard title="Untitled" text={{ meta: '', serviceStar: '', score: '84', warning: '' }} />);
+    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', serviceStar: '', score: 84, warning: '' }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
-    expect(lines).toHaveLength(1);
-    expect(lines[0].textContent).toBe('84 / 100');
+    expect(lines).toHaveLength(0);
+    expect(card.textContent).toContain('84 / 100');
 });
 
 const chips: Chip[] = [

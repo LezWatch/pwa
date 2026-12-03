@@ -302,7 +302,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
                                             <ShowCard
                                                 key={r.show.id}
                                                 title={r.show.title}
-                                                text={cardText(r, data.catalogue, data.availability)}
+                                                text={cardText(r, data.catalogue, data.availability, settings)}
                                             />
                                         ))}
                                     </div>
