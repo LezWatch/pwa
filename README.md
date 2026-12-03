@@ -71,11 +71,26 @@ before the first `npm run build`, and again whenever `composer.json` or
 straight away, and `docker compose logs app` says `vendor/autoload.php is
 missing`.
 
-The old Vite build is now `npm run build:assets`. Nothing uses it yet.
+The app itself is React and TypeScript, built by Vite from `resources/js/app/`.
+`/` serves its shell page, which loads `public/build`. The images build those
+files in a Node stage, but the override mounts your checkout over them, and
+`public/build` is git-ignored. So locally, run `npm run build:assets` on the host
+(Node 22) before the first `npm run build`, and again after changing anything in
+`resources/js/`. If you skip it, `/`, `@vite` and `/sw.js` fail because
+`public/build/manifest.json` is missing. Only the server path (`-f compose.yaml`)
+gets the image's build with no host step.
+
+For work on the app, run `npm run dev` (the Vite dev server) next to the stack.
+`node scripts/check-built-urls.mjs` checks the built files: they must name no
+outside URL, and only `resources/js/app/data.ts` may make requests.
 
 ## Run on a server
 
 No PHP is needed on the host; everything runs in the containers.
+
+These steps are the first install. After that, merges into `production` deploy
+themselves, and [docs/runbooks/deploy.md](docs/runbooks/deploy.md) covers the
+setup, deploying or rolling back by hand, and what to do when a deploy fails.
 
 1. Copy `.env.example` to `.env` and keep its production defaults:
    `APP_ENV=production`, `APP_DEBUG=false`,
@@ -115,6 +130,9 @@ scheme, so Laravel sees the real IP and knows the request was HTTPS:
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $scheme;
 ```
+
+The whole server block, with certbot for TLS, is in `docs/runbooks/deploy.md`
+(setup step 8).
 
 Laravel believes those headers only from private addresses (Docker's bridge
 gateway), never from the public internet. `TRUSTED_PROXIES` in `.env` narrows
@@ -287,7 +305,9 @@ If you change one, change the other.
 
 The on-device store in `resources/js/store/` is TypeScript, tested with Vitest
 against `fake-indexeddb`. Run `npm test` and `npm run typecheck` on the host
-(Node 22), not in a container.
+(Node 22), not in a container. CI also builds the assets and runs
+`node scripts/check-built-urls.mjs` over them. The app's offline service worker
+is described in [docs/runbooks/service-worker.md](docs/runbooks/service-worker.md).
 
 ## Pull request checks
 

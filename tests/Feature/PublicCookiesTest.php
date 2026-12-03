@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Catalogue\CatalogueSync;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesCatalogueSource;
 use Tests\TestCase;
@@ -20,6 +21,8 @@ class PublicCookiesTest extends TestCase
     {
         parent::setUp();
 
+        $this->withoutVite();
+
         // The API routes answer 503 until a sync has stored something.
         $this->fakeSource();
         app(CatalogueSync::class)->run('cli');
@@ -29,6 +32,7 @@ class PublicCookiesTest extends TestCase
     {
         return [
             'home' => ['/'],
+            'setup' => ['/setup/1'],
             'api' => ['/api/shows'],
             'availability' => ['/api/availability'],
             'health' => ['/up'],
@@ -55,6 +59,26 @@ class PublicCookiesTest extends TestCase
             fn ($c) => $c->getName(),
             $this->get($url)->headers->getCookies(),
         ));
+    }
+
+    public function test_service_worker_sets_no_cookies(): void
+    {
+        // A throwaway public folder with a build, so the real public/build is never touched.
+        $public = sys_get_temp_dir().'/lwtv-cookies-test-'.bin2hex(random_bytes(6));
+        File::ensureDirectoryExists($public.'/build');
+        File::put($public.'/build/manifest.json', json_encode(['resources/js/app/main.tsx' => ['file' => 'assets/main.js']]));
+        $this->app->usePublicPath($public);
+
+        try {
+            $first = $this->get('/sw.js')->assertOk();
+            $this->get('/secret-door/login')->assertOk();
+            $after = $this->get('/sw.js')->assertOk();
+
+            $this->assertSame([], $first->headers->getCookies());
+            $this->assertSame([], $after->headers->getCookies());
+        } finally {
+            File::deleteDirectory($public);
+        }
     }
 
     public function test_home_works_without_an_app_key(): void

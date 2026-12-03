@@ -1,0 +1,69 @@
+import type { Settings } from '../../store';
+import type { Availability, Catalogue } from '../types';
+
+const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name);
+
+export function regionOptions(a: Availability): Array<{ code: string; name: string }> {
+    return Object.entries(a.regions)
+        .map(([code, r]) => ({ code, name: r.name }))
+        .sort(byName);
+}
+
+/** `en-GB` gives `GB` when availability has that region; otherwise null. */
+export function defaultRegion(a: Availability, language: string): string | null {
+    const part = language.split('-')[1];
+    if (!part) return null;
+    const code = part.toUpperCase();
+    return Object.prototype.hasOwnProperty.call(a.regions, code) ? code : null;
+}
+
+/** The region's own list in its order, then every other top-level service by name. */
+export function serviceGrid(a: Availability, region: string): { grid: string[]; rest: string[] } {
+    const grid = (a.regions[region]?.services ?? []).filter((slug) => slug in a.services);
+    const rest = Object.entries(a.services)
+        .filter(([slug]) => !grid.includes(slug))
+        .map(([slug, s]) => ({ slug, name: s.name }))
+        .sort(byName)
+        .map((s) => s.slug);
+    return { grid, rest };
+}
+
+/** The first character, or two when it would repeat an earlier mark: first plus `+`, else the second letter. */
+export function letterMarks(names: string[]): string[] {
+    const marks: string[] = [];
+    for (const name of names) {
+        const chars = Array.from(name);
+        let mark = chars[0] ?? '';
+        if (marks.includes(mark)) {
+            mark += name.endsWith('+') ? '+' : (chars[1] ?? '');
+        }
+        marks.push(mark);
+    }
+    return marks;
+}
+
+export function tropeList(c: Catalogue): Array<{ id: number; name: string }> {
+    return Object.entries(c.terms.tropes)
+        .map(([id, t]) => ({ id: Number(id), name: t.name }))
+        .sort(byName);
+}
+
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+export function matchesSearch(name: string, query: string): boolean {
+    return fold(name).includes(fold(query.trim()));
+}
+
+export function cleanTropes(saved: Settings['tropes'], c: Catalogue): Settings['tropes'] {
+    const out: Settings['tropes'] = {};
+    for (const [id, choice] of Object.entries(saved)) {
+        if (id in c.terms.tropes) out[Number(id)] = choice;
+    }
+    return out;
+}
+
+/** Saved services the data still has; none when the region is gone or the saved value is 'all'. */
+export function cleanServices(saved: Settings['services'], a: Availability, region: string | null): string[] {
+    if (saved === 'all' || region === null || !(region in a.regions)) return [];
+    return saved.filter((slug) => slug in a.services);
+}

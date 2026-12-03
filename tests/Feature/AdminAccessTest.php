@@ -222,6 +222,8 @@ class AdminAccessTest extends TestCase
 
     public function test_public_pages_do_not_set_admin_cookie(): void
     {
+        $this->withoutVite();
+
         // An admin request first, so leaked session config would show up below.
         $this->get($this->adminUrl('login'));
 
