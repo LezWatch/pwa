@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- On the Home cards, put the score number above a full-width bar, so "95 / 100" is no longer cut off on a phone. The show screen keeps the score on one row.
 - Back from a show returns to the list with the same number of shows loaded, the same scroll position, and focus on the card you opened.
 
 ## [0.0.10] - 2026-12-03

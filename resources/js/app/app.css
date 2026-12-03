@@ -392,6 +392,33 @@ h2 {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
 }
+/*
+ * The score meter in a half-width card. The design system lays it out in one row
+ * (label, a bar of at least 80px, number), which needs about 164px; a card at 390px
+ * has about 141px, so the number was clipped. Here the label and number share the
+ * top row and the bar takes the full width below. The show screen keeps the one row.
+ */
+.lw-card .lw-score {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0.375rem;
+    margin: 0.5rem 0;
+}
+.lw-card .lw-score__label {
+    grid-row: 1;
+}
+.lw-card .lw-score__num {
+    grid-row: 1;
+    grid-column: 2;
+}
+.lw-card .lw-score__track {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    height: 0.75rem;
+}
+.lw-card .lw-score__na {
+    grid-column: 2;
+    text-align: right;
+}
 .lw-app-card__line {
     margin: 0.25rem 0;
     color: var(--ink);
