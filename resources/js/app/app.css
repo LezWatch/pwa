@@ -384,6 +384,24 @@ h2 {
     font: var(--text-small);
     overflow-wrap: anywhere;
 }
+/* The meter is a three-column row; two cards across leave it too little room. Label and number
+   share the first line and the bar runs under them. */
+.lw-app-cards .lw-score {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+}
+.lw-app-cards .lw-score__label {
+    grid-area: 1 / 1;
+}
+.lw-app-cards .lw-score__num {
+    grid-area: 1 / 2;
+}
+.lw-app-cards .lw-score__track {
+    grid-area: 2 / 1 / 3 / 3;
+}
+.lw-app-cards .lw-score__na {
+    grid-area: 1 / 2;
+}
 .lw-app-card__score {
     font: var(--text-heading-lg);
 }
