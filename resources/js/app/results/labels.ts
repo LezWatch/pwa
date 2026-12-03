@@ -12,8 +12,10 @@ export interface Chip {
 
 export interface CardText {
     meta: string;
+    /** One trope: the first the person included, else the first by name. Empty when there is none. */
+    trope: string;
     serviceStar: string;
-    score: string | null;
+    score: number | null;
     warning: string;
 }
 
@@ -68,7 +70,17 @@ export function chips(c: Catalogue, s: Settings): Chip[] {
 const STAR_TEXT = { gold: 'Gold star', silver: 'Silver star', bronze: 'Bronze star', anti: 'Black star' } as const;
 const WARNING_TEXT = { low: 'Low warning', med: 'Medium warning', high: 'High warning' } as const;
 
-export function cardText(r: Result, c: Catalogue, a: Availability): CardText {
+/** The trope a card shows: one the person included if the show has it, else the first by name. */
+function cardTrope(show: Result['show'], c: Catalogue, s: Settings): string {
+    const known = show.tropes
+        .filter((id) => String(id) in c.terms.tropes)
+        .map((id) => ({ id, name: c.terms.tropes[String(id)].name }))
+        .sort((x, y) => byName.compare(x.name, y.name));
+    const included = known.find((t) => s.tropes[t.id] === 'include');
+    return (included ?? known[0])?.name ?? '';
+}
+
+export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings): CardText {
     const { show, services } = r;
     const format = show.formats.length > 0 ? c.terms.formats[show.formats[0]]?.name : undefined;
     const meta = [show.year_start === null ? null : String(show.year_start), format ?? null]
@@ -81,8 +93,9 @@ export function cardText(r: Result, c: Catalogue, a: Availability): CardText {
 
     return {
         meta,
+        trope: cardTrope(show, c, s),
         serviceStar: `${first}${more} · ${star}`,
-        score: show.lwtv_score === null ? null : String(show.lwtv_score),
+        score: show.lwtv_score,
         warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
     };
 }

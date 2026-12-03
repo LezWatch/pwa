@@ -1,4 +1,4 @@
-import { Card } from '../design';
+import { Card, ScoreMeter } from '../design';
 import type { CardText } from './labels';
 
 export function ShowCard({ title, text }: { title: string; text: CardText }) {
@@ -6,17 +6,9 @@ export function ShowCard({ title, text }: { title: string; text: CardText }) {
     return (
         <Card title={title}>
             {line(text.meta)}
+            {line(text.trope)}
             {line(text.serviceStar)}
-            <p className="lw-app-card__line">
-                {text.score === null ? (
-                    <span className="lw-app-card__score">N/A</span>
-                ) : (
-                    <>
-                        <span className="lw-app-card__score">{text.score}</span>{' '}
-                        / 100
-                    </>
-                )}
-            </p>
+            <ScoreMeter score={text.score} />
             {line(text.warning)}
         </Card>
     );

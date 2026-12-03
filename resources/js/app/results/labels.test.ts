@@ -82,23 +82,38 @@ describe('chips', () => {
 describe('cardText', () => {
     const r = (o: Partial<Show>, services: string[]) => ({ show: show(o), services });
     it('builds every line', () => {
-        expect(cardText(r({ year_start: 2019, formats: [7], star: 'gold', lwtv_score: 88, trigger: 'low' }, ['netflix', 'max']), cat, av)).toEqual({
-            meta: '2019 · TV Show', serviceStar: 'Netflix +1 · Gold star', score: '88', warning: 'Low warning',
+        expect(cardText(r({ year_start: 2019, formats: [7], star: 'gold', lwtv_score: 88, trigger: 'low' }, ['netflix', 'max']), cat, av, base())).toEqual({
+            meta: '2019 · TV Show', trope: '', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning',
         });
     });
     it('handles gaps', () => {
-        expect(cardText(r({}, ['max']), cat, av)).toEqual({
-            meta: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed',
+        expect(cardText(r({}, ['max']), cat, av, base())).toEqual({
+            meta: '', trope: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed',
         });
-        expect(cardText(r({ year_start: 2001, trigger: 'med', star: 'anti' }, ['max']), cat, av)).toMatchObject({
+        expect(cardText(r({ year_start: 2001, trigger: 'med', star: 'anti' }, ['max']), cat, av, base())).toMatchObject({
             meta: '2001', serviceStar: 'Max · Black star', warning: 'Medium warning',
         });
-        expect(cardText(r({ formats: [7], trigger: 'high', star: 'silver' }, ['max']), cat, av)).toMatchObject({
+        expect(cardText(r({ formats: [7], trigger: 'high', star: 'silver' }, ['max']), cat, av, base())).toMatchObject({
             meta: 'TV Show', serviceStar: 'Max · Silver star', warning: 'High warning',
         });
-        expect(cardText(r({ star: 'bronze', formats: [99] }, ['x']), cat, av)).toMatchObject({
+        expect(cardText(r({ star: 'bronze', formats: [99] }, ['x']), cat, av, base())).toMatchObject({
             meta: '', serviceStar: 'x · Bronze star',
         });
+    });
+});
+
+describe('card trope', () => {
+    const trope = (tropes: number[], s: Settings = base()) =>
+        cardText({ show: show({ tropes }), services: ['max'] }, cat, av, s).trope;
+    it('shows the first trope by name', () => {
+        expect(trope([101, 102, 103])).toBe('Apple');
+    });
+    it('prefers a trope the person included', () => {
+        expect(trope([101, 102, 103], base({ tropes: { 103: 'include' } }))).toBe('Mango');
+    });
+    it('ignores an exclude, and tropes the catalogue no longer has', () => {
+        expect(trope([999, 101], base({ tropes: { 101: 'exclude' } }))).toBe('Zebra');
+        expect(trope([999])).toBe('');
     });
 });
 
