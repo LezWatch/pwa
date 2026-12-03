@@ -94,6 +94,34 @@ class SyncRun extends Model
     }
 
     /**
+     * What a forceable refusal saw, in words, for the dashboard's force dialog:
+     * "The new catalogue has 1,180 shows, down from 2,266." Matches the three
+     * refusals CatalogueSync writes; null when this run isn't forceable.
+     */
+    public function refusal(): ?string
+    {
+        if (! $this->isForceable()) {
+            return null;
+        }
+
+        $error = (string) $this->error;
+        $n = fn (string $count) => number_format((int) $count);
+
+        if (preg_match('/catalogue has (\d+) shows, down from (\d+)/', $error, $m)) {
+            return "The new catalogue has {$n($m[1])} shows, down from {$n($m[2])}.";
+        }
+        if (preg_match('/availability lists (\d+) shows the catalogue lacks, of (\d+)/', $error, $m)) {
+            return "The new availability file lists {$n($m[2])} shows, and {$n($m[1])} of them aren't in the catalogue.";
+        }
+        if (str_contains($error, 'availability has no shows')) {
+            return 'The new availability file has no shows.';
+        }
+
+        // A refusal worded some other way: show it as recorded.
+        return $error;
+    }
+
+    /**
      * What the run did, in a few words, for the dashboard's log. Null for a failure:
      * its badge already says "Failed", and its error says what happened.
      */

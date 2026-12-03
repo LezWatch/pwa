@@ -57,7 +57,8 @@
                         {{ $next }}
                     </p>
                     @if ($health->latest->isForceable())
-                        <p class="mt-3 mb-0">Every scheduled sync will be refused the same way. If the drop is real, run <code>php artisan lwtv:sync --force</code> on the server to accept it once.</p>
+                        <p class="mt-3 mb-0">Every scheduled sync will be refused the same way. If the drop is real, accept it once here, or run <code>php artisan lwtv:sync --force</code> on the server.</p>
+                        <button type="button" class="btn-outline theme-danger mt-3" data-bs-toggle="dialog" data-bs-target="#force-sync"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Accept the drop once…</button>
                     @endif
                 </div>
                 @break
@@ -189,4 +190,23 @@
             <button type="submit" class="btn-solid theme-danger"><i class="bi bi-trash" aria-hidden="true"></i> Clear log</button>
         </form>
     </dialog>
+
+    @if ($health->state === 'failing' && $health->latest->isForceable())
+        <dialog class="dialog" id="force-sync" aria-labelledby="force-sync-title">
+            <div class="dialog-header">
+                <h2 class="dialog-title fs-5" id="force-sync-title">Accept the drop once?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="Close"></button>
+            </div>
+            <div class="dialog-body">
+                <p>{{ $health->latest->refusal() }}</p>
+                <p>This syncs now and skips the shrink guard for this one run, so the app will serve what lezwatchtv.com sends, smaller or not. Later syncs are guarded again.</p>
+                <p class="mb-0">Only do this if you know the drop is real, such as shows removed on purpose.</p>
+            </div>
+            <form class="dialog-footer m-0" method="post" action="{{ route('admin.force') }}">
+                @csrf
+                <button type="button" class="btn-text" data-bs-dismiss="dialog">Cancel</button>
+                <button type="submit" class="btn-solid theme-danger"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> Accept and sync</button>
+            </form>
+        </dialog>
+    @endif
 @endsection

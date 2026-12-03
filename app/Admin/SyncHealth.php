@@ -44,7 +44,7 @@ final class SyncHealth
 
     public static function now(): self
     {
-        $latest = self::withOutcome(SyncRun::query())->orderByDesc('started_at')->orderByDesc('id')->first();
+        $latest = self::latestWithOutcome();
 
         $state = match (true) {
             $latest === null => self::NONE,
@@ -80,6 +80,12 @@ final class SyncHealth
         $count = fn (string $status) => $this->week->filter(fn (SyncRun $run) => $run->displayStatus() === $status)->count();
 
         return sprintf('%d succeeded, %d failed, %d stalled', $count(SyncRun::STATUS_SUCCEEDED), $count(SyncRun::STATUS_FAILED), $count('stalled'));
+    }
+
+    /** The run health comes from: the newest one that has finished or stalled. */
+    public static function latestWithOutcome(): ?SyncRun
+    {
+        return self::withOutcome(SyncRun::query())->orderByDesc('started_at')->orderByDesc('id')->first();
     }
 
     /** Finished runs and stalled ones: everything but a run still going. */

@@ -66,6 +66,8 @@ class AdminDashboardTest extends TestCase
         $this->assertStringContainsString('Serving the last good copy', $html);
         $this->assertStringContainsString('Last success', $html);
         $this->assertStringNotContainsString('--force', $html);
+        $this->assertStringNotContainsString('id="force-sync"', $html);
+        $this->assertStringNotContainsString('Accept the drop once', $html);
     }
 
     public function test_a_refusal_that_force_accepts_shows_the_command(): void
@@ -169,5 +171,40 @@ class AdminDashboardTest extends TestCase
 
         $html = $this->signedInAs()->get($this->adminUrl().'?failed=1')->assertOk()->getContent();
         $this->assertMatchesRegularExpression('#<a[^>]+aria-current="page"[^>]*>Failed and stalled</a>#', $html);
+    }
+
+    public function test_a_refusal_that_force_accepts_offers_the_button_with_its_numbers(): void
+    {
+        $this->run_(SyncRun::STATUS_FAILED, '2026-12-03 18:00', [
+            'error' => 'catalogue has 1180 shows, down from 2266; run lwtv:sync --force to accept it',
+        ]);
+
+        $html = $this->dashboard();
+
+        $this->assertStringContainsString('data-bs-target="#force-sync"', $html);
+        $this->assertStringContainsString('<dialog class="dialog" id="force-sync"', $html);
+        $this->assertStringContainsString('action="'.url($this->adminUrl('force')).'"', $html);
+        $this->assertStringContainsString('The new catalogue has 1,180 shows, down from 2,266.', $html);
+        $this->assertStringContainsString('skips the shrink guard for this one run', $html);
+    }
+
+    public function test_an_availability_refusal_states_its_numbers(): void
+    {
+        $this->run_(SyncRun::STATUS_FAILED, '2026-12-03 18:00', [
+            'error' => 'availability lists 1200 shows the catalogue lacks, of 2266; run lwtv:sync --force to accept it',
+        ]);
+
+        $this->assertStringContainsString("The new availability file lists 2,266 shows, and 1,200 of them aren't in the catalogue.", html_entity_decode($this->dashboard(), ENT_QUOTES));
+    }
+
+    public function test_no_force_button_when_healthy_or_stalled(): void
+    {
+        $this->run_(SyncRun::STATUS_SUCCEEDED, '2026-12-03 18:00', ['total' => 2266]);
+        $this->assertStringNotContainsString('force-sync', $this->dashboard());
+
+        $this->run_(SyncRun::STATUS_RUNNING, '2026-12-03 18:30');
+        $html = $this->dashboard();
+        $this->assertStringContainsString('data-health="stalled"', $html);
+        $this->assertStringNotContainsString('force-sync', $html);
     }
 }
