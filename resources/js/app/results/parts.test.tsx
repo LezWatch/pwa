@@ -16,7 +16,9 @@ const cardOf = (title: string) => screen.getByText(title).closest('article') as 
 const text = (score: number | null): CardText => ({
     meta: '2021 · Drama',
     trope: 'Period drama',
-    serviceStar: 'Netflix · Gold star',
+    service: 'Netflix',
+    star: 'gold',
+    starLabel: 'Gold star',
     score,
     warning: 'Low warning',
 });
@@ -27,6 +29,8 @@ it('shows the score out of 100', () => {
     expect(card.textContent).toContain('84 / 100');
     expect(card.textContent).toContain('Low warning');
     expect(card.textContent).toContain('Period drama');
+    expect(card.textContent).toContain('Netflix · Gold star');
+    expect(card.querySelector('svg.lw-app-star--gold')?.getAttribute('aria-hidden')).toBe('true');
     const meter = within(card).getByRole('meter');
     expect(meter.getAttribute('aria-valuenow')).toBe('84');
 });
@@ -40,7 +44,7 @@ it('shows N/A when there is no score', () => {
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', serviceStar: '', score: 84, warning: '' }} />);
+    render(<ShowCard title="Untitled" text={{ meta: '', trope: '', service: '', star: null, starLabel: '', score: 84, warning: '' }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
     expect(lines).toHaveLength(0);
@@ -130,4 +134,11 @@ it('a chip has a separate remove button that reports its change', async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Hiding High' }));
     expect(onRemove).toHaveBeenCalledWith({ triggers: 'show-all' });
     expect(onOpen).not.toHaveBeenCalled();
+});
+
+it('shows no star icon for a show without a star, only the words', () => {
+    render(<ShowCard title="Plain" text={{ ...text(50), star: null, starLabel: 'No star' }} />);
+    const card = cardOf('Plain');
+    expect(card.querySelector('.lw-app-star')).toBeNull();
+    expect(card.textContent).toContain('Netflix · No star');
 });

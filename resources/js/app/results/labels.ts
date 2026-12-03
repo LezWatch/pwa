@@ -1,5 +1,5 @@
 import type { Settings } from '../../store';
-import type { Availability, Catalogue } from '../types';
+import type { Availability, Catalogue, Star } from '../types';
 import { byName, orderServices, type Result } from './filter';
 
 export interface Chip {
@@ -18,7 +18,11 @@ export interface CardText {
     meta: string;
     /** One trope: the first the person included, else the first by name. Empty when there is none. */
     trope: string;
-    serviceStar: string;
+    /** The first service and how many more, like "Netflix +1". */
+    service: string;
+    /** The star tier, for its icon. The words are in `starLabel`. */
+    star: Star | null;
+    starLabel: string;
     score: number | null;
     warning: string;
 }
@@ -131,12 +135,13 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
 
     const first = services[0] ? (a.services[services[0]]?.name ?? services[0]) : '';
     const more = services.length > 1 ? ` +${num(services.length - 1)}` : '';
-    const star = show.star ? STAR_TEXT[show.star] : 'No star';
 
     return {
         meta,
         trope: cardTrope(show, c, s),
-        serviceStar: `${first}${more} · ${star}`,
+        service: `${first}${more}`,
+        star: show.star,
+        starLabel: show.star ? STAR_TEXT[show.star] : 'No star',
         score: show.lwtv_score,
         warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
     };

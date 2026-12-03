@@ -402,6 +402,27 @@ h2 {
 .lw-app-cards .lw-score__na {
     grid-area: 1 / 2;
 }
+.lw-app-star {
+    margin-right: 0.25rem;
+    vertical-align: -0.125em;
+    /* A thin dark edge keeps the pale tiers visible on the white card. */
+    stroke: var(--ink);
+    stroke-width: 0.5px;
+    paint-order: stroke;
+}
+/* The design system has no tier colors, so these are the app's own. */
+.lw-app-star--gold {
+    color: #e0a800;
+}
+.lw-app-star--silver {
+    color: #a7b0b8;
+}
+.lw-app-star--bronze {
+    color: #b8692b;
+}
+.lw-app-star--anti {
+    color: var(--ink);
+}
 .lw-app-card__score {
     font: var(--text-heading-lg);
 }
