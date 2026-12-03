@@ -45,13 +45,22 @@
 
 ## Next, in order
 
-- [ ] **0.0.10: Backup screens, #12.** They also bring back the Settings tab in the bottom nav.
-  - Carried from 0.0.9: when a person who finished setup opens Region offline, before the show list has downloaded, the screen still shows "Step 1 of 4" and setup wording.
-  - "Delete my data" calls the server delete (#19) first, with a short timeout, then `wipeEverything()`.
-  - After a wipe, a tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds.
-  - Known gap: if a wipe lands while `getOrCreateIdentity()` is running, the call can resolve with the key the wipe just destroyed. Nothing is saved, but a screen must not sign with that key.
+- [ ] **0.0.10 "Settings and Backup": #12 (C4), built in #72, #73 and #74, waiting on release.**
+  - **The Settings tab is back in the bottom nav** (Shows, Filters, Region, Settings), at `/settings`. Laravel and the service worker both serve the shell there.
+    - The tab holds a Region and services row, with the same summary line as Shows. Region opened from there saves back to Settings.
+    - It also holds Backup (Export and Import) and "Delete my data".
+    - From Settings, Filters opens the filter sheet on Shows.
+  - **Export** asks for the passphrase twice and downloads the encrypted file. **Import** replaces everything and asks before replacing a different rating key.
+  - **"Delete my data" wipes this device only.** The ratings service doesn't exist yet, so the dialog doesn't mention the server (Mika, 2026-12-03).
+    - It awaits `deleteServerData()` in `data.ts`, which resolves at once today, then calls `wipeEverything()`.
+    - A tab still waiting on the delete shows "Close other LezWatch tabs to finish." after 3 seconds, then reloads to setup once the delete finishes.
+  - **Fixed in the store:** `getOrCreateIdentity()` now rejects with `StoreWipedError` rather than resolve with a key a wipe destroyed. That covers another tab's wipe too.
+  - **Carried from 0.0.9, fixed:** Region opened offline after setup shows Save mode, not "Step 1 of 4".
+  - **The staff admin has a footer with the running version**, read from `package.json` through `config('app.version')`, once per deploy.
+  - Spec: `docs/superpowers/specs/2026-12-03-settings-and-backup-design.md`. Plan: `docs/superpowers/plans/2026-12-03-settings-and-backup.md`.
 - [ ] **Show detail, #9.**
 - [ ] **The ratings service, #15 to #19**, whenever. It signs with the anonymous key from #13.
+  - #19 fills in `deleteServerData()` in `resources/js/app/data.ts`, with a short timeout. It also puts "and deletes your ratings from our server" back in the delete dialog, and takes over #12's last acceptance box.
 
 ## Server and ops chores
 

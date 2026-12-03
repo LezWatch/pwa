@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { loadAvailability, loadCatalogue, OfflineError } from './data';
+import { deleteServerData, loadAvailability, loadCatalogue, OfflineError } from './data';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,4 +37,10 @@ it('sends a bare request: no query string, no init, no headers', async () => {
     await loadCatalogue();
     expect(fn).toHaveBeenCalledTimes(1);
     expect(fn.mock.calls[0]).toEqual(['/api/shows']);
+});
+
+it('deleteServerData resolves without a request until the ratings service exists (#19)', async () => {
+    const fetch = stub(new Response('{}'));
+    await expect(deleteServerData()).resolves.toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
 });

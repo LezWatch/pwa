@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import type { Settings as SavedSettings } from '../../store';
 import { loadAvailability } from '../data';
@@ -17,6 +17,8 @@ export function Settings({ settings }: { settings: SavedSettings }) {
     const [line, setLine] = useState<string | null>(null);
     const [open, setOpen] = useState<Open>(null);
     const [saved, setSaved] = useState(false);
+    // Focus goes back to whatever opened a sheet or the dialog.
+    const opener = useRef<HTMLElement | null>(null);
 
     useEffect(() => {
         let live = true;
@@ -30,6 +32,16 @@ export function Settings({ settings }: { settings: SavedSettings }) {
         };
     }, [settings]);
 
+    useEffect(() => {
+        if (open !== null || !opener.current) return;
+        opener.current.focus();
+        opener.current = null;
+    }, [open]);
+
+    const show = (which: Exclude<Open, null>) => {
+        opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setOpen(which);
+    };
     const close = () => setOpen(null);
 
     return (
@@ -62,10 +74,10 @@ export function Settings({ settings }: { settings: SavedSettings }) {
                     Backup
                 </h2>
                 <div className="lw-app-settings__pair">
-                    <Button variant="outline" onClick={() => setOpen('export')}>
+                    <Button variant="outline" onClick={() => show('export')}>
                         <DownloadIcon /> Export
                     </Button>
-                    <Button variant="outline" onClick={() => setOpen('import')}>
+                    <Button variant="outline" onClick={() => show('import')}>
                         <UploadIcon /> Import
                     </Button>
                 </div>
@@ -85,7 +97,7 @@ export function Settings({ settings }: { settings: SavedSettings }) {
                 <h2 id="data-title" className="lw-app-setup__h2">
                     Your data
                 </h2>
-                <button type="button" className="lw-app-danger" onClick={() => setOpen('delete')}>
+                <button type="button" className="lw-app-danger" onClick={() => show('delete')}>
                     <TrashIcon /> Delete my data
                 </button>
             </section>

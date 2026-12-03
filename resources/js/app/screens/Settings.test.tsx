@@ -196,3 +196,13 @@ it('Import of a backup with this phone\'s own key restores without asking', asyn
     expect(screen.queryByRole('button', { name: 'Replace key' })).toBeNull();
     expect((await getSettings()).region).toBe('GB');
 });
+
+it('Delete my data opens the confirmation, and Cancel puts focus back in Settings', async () => {
+    await show();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete my data' }));
+    expect(screen.getByRole('alertdialog', { name: 'Delete everything?' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete my data' }));
+    expect((await getSettings()).setupComplete).toBe(true);
+});
