@@ -35,6 +35,8 @@ class SyncController extends Controller
             'lastSuccess' => SyncRun::where('status', SyncRun::STATUS_SUCCEEDED)->latest('started_at')->first(),
             'lastFailure' => SyncRun::failedOrStalled()->latest('started_at')->first(),
             'clearable' => SyncRun::clearable()->count(),
+            // For the footer's issue link, whatever the filter shows.
+            'newestRun' => SyncRun::latest('started_at')->first(),
         ]);
     }
 

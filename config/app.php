@@ -31,6 +31,9 @@ return [
 
     'version' => AppVersion::fromPackageJson(base_path('package.json')),
 
+    // The admin footer's "Open an issue" link opens a new issue here.
+    'repository' => 'https://github.com/LezWatch/pwa',
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

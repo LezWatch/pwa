@@ -47,3 +47,45 @@ h2 {
 .admin-main {
     max-width: 64rem;
 }
+
+/*
+ * The footer is a plum band in both themes: white on plum passes AA, and plum (unlike
+ * plum-deep) still stands out from the dark surface. The issue link is a white outline,
+ * since a pink outline is too faint on plum.
+ */
+.admin-footer {
+    background: var(--plum);
+    color: #fff;
+}
+
+.admin-footer a {
+    color: var(--pink-light);
+}
+
+.admin-footer a:hover,
+.admin-footer a:focus-visible {
+    color: #fff;
+}
+
+.admin-footer .admin-footer-issue {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.125rem;
+    border: 1px solid #fff;
+    border-radius: 0.25rem;
+    color: #fff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.admin-footer .admin-footer-issue:hover,
+.admin-footer .admin-footer-issue:focus-visible {
+    background: #fff;
+    color: var(--plum);
+}
+
+.admin-footer .admin-footer-issue:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
