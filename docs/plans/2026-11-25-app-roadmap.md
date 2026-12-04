@@ -59,23 +59,24 @@
 
 ## Next, in order
 
-- [ ] **0.1.0 "Show detail and ratings"**: milestone [0.1.0](https://github.com/LezWatch/pwa/milestone/8). Work is PR'd into `release/0.1.0`.
-  - **Results card and filters, #7** (#82, #88). The card's trope and score meter come back, reversing their 0.0.9 drop. Also new: a filter summary ("Has at least one of", "Hiding"), chips with a remove button, star and skull icons beside the name, and an on-air badge.
-  - **Show detail, #9** (#87). `/show/:id`, opened from each card and available offline.
+- [ ] **0.1.0 "Show detail"**: milestone [0.1.0](https://github.com/LezWatch/pwa/milestone/8). Work is PR'd into `release/0.1.0`.
+  - **Results card and filters, #7** (#82, #88). The card's trope and score meter come back, reversing their 0.0.9 drop. Also new: a filter summary ("Has at least one of", "Hiding"), chips with a remove button, star and skull icons beside the name, and an on-air badge. "No warning listed" is gone: a show with no warning shows no warning line.
+  - **Show detail, #9** (#87, #88). `/show/:id`, opened from each card and available offline, laid out like the card.
     - The viewer score card says "Not enough ratings yet" until #18 exists.
     - "Mark as watched" is a toggle. A watched show gets an inert "Rate this show" button until the rate sheet, #10.
     - #9 stays open for the real viewer score and the minimum rating count.
   - **Filter sheet follow-ups from the #8 audit:** #80, #81 and #83 to #86. #85 needs Mika's wording first.
   - **The admin footer links to the repo, #78** (#79).
-  - **The ratings service core, #15, #16 and #19.** The stack and the key are decided (recorded on #15): this Laravel app, and the Ed25519 key from #13.
-    - #19 fills in `deleteServerData()` in `resources/js/app/data.ts`, with a short timeout. It also puts "and deletes your ratings from our server" back in the delete dialog, and takes over #12's last acceptance box.
-    - The host nginx chore below has to land before #15's rate limiting, or every device shares the proxy's address.
+  - **The service-worker kill switch, dry-run locally, #90,** because 0.1.0 adds an offline route. This is the ops chore below.
+- [ ] **0.2.0 "Ratings service"**: milestone [0.2.0](https://github.com/LezWatch/pwa/milestone/9), #15, #16 and #19. It got its own release because it's the first time the server takes writes from phones (Mika, 2026-12-04). The stack and the key are decided (recorded on #15): this Laravel app, and the Ed25519 key from #13.
+  - #19 fills in `deleteServerData()` in `resources/js/app/data.ts`, with a short timeout. It also puts "and deletes your ratings from our server" back in the delete dialog, and takes over #12's last acceptance box.
+  - The host nginx chore below has to land before #15's rate limiting, or every device shares the proxy's address.
 - [ ] **Later (1.0.0):** the rate sheet (#10), the first-rating check (#11, #17, mechanism not chosen), and the aggregates endpoint (#18) that #9's viewer score reads.
 
 ## Server and ops chores
 
 - [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
-- [ ] **Dry-run the service-worker kill switch** (`docs/runbooks/service-worker.md`), so it's known to work before it's needed.
+- [ ] **Dry-run the service-worker kill switch** (`docs/runbooks/service-worker.md`), so it's known to work before it's needed. Tracked as #90 in 0.1.0.
 
 ## Known gaps (from the 0.0.5 review, not scheduled)
 
