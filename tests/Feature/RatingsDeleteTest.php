@@ -202,6 +202,9 @@ class RatingsDeleteTest extends TestCase
             foreach (['ratings', 'rating_keys', 'shows', 'ratings_limits'] as $table) {
                 DB::table($table)->delete();
             }
+            if (DB::table('sqlite_master')->where('name', 'sqlite_sequence')->exists()) {
+                DB::table('sqlite_sequence')->delete();
+            }
             DB::statement('PRAGMA foreign_keys = ON');
             DB::beginTransaction();
         }
