@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 
 - Add the anonymous ratings API: `GET /api/enroll/challenge`, `POST /api/enroll`, `POST /api/ratings` and `DELETE /api/ratings`. A phone enrolls its public key after solving a small puzzle, signs each vote with its private key, and can delete its key and every vote it signed. Votes are limited per address and per key, and the ratings paths are left out of the app nginx's access log. The details are in `docs/api/ratings-v1.md` and `docs/privacy/ratings.md`. There is no voting screen yet.
@@ -15,10 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - "Delete my data" now deletes your ratings from the server first. If the server can't be reached, nothing is wiped, and you can try again or choose "Delete from this phone only".
+- Database backups made by a deploy leave out the rate-limit counters, and a deploy removes any temporary backup an earlier deploy left behind.
 
 ### Security
 
 - Send a strict Content-Security-Policy on every response Laravel makes: the app shell, `/sw.js`, the API and the staff admin. Scripts, styles, fetches and workers come only from this site, and nothing inline or remote is allowed. This goes in before the ratings key is stored on the device, so no injected script can read it. Set `CSP_REPORT_ONLY=true` to report violations without blocking them.
+- The app's own nginx no longer writes client addresses to its access log.
 
 ## [0.1.0] - 2026-12-04
 
