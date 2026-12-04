@@ -53,6 +53,8 @@ no server issued it.
 | `stars` | integer, 1 to 5 |
 | `timestamp` | integer, 0 or more |
 
+The phone shows `stars` as faces, not numbers: 1 Hate, 2 Dislike, 3 Meh, 4 Like, 5 Love. It shows the average as the nearest face, with .5 rounding up. The wire field keeps the name `stars`. See `docs/superpowers/specs/2026-12-04-rating-faces-design.md`.
+
 ## 2. Canonical strings
 
 A signature covers one of these strings, as UTF-8 bytes. The prefix stops a
