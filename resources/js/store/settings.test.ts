@@ -101,7 +101,7 @@ test('an invalid stored record makes getSettings throw SettingsError', async () 
     await expect(getSettings()).rejects.toBeInstanceOf(SettingsError);
 });
 
-test('resetFilters keeps region, services, setupComplete and onAirFirst only', async () => {
+test('resetFilters keeps region, services and setupComplete only, and turns onAirFirst back on', async () => {
     await saveSettings({
         region: 'GB',
         services: ['netflix'],
@@ -120,8 +120,8 @@ test('resetFilters keeps region, services, setupComplete and onAirFirst only', a
         region: 'GB',
         services: ['netflix'],
         setupComplete: true,
-        onAirFirst: false,
     });
+    expect(s.onAirFirst).toBe(true);
     expect(await getSettings()).toEqual(s);
 });
 

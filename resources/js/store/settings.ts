@@ -134,13 +134,12 @@ export function saveSettings(patch: Partial<Settings>): Promise<Settings> {
     return update(() => patch);
 }
 
-/** The filters back to defaults. Region, services, setupComplete and the list order are kept. */
+/** Filters and list order back to defaults. Region, services and setupComplete are kept. */
 export function resetFilters(): Promise<Settings> {
     return update((current) => ({
         ...defaultSettings(),
         region: current.region,
         services: current.services,
         setupComplete: current.setupComplete,
-        onAirFirst: current.onAirFirst,
     }));
 }

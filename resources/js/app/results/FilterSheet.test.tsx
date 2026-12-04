@@ -263,13 +263,19 @@ it('groups the on-air switch under List order, on by default', () => {
     expect(sw.getAttribute('aria-checked')).toBe('true');
 });
 
-it('applies the on-air switch off, and Reset leaves it as it is', async () => {
+it('applies the on-air switch off', async () => {
     const { apply } = setup();
     const sw = screen.getByRole('switch', { name: 'Show on-air first' });
     await userEvent.click(sw);
     expect(sw.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(sw.getAttribute('aria-checked')).toBe('false');
     await userEvent.click(applyBtn());
     expect(apply).toHaveBeenCalledWith(expect.objectContaining({ onAirFirst: false }));
+});
+
+it('Reset turns the on-air switch back on', async () => {
+    setup({ ...base, onAirFirst: false });
+    const sw = screen.getByRole('switch', { name: 'Show on-air first' });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(sw.getAttribute('aria-checked')).toBe('true');
 });

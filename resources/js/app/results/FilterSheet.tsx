@@ -134,15 +134,8 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
         patch({ tropes });
     };
 
-    // The list order is not a filter, so Reset keeps it, as resetFilters does.
     const reset = () =>
-        setDraft((d) => ({
-            ...defaultSettings(),
-            region: d.region,
-            services: d.services,
-            setupComplete: d.setupComplete,
-            onAirFirst: d.onAirFirst,
-        }));
+        setDraft((d) => ({ ...defaultSettings(), region: d.region, services: d.services, setupComplete: d.setupComplete }));
 
     const apply = async () => {
         if (busy || noTier) return;
