@@ -77,6 +77,10 @@ jobs:
       - name: Built URL check
         run: node scripts/check-built-urls.mjs
 
+      # Fails if the build drops the enrollment puzzle's worker, or the service worker stops precaching it.
+      - name: Worker chunk check
+        run: node scripts/check-worker-chunk.mjs
+
       # The gate's own logic: a regression here would otherwise merge with every check
       # green. These run the PR's own code, so they live in this job, which runs PR code
       # anyway, and never in `security`: its scanners read .github/gitleaks.toml from disk, and
