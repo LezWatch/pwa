@@ -12,6 +12,7 @@ import { useReport } from '../errors';
 import { LockIcon } from '../results/icons';
 import { Switch } from '../ui/Switch';
 import { useSheet } from '../ui/useSheet';
+import { FACES } from './faces';
 
 export interface RateSheetProps {
     showId: number;
@@ -31,8 +32,6 @@ export interface RateSheetProps {
  * know this device's key yet.
  */
 type Phase = 'rate' | 'sending' | 'checking' | 'failed';
-
-const VALUES: RatingValue[] = [1, 2, 3, 4, 5];
 
 /** What to say when a vote didn't get through, outside the first-rating check. */
 export function sendError(e: unknown): string | null {
@@ -169,25 +168,24 @@ export function RateSheet({ showId, title, current, onSaved, onUnwatch, onClose 
                         <fieldset className="lw-app-ratesheet__values">
                             <legend className="lw-app-visually-hidden">Your rating</legend>
                             <div className="lw-app-ratesheet__row">
-                                {VALUES.map((v) => (
+                                {FACES.map(({ value: v, word, Icon }) => (
                                     <label key={v} className="lw-app-ratesheet__value">
                                         <input
                                             type="radio"
                                             name="rating"
                                             value={v}
-                                            aria-label={`${v} out of 5`}
+                                            aria-label={word}
                                             checked={value === v}
                                             disabled={phase === 'sending'}
                                             onChange={() => setValue(v)}
                                         />
-                                        <span aria-hidden="true">{v}</span>
+                                        <Icon />
+                                        <span className="lw-app-ratesheet__word" aria-hidden="true">
+                                            {word}
+                                        </span>
                                     </label>
                                 ))}
                             </div>
-                            <p className="lw-app-ratesheet__ends" aria-hidden="true">
-                                <span>1 · Low</span>
-                                <span>5 · High</span>
-                            </p>
                         </fieldset>
                         {error ? (
                             <Alert tone="danger" label="Not sent">

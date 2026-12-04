@@ -14,11 +14,13 @@ import {
     setWatched,
     withdrawRating,
     type Identity,
+    type RatingValue,
     type SendOptions,
     type Settings,
 } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { OfflineError } from '../data';
+import { faceOf } from '../rating/faces';
 import { ReportContext } from '../errors';
 import { SHOW_FROM_LIST } from '../router';
 import type { Catalogue } from '../types';
@@ -152,7 +154,8 @@ it('once watched, shows Rate this show, which opens the rate sheet', async () =>
     expect(document.querySelector('main')?.hasAttribute('inert')).toBe(true);
     expect(within(sheet).getByText('The Lantern Years')).toBeTruthy();
     expect(within(sheet).getByText('Sent with an anonymous key. No name or email.')).toBeTruthy();
-    for (const n of [1, 2, 3, 4, 5]) expect(within(sheet).getByRole('radio', { name: `${n} out of 5` })).toBeTruthy();
+    for (const w of ['Hate', 'Dislike', 'Meh', 'Like', 'Love']) expect(within(sheet).getByRole('radio', { name: w })).toBeTruthy();
+    expect(sheet.textContent).not.toMatch(/out of 5|· Low|· High/);
     expect(within(sheet).getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
 
     await userEvent.keyboard('{Escape}');
@@ -161,10 +164,10 @@ it('once watched, shows Rate this show, which opens the rate sheet', async () =>
     await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rate this show' })));
 });
 
-const rateAndSave = async (stars: number) => {
+const rateAndSave = async (stars: RatingValue) => {
     await userEvent.click(await screen.findByRole('button', { name: /Rate this show|Change your rating/ }));
     const sheet = screen.getByRole('dialog');
-    await userEvent.click(within(sheet).getByRole('radio', { name: `${stars} out of 5` }));
+    await userEvent.click(within(sheet).getByRole('radio', { name: faceOf(stars).word }));
     await userEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
 };
 
@@ -177,7 +180,7 @@ it('saves a rating to the server and the device, then says what it is', async ()
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(vi.mocked(sendRating)).toHaveBeenCalledWith(fakeIdentity, 90001, 4, expect.anything());
     expect(await getRating(90001)).toBe(4);
-    expect(screen.getByText('Your rating: 4 out of 5')).toBeTruthy();
+    expect(screen.getByText('Your rating: Like')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change your rating' })).toBeTruthy();
 });
 
@@ -187,11 +190,11 @@ it('opens on the rating already given, and re-rating replaces it', async () => {
     await open();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Change your rating' }));
-    expect((screen.getByRole('radio', { name: '2 out of 5' }) as HTMLInputElement).checked).toBe(true);
-    await userEvent.click(screen.getByRole('radio', { name: '5 out of 5' }));
+    expect((screen.getByRole('radio', { name: 'Dislike' }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'Love' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await vi.waitFor(() => expect(screen.getByText('Your rating: 5 out of 5')).toBeTruthy());
+    await vi.waitFor(() => expect(screen.getByText('Your rating: Love')).toBeTruthy());
     expect(await getRating(90001)).toBe(5);
 });
 
@@ -263,7 +266,7 @@ it('un-marking a rated show takes the vote back off the server, then forgets it'
     await setWatched(90001, true);
     await setRating(90001, 4);
     await open();
-    await screen.findByText('Your rating: 4 out of 5');
+    await screen.findByText('Your rating: Like');
 
     await userEvent.click(watchButton());
 
@@ -288,7 +291,7 @@ it('keeps the show watched and rated when the vote cannot be taken back', async 
     await setWatched(90001, true);
     await setRating(90001, 4);
     const report = await open();
-    await screen.findByText('Your rating: 4 out of 5');
+    await screen.findByText('Your rating: Like');
     vi.mocked(withdrawRating).mockRejectedValueOnce(new RatingsApiError('offline', null, null, true));
 
     await userEvent.click(watchButton());

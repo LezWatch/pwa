@@ -13,6 +13,7 @@ import {
 import { loadAvailability, loadCatalogue, OfflineError } from '../data';
 import { Alert, Badge, ScoreMeter } from '../design';
 import { useReport } from '../errors';
+import { faceOf } from '../rating/faces';
 import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
@@ -242,7 +243,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                         {rating === null ? 'Rate this show' : 'Change your rating'}
                                     </button>
                                     {rating !== null ? (
-                                        <p className="lw-app-show__rated">Your rating: {rating} out of 5</p>
+                                        <RatedLine value={rating} />
                                     ) : null}
                                 </>
                             ) : null}
@@ -269,5 +270,15 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 />
             ) : null}
         </>
+    );
+}
+
+/** "Your rating: Like", with the face. The face is hidden; the word carries it. */
+function RatedLine({ value }: { value: RatingValue }) {
+    const { word, Icon } = faceOf(value);
+    return (
+        <p className="lw-app-show__rated">
+            Your rating: <Icon /> {word}
+        </p>
     );
 }
