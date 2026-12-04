@@ -32,6 +32,12 @@ it('clamps out-of-range averages and treats NaN as Meh', () => {
     expect(vibeOf(Number.NaN).word).toBe('Meh');
 });
 
+it('shows Meh for a missing or non-finite average, never a confident face', () => {
+    expect(vibeOf(null as unknown as number).word).toBe('Meh');
+    expect(vibeOf(Number.POSITIVE_INFINITY).word).toBe('Meh');
+    expect(vibeOf(Number.NEGATIVE_INFINITY).word).toBe('Meh');
+});
+
 it('draws each face as a hidden, filled 16px SVG', () => {
     for (const { Icon } of FACES) {
         const { container, unmount } = render(<Icon />);

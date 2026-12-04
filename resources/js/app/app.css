@@ -1193,6 +1193,7 @@ h2 {
     outline-offset: -3px;
 }
 .lw-app-ratesheet__value:has(input:disabled) {
+    opacity: 0.5;
     cursor: wait;
 }
 .lw-app-ratesheet__value svg {

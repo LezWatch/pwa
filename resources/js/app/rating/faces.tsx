@@ -74,8 +74,8 @@ export function faceOf(value: RatingValue): Face {
     return FACES[value - 1];
 }
 
-/** The viewers' vibe: the average rounded to the nearest face, .5 up. A bad average shows Meh, never a blank. */
+/** The viewers' vibe: the average rounded to the nearest face, .5 up. A missing or non-finite average shows Meh, never a blank or a confident face. */
 export function vibeOf(average: number): Face {
-    if (Number.isNaN(average)) return faceOf(3);
+    if (!Number.isFinite(average)) return faceOf(3);
     return faceOf(Math.min(5, Math.max(1, Math.round(average))) as RatingValue);
 }
