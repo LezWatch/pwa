@@ -7,8 +7,7 @@ export const SHEET_DRAG_CLOSE = 80;
 
 /**
  * A bottom sheet's keyboard and drag behaviour: Escape closes, Tab and Shift+Tab wrap inside
- * the panel, and dragging the grip down closes it. The same rules as the filter sheet, which
- * still has its own copy (it moves onto this hook once #100's changes to it have landed).
+ * the panel, and dragging the grip down closes it. Shared by the filter sheet and the rate sheet.
  *
  * Spread the returned `grip` props on the handle strip. The gesture starts only there, so it
  * never fights the body's scrolling; keyboard and screen reader users have Escape and the
