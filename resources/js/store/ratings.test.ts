@@ -533,3 +533,107 @@ test('after a failed delete, sendRating works again', async () => {
     expect(await sendRating(identity, 5, 3)).toBe('saved');
     expect(calls).toHaveLength(1);
 });
+
+test('a vote waiting for a later timestamp when a delete starts rejects with deleting, and the DELETE goes out at once', async () => {
+    fakeClock();
+    // The first vote's Date says this device is 300 s ahead, so the next vote for the show must
+    // wait about 300 s for a later timestamp. No timer is advanced: the delete must wake it.
+    const calls = stubServer([{ status: 200, body: { saved: true }, headers: { Date: httpDate(NOW - 300_000) } }, deleted]);
+    expect(await sendRating(identity, 5, 3)).toBe('saved');
+    const waiting = rejection(sendRating(identity, 5, 4));
+    await flush();
+    expect(calls).toHaveLength(1);
+
+    await deleteServerRatings(identity);
+
+    expect(await waiting).toMatchObject({ code: 'deleting', status: null, retryable: false });
+    expect(calls.map((c) => [c.init.method, c.url])).toEqual([
+        ['POST', '/api/ratings'],
+        ['DELETE', '/api/ratings'],
+    ]);
+});
+
+test('a vote still signing when a delete starts rejects with deleting and sends no POST', async () => {
+    const realSign = crypto.subtle.sign.bind(crypto.subtle);
+    const signing = deferred<void>();
+    let started = false;
+    const spy = vi.spyOn(crypto.subtle, 'sign').mockImplementation(async (...args: Parameters<SubtleCrypto['sign']>) => {
+        const message = new TextDecoder().decode(args[2] as Uint8Array);
+        if (message.startsWith('lwtv-rating:')) {
+            started = true;
+            await signing.promise;
+        }
+        return realSign(...args);
+    });
+    const calls = stubServer([deleted]);
+
+    try {
+        const vote = rejection(sendRating(identity, 5, 3));
+        await until(() => started);
+        const del = deleteServerRatings(identity);
+        await flush();
+        signing.resolve();
+
+        expect(await vote).toMatchObject({ code: 'deleting', status: null, retryable: false });
+        await del;
+        expect(calls.map((c) => [c.init.method, c.url])).toEqual([['DELETE', '/api/ratings']]);
+    } finally {
+        spy.mockRestore();
+    }
+});
+
+test('a vote queued behind another for the same show, not yet started, rejects with deleting and sends no POST', async () => {
+    const first = deferred<Response>();
+    const sent: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            return init.method === 'POST' ? first.promise : json(200, { deleted: true });
+        }),
+    );
+
+    const a = sendRating(identity, 5, 3);
+    const b = rejection(sendRating(identity, 5, 4));
+    await until(() => sent.length === 1);
+    const del = deleteServerRatings(identity);
+    await flush();
+    first.resolve(json(200, { saved: true }));
+
+    expect(await a).toBe('saved');
+    expect(await b).toMatchObject({ code: 'deleting', status: null, retryable: false });
+    await del;
+    expect(sent).toEqual(['POST /api/ratings', 'DELETE /api/ratings']);
+});
+
+test('an enroll POST already on the wire is awaited, not aborted, and the DELETE goes after it', async () => {
+    const enrollAnswer = deferred<Response>();
+    const sent: string[] = [];
+    let aborted = false;
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            init.signal?.addEventListener('abort', () => (aborted = true));
+            if (url === '/api/enroll/challenge') return json(200, challenge.body);
+            if (url === '/api/enroll') return enrollAnswer.promise;
+            return json(200, { deleted: true });
+        }),
+    );
+
+    let enrolled = false;
+    const enrolling = enroll(identity).then(() => (enrolled = true));
+    await until(() => sent.length === 2);
+    let done = false;
+    const del = deleteServerRatings(identity).then(() => (done = true));
+    await flush();
+    expect(sent).toEqual(['GET /api/enroll/challenge', 'POST /api/enroll']);
+    expect(done).toBe(false);
+
+    enrollAnswer.resolve(json(201, { enrolled: true }));
+    await enrolling;
+    expect(enrolled).toBe(true);
+    await del;
+    expect(aborted).toBe(false);
+    expect(sent).toEqual(['GET /api/enroll/challenge', 'POST /api/enroll', 'DELETE /api/ratings']);
+});

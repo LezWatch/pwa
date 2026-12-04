@@ -169,6 +169,9 @@ const enrolling = new Map<string, { pending: Promise<void>; controller: AbortCon
 // Keys whose server delete is under way, or done and about to be wiped from this device.
 const deleting = new Set<string>();
 
+// Votes asleep in nextTimestamp(). A delete wakes them, so its drain doesn't wait out the sleep.
+const sleepers = new Set<() => void>();
+
 /**
  * Fetches a challenge, solves it in a worker, and enrolls the key. A key that's
  * already enrolled succeeds too. On bad_challenge it solves one fresh challenge.
@@ -210,9 +213,13 @@ const lastSent = new Map<number, number>();
 /** The server's timestamp window, in seconds: no stored vote can be signed further ahead. */
 const MAX_STORED_AHEAD = 600;
 
-/** Waits, if need be, so this show's timestamp is strictly later than the last one sent. */
-async function nextTimestamp(showId: number): Promise<number> {
+/**
+ * Waits, if need be, so this show's timestamp is strictly later than the last one sent.
+ * Rejects with `'deleting'` once a delete starts for the key, waking early to do so.
+ */
+async function nextTimestamp(showId: number, key: string): Promise<number> {
     for (;;) {
+        if (deleting.has(key)) throw deletingError();
         let last = lastSent.get(showId);
         const now = serverNow();
         // Kept after a failure and signed on a clock far ahead: the server's window is 600 s,
@@ -222,7 +229,15 @@ async function nextTimestamp(showId: number): Promise<number> {
             last = undefined;
         }
         if (last === undefined || now > last) return now;
-        await new Promise((resolve) => setTimeout(resolve, msUntilAfter(last)));
+        await new Promise<void>((resolve) => {
+            const wake = () => {
+                clearTimeout(timer);
+                sleepers.delete(wake);
+                resolve();
+            };
+            const timer = setTimeout(wake, msUntilAfter(last));
+            sleepers.add(wake);
+        });
     }
 }
 
@@ -235,9 +250,12 @@ async function send(identity: Identity, showId: number, stars: Stars): Promise<'
         TIMEOUT_MS,
         async () => {
             // A vote queued behind another, or resent, must not reach a key being deleted.
-            if (deleting.has(identity.publicKeyRaw)) throw deletingError();
-            const timestamp = await nextTimestamp(showId);
+            // Checked again after each await: a delete may have started meanwhile.
+            const key = identity.publicKeyRaw;
+            if (deleting.has(key)) throw deletingError();
+            const timestamp = await nextTimestamp(showId, key);
             const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
+            if (deleting.has(key)) throw deletingError();
             before = lastSent.get(showId);
             lastSent.set(showId, timestamp);
             return { showId, stars, timestamp, publicKey: identity.publicKeyRaw, signature };
@@ -290,12 +308,14 @@ export function sendRating(identity: Identity, showId: number, stars: Stars): Pr
  * First it stops this module writing the key back: new votes and enrollments for the
  * key reject with `'deleting'`, an enrollment still fetching or solving is aborted, and
  * it waits for every vote in flight, so none can meet unknown_key and re-enroll after
- * the DELETE. On success it forgets the queues, timestamps and enrollment and stays in
- * that state, since the device is about to wipe. On failure votes work again.
+ * the DELETE. A vote not yet sent (queued, waiting for a timestamp, signing) rejects
+ * with `'deleting'` instead. On success it forgets the queues, timestamps and enrollment
+ * and stays in that state, since the device is about to wipe. On failure votes work again.
  */
 export async function deleteServerRatings(identity: Identity): Promise<void> {
     const key = identity.publicKeyRaw;
     deleting.add(key);
+    for (const wake of [...sleepers]) wake();
     try {
         const entry = enrolling.get(key);
         entry?.controller.abort();
