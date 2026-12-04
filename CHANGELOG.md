@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add "Mark as watched" to the show screen. It is kept on this device, and backup and "Delete my data" already cover the watched list. Unwatched shows say "Mark this show as watched to rate it." Watched shows show a "Rate this show" button that does nothing yet, with the note "Rating comes in a later update."
 - Show a friendly "We can't find that show" screen, with a way back, for a show that isn't in the list on this device.
 - When "Hide shows where a queer character dies" is the only thing hiding your shows, "No shows match yet" now says so and points to the switch. The app still never turns the switch off for you.
+- Add a drag handle to the top of the filter sheet. Drag it down to close the sheet without saving, the same as Back. Escape and the close button still work.
 
 ### Changed
 

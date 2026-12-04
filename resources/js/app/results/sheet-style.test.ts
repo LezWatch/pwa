@@ -18,3 +18,8 @@ it('makes the apply button full width, as in the B2 design, and at least 44px ta
     expect(rule('.lw-app-filters__apply .lw-btn')).toMatch(/(?:^|[;\s])width:\s*100%/);
     expect(rule('.lw-app-filters__apply .lw-btn')).toMatch(/min-height:\s*2\.75rem/);
 });
+
+it('lets only the handle strip take a drag, so the body still scrolls', () => {
+    expect(rule('.lw-app-filters__grip')).toMatch(/touch-action:\s*none/);
+    expect(rule('.lw-app-filters__body')).not.toMatch(/touch-action/);
+});
