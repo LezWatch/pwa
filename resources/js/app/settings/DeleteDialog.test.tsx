@@ -2,7 +2,16 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getSettings, isDeletePending, RatingsApiError, saveSettings, wipeEverything } from '../../store';
+import {
+    getSettings,
+    isDeletePending,
+    listRatings,
+    RatingsApiError,
+    saveSettings,
+    setRating,
+    setWatched,
+    wipeEverything,
+} from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { deleteServerData } from '../data';
 import { ReportContext } from '../errors';
@@ -27,6 +36,7 @@ vi.mock('../../store', async (orig) => {
             return real.wipeEverything();
         }),
         isDeletePending: vi.fn(() => hold.finish !== null || real.isDeletePending()),
+        listRatings: vi.fn(real.listRatings),
         whenWipeFinishes: vi.fn(() =>
             hold.finish === null ? real.whenWipeFinishes() : new Promise<void>((r) => (hold.finish = r)),
         ),
@@ -36,7 +46,7 @@ vi.mock('../../store', async (orig) => {
 const TITLE = 'Delete everything?';
 const BODY =
     'This removes your filters, watched list and ratings from this device, and deletes your ratings from our server. This cannot be undone.';
-const FAILED = "We're sorry, our robots aren't able to confirm your rating was deleted from our server.";
+const FAILED = "We're sorry, our robots aren't able to confirm your ratings were deleted from our server.";
 const BUSY = 'Our robots were unable to delete your ratings right now. Please try again in a minute.';
 const REFUSED =
     'Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know.';
@@ -224,6 +234,33 @@ it.each([
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe(FAILED);
     expect(screen.getByRole('button', { name: 'Delete from this phone only' })).toBeTruthy();
+});
+
+it.each([
+    [1, "We're sorry, our robots aren't able to confirm your rating was deleted from our server."],
+    [2, "We're sorry, our robots aren't able to confirm your ratings were deleted from our server."],
+])('with %i rating(s) on this device, the no-answer message uses the right plural', async (count, text) => {
+    for (let showId = 1; showId <= count; showId++) {
+        await setWatched(showId, true);
+        await setRating(showId, 4);
+    }
+    vi.mocked(deleteServerData).mockRejectedValueOnce(offline());
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByRole('status').textContent).toBe(text);
+});
+
+it('if the ratings cannot be counted, the no-answer message says rating(s)', async () => {
+    vi.mocked(listRatings).mockRejectedValueOnce(new Error('IndexedDB broke'));
+    vi.mocked(deleteServerData).mockRejectedValueOnce(offline());
+    const { report } = open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByRole('status').textContent).toBe(
+        "We're sorry, our robots aren't able to confirm your rating(s) were deleted from our server.",
+    );
+    expect(report).not.toHaveBeenCalled();
 });
 
 it.each([

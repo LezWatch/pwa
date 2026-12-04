@@ -431,7 +431,7 @@ offers another try, depends on the `RatingsApiError`:
 
 | Error | Message | Buttons |
 |---|---|---|
-| No answer (`status` null, `retryable` true): a timeout or a network error | "We're sorry, our robots aren't able to confirm your rating was deleted from our server." | "Try again", "Delete from this phone only" |
+| No answer (`status` null, `retryable` true): a timeout or a network error | "We're sorry, our robots aren't able to confirm your ratings were deleted from our server." ("your rating was" when this device holds exactly one rating; "your rating(s) were" if the count can't be read) | "Try again", "Delete from this phone only" |
 | A 429 or a 5xx | "Our robots were unable to delete your ratings right now. Please try again in a minute." | "Try again", "Delete from this phone only" |
 | `retryable` false, such as `invalid_signature` or a `clock_skew` that outlived the re-sign | "Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know." | "Delete from this phone only" |
 

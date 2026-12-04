@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { isDeletePending, RatingsApiError, wipeEverything, whenWipeFinishes } from '../../store';
+import { isDeletePending, listRatings, RatingsApiError, wipeEverything, whenWipeFinishes } from '../../store';
 import { deleteServerData } from '../data';
 import { useReport } from '../errors';
 import { reload } from '../reload';
@@ -17,10 +17,17 @@ const SLOW_MS = 3000;
  */
 type Failure = 'unconfirmed' | 'busy' | 'refused';
 
-const FAILURE_COPY: Record<Failure, string> = {
-    unconfirmed: "We're sorry, our robots aren't able to confirm your rating was deleted from our server.",
-    busy: 'Our robots were unable to delete your ratings right now. Please try again in a minute.',
-    refused:
+/** "rating" for one, "ratings" for any other count, "rating(s)" when the count couldn't be read. */
+function ratingWord(count: number | null): string {
+    if (count === null) return 'rating(s)';
+    return count === 1 ? 'rating' : 'ratings';
+}
+
+const FAILURE_COPY: Record<Failure, (ratings: number | null) => string> = {
+    unconfirmed: (ratings) =>
+        `We're sorry, our robots aren't able to confirm your ${ratingWord(ratings)} ${ratings === 1 ? 'was' : 'were'} deleted from our server.`,
+    busy: () => 'Our robots were unable to delete your ratings right now. Please try again in a minute.',
+    refused: () =>
         'Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know.',
 };
 
@@ -47,6 +54,8 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
     // How many times the server delete has failed, and why it last did. Once it has, the choices stay.
     const [failures, setFailures] = useState(0);
     const [failure, setFailure] = useState<Failure | null>(null);
+    // Ratings on this device, for the plural in the failure copy. Null if they couldn't be read.
+    const [ratingCount, setRatingCount] = useState<number | null>(null);
 
     useEffect(() => {
         cancel.current?.focus();
@@ -86,7 +95,12 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
                 } catch (e) {
                     if (!(e instanceof RatingsApiError)) throw e;
                     // Expected, and handled here: nothing is wiped until the person chooses.
+                    const count = await listRatings().then(
+                        (all) => all.length,
+                        () => null,
+                    );
                     started.current = false;
+                    setRatingCount(count);
                     setDeleting(false);
                     setFailure(failureOf(e));
                     setFailures((n) => n + 1);
@@ -123,7 +137,7 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
                 </p>
                 <div role="status" className="lw-app-small">
                     {deleting ? <p>Deleting…</p> : null}
-                    {failure && !deleting ? <p>{FAILURE_COPY[failure]}</p> : null}
+                    {failure && !deleting ? <p>{FAILURE_COPY[failure](ratingCount)}</p> : null}
                     {slow ? <p>Close other LezWatch tabs to finish.</p> : null}
                 </div>
                 {failure ? (
