@@ -315,9 +315,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    `$http_x_forwarded_for`, a client's own header is passed straight through. Fix it
    before going on.
 
-   b. Check that a forged header changes nothing. Run this on the server. It sends 35
-   `DELETE` requests to the ratings API, each with a different forged
-   `X-Forwarded-For` from the documentation ranges:
+   b. Confirm that a forged header changes nothing. Check (a) is the one that decides;
+   this confirms it. Run the burst from another machine, such as a laptop on a
+   different network, not from the server. It sends 35 `DELETE` requests to the
+   ratings API, each with a different forged `X-Forwarded-For` from the documentation
+   ranges:
 
    ```bash
    for i in $(seq 1 35); do curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H 'Content-Type: application/json' -H "X-Forwarded-For: 192.0.2.$i" -d '{}' https://pwa.lezwatchtv.com/api/ratings; done | sort | uniq -c
@@ -328,13 +330,18 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    first, so these still count. 30 is `RATINGS_DELETE_PER_IP`. If you changed it in
    `.env`, use that number plus 5.
 
-   If all 35 are `422`, the forged values are being used as the address, and the
-   forwarding is wrong. Go back to (a).
+   If all 35 are `422`, check (a) first. Then run the burst again from another machine
+   before you decide the forwarding is wrong.
 
-   Two things to know. The burst comes from the server's own public address, so it
-   uses up that address's delete allowance for the hour, and a real delete from the
-   same address gets `429` until the hour ends. Run it once, and wait an hour
-   before running it again.
+   Run from the server, the burst proves nothing unless the host nginx sees a public
+   source address. Laravel trusts loopback and private addresses as proxies, so if the
+   request arrives from one (`/etc/hosts` resolving the name locally, a hairpin NAT, or
+   another private proxy), it skips that hop and uses the forged value. Then 35 x `422`
+   from the server is inconclusive.
+
+   The burst uses up the delete allowance for that machine's public address for the
+   hour, and a real delete from the same address gets `429` until the hour ends. Run it
+   once, and wait an hour before running it again.
 
    Use only `192.0.2.x` and `203.0.113.x` as forged values. They are reserved for
    documentation and belong to nobody.
