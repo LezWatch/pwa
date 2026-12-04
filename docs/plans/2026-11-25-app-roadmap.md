@@ -42,10 +42,7 @@
     - the toaster favicon;
     - a sync that refuses clearly when migrations are pending.
   - Spec: `docs/superpowers/specs/2026-12-03-results-and-filters-design.md`. Plan: `docs/superpowers/plans/2026-12-03-results-and-filters.md`.
-
-## Next, in order
-
-- [ ] **0.0.10 "Settings and Backup": #12 (C4), built in #72, #73 and #74, waiting on release.**
+- **0.0.10 "Settings and Backup"** (#72 to #77): Settings and backup, #12 (C4). Released 2026-12-03.
   - **The Settings tab is back in the bottom nav** (Shows, Filters, Region, Settings), at `/settings`. Laravel and the service worker both serve the shell there.
     - The tab holds a Region and services row, with the same summary line as Shows. Region opened from there saves back to Settings.
     - It also holds Backup (Export and Import) and "Delete my data".
@@ -57,10 +54,23 @@
   - **Fixed in the store:** `getOrCreateIdentity()` now rejects with `StoreWipedError` rather than resolve with a key a wipe destroyed: one this tab started, or another tab's wipe once it has reached this tab. A tab whose call settles just before the wipe reaches it is reloaded by `onWiped` instead.
   - **Carried from 0.0.9, fixed:** Region opened offline after setup shows Save mode, not "Step 1 of 4".
   - **The staff admin has a footer with the running version**, read from `package.json` through `config('app.version')`, once per deploy.
+  - Also in 0.0.10: the admin sync dashboard redesigned around the app's health, and a refused sync accepted once from it, logged with who ran it.
   - Spec: `docs/superpowers/specs/2026-12-03-settings-and-backup-design.md`. Plan: `docs/superpowers/plans/2026-12-03-settings-and-backup.md`.
-- [ ] **Show detail, #9.**
-- [ ] **The ratings service, #15 to #19**, whenever. It signs with the anonymous key from #13.
-  - #19 fills in `deleteServerData()` in `resources/js/app/data.ts`, with a short timeout. It also puts "and deletes your ratings from our server" back in the delete dialog, and takes over #12's last acceptance box.
+
+## Next, in order
+
+- [ ] **0.1.0 "Show detail and ratings"**: milestone [0.1.0](https://github.com/LezWatch/pwa/milestone/8). Work is PR'd into `release/0.1.0`.
+  - **Results card and filters, #7** (#82, #88). The card's trope and score meter come back, reversing their 0.0.9 drop. Also new: a filter summary ("Has at least one of", "Hiding"), chips with a remove button, star and skull icons beside the name, and an on-air badge.
+  - **Show detail, #9** (#87). `/show/:id`, opened from each card and available offline.
+    - The viewer score card says "Not enough ratings yet" until #18 exists.
+    - "Mark as watched" is a toggle. A watched show gets an inert "Rate this show" button until the rate sheet, #10.
+    - #9 stays open for the real viewer score and the minimum rating count.
+  - **Filter sheet follow-ups from the #8 audit:** #80, #81 and #83 to #86. #85 needs Mika's wording first.
+  - **The admin footer links to the repo, #78** (#79).
+  - **The ratings service core, #15, #16 and #19.** The stack and the key are decided (recorded on #15): this Laravel app, and the Ed25519 key from #13.
+    - #19 fills in `deleteServerData()` in `resources/js/app/data.ts`, with a short timeout. It also puts "and deletes your ratings from our server" back in the delete dialog, and takes over #12's last acceptance box.
+    - The host nginx chore below has to land before #15's rate limiting, or every device shares the proxy's address.
+- [ ] **Later (1.0.0):** the rate sheet (#10), the first-rating check (#11, #17, mechanism not chosen), and the aggregates endpoint (#18) that #9's viewer score reads.
 
 ## Server and ops chores
 
