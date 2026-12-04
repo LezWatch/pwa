@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { deleteServerRatings, enroll, sendRating, RatingsApiError, __resetRatingsForTests } from './ratings';
+import { deleteServerRatings, enroll, sendRating, withdrawRating, RatingsApiError, __resetRatingsForTests } from './ratings';
 import { noteServerDate, serverNow } from './clock';
 import { solve } from './pow';
 import { fromBase64Url, toBase64Url } from './base64url';
@@ -670,4 +670,75 @@ test('two concurrent deletes for one key share one DELETE', async () => {
     answer.resolve(json(200, { deleted: true }));
     await Promise.all([a, b]);
     expect(sent).toEqual(['DELETE /api/ratings']);
+});
+
+test('withdrawRating signs the withdraw string and sends four fields', async () => {
+    fakeClock();
+    const calls = stubServer([{ status: 200, body: { withdrawn: true } }]);
+
+    expect(await withdrawRating(identity, 90001)).toBe('withdrawn');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('/api/ratings/withdraw');
+    expect(calls[0].init.method).toBe('POST');
+    const body = bodyOf(calls[0]);
+    expect(Object.keys(body).sort()).toEqual(['publicKey', 'showId', 'signature', 'timestamp']);
+    expect(await verifies(`lwtv-withdraw:v1:90001:${Math.floor(NOW / 1000)}`, body.signature)).toBe(true);
+});
+
+test('withdrawRating on unknown_key resolves without enrolling', async () => {
+    const calls = stubServer([error(401, 'unknown_key')]);
+    const onCheck = vi.fn();
+
+    expect(await withdrawRating(identity, 7)).toBe('withdrawn');
+    expect(calls).toHaveLength(1);
+    expect(onCheck).not.toHaveBeenCalled();
+});
+
+test('withdrawRating rejects a bad show id without sending', async () => {
+    const calls = stubServer([]);
+    await expect(withdrawRating(identity, 0)).rejects.toBeInstanceOf(RangeError);
+    expect(calls).toHaveLength(0);
+});
+
+test('a withdrawal queued after a vote for the same show is signed later', async () => {
+    fakeClock();
+    const calls = stubServer([saved, { status: 200, body: { withdrawn: true } }]);
+
+    const vote = sendRating(identity, 5, 3);
+    const withdraw = withdrawRating(identity, 5);
+    // The withdrawal waits for the next second, so it is strictly later than the vote.
+    await until(() => calls.length === 1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all([vote, withdraw]);
+
+    expect(calls.map((c) => c.url)).toEqual(['/api/ratings', '/api/ratings/withdraw']);
+    expect(bodyOf(calls[1]).timestamp).toBeGreaterThan(bodyOf(calls[0]).timestamp);
+});
+
+test('sendRating calls onCheck once, as the enrollment starts', async () => {
+    const onCheck = vi.fn();
+    stubServer([error(401, 'unknown_key'), challenge, { status: 201, body: { enrolled: true } }, saved]);
+
+    expect(await sendRating(identity, 3, 5, { onCheck })).toBe('saved');
+    expect(onCheck).toHaveBeenCalledTimes(1);
+});
+
+test('sendRating does not call onCheck for an enrolled key', async () => {
+    const onCheck = vi.fn();
+    stubServer([saved]);
+
+    await sendRating(identity, 3, 5, { onCheck });
+    expect(onCheck).not.toHaveBeenCalled();
+});
+
+test('an aborted signal stops a vote after enrolling, before it is sent', async () => {
+    const controller = new AbortController();
+    const calls = stubServer([error(401, 'unknown_key'), challenge, { status: 201, body: { enrolled: true } }]);
+
+    const vote = sendRating(identity, 3, 5, { onCheck: () => controller.abort(), signal: controller.signal });
+    const e = await rejection(vote);
+
+    expect(e).toMatchObject({ code: 'cancelled', status: null, retryable: false });
+    expect(calls.map((c) => c.url)).toEqual(['/api/ratings', '/api/enroll/challenge', '/api/enroll']);
 });
