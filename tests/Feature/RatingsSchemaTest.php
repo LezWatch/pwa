@@ -7,6 +7,7 @@ use App\Models\RatingKey;
 use App\Models\Show;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -81,6 +82,7 @@ class RatingsSchemaTest extends TestCase
     public function test_foreign_keys_are_enforced(): void
     {
         $this->assertTrue((bool) config('database.connections.sqlite.foreign_key_constraints'));
+        $this->assertSame(1, (int) DB::select('PRAGMA foreign_keys')[0]->foreign_keys);
     }
 
     public function test_key_has_many_ratings_and_config_defaults(): void

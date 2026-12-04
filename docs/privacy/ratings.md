@@ -38,10 +38,14 @@ Votes and keys stay until the phone deletes them with "Delete my data", whatever
 
 Deleted rows also sit in database backups. The backups follow the deploy backups in [the deploy runbook](../runbooks/deploy.md), so a deleted vote leaves the backups as those backups age out.
 
+Restoring a database backup (a rollback, a failed deploy, or a manual restore) brings back any keys and votes that were deleted after that backup was taken.
+
 If a show is removed from the catalogue, its votes are kept and come back if the show does. Only shows in the catalogue are counted.
 
 ## Logging
 
-The app writes nothing per request for ratings. The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now.
+Laravel writes nothing per request for ratings. The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. The app's own nginx log change comes in a later release.
+
+The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.
 
 <!-- Task 12 extends this section: the app's nginx, rate-limit keys and the host log. -->

@@ -73,6 +73,27 @@ class RatingSignatureTest extends TestCase
         $this->assertFalse(Signature::verify($v['publicKey'], $good['message'], ''));
     }
 
+    public function test_non_canonical_spellings_are_rejected(): void
+    {
+        $v = $this->vectors();
+        $good = $v['valid'][0];
+
+        $this->assertNotNull(Base64Url::decode($v['publicKey']));
+        $key = substr($v['publicKey'], 0, -1);
+        foreach (['h', 'i', 'j'] as $last) {
+            $this->assertNull(Base64Url::decode($key.$last), "key ending {$last}");
+            $this->assertFalse(Signature::verify($key.$last, $good['message'], $good['signature']), "key ending {$last}");
+        }
+
+        // The last character of a 64-byte signature carries four spare bits.
+        $sig = substr($good['signature'], 0, -1);
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+        $alt = $alphabet[strpos($alphabet, $good['signature'][-1]) + 1]; // differs only in the spare bits
+        $this->assertNotNull(Base64Url::decode($good['signature']));
+        $this->assertNull(Base64Url::decode($sig.$alt));
+        $this->assertFalse(Signature::verify($v['publicKey'], $good['message'], $sig.$alt));
+    }
+
     public function test_base64url_round_trips_and_rejects_bad_input(): void
     {
         $bytes = "\x00\xfb\xff\x10\x7f";

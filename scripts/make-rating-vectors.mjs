@@ -63,7 +63,7 @@ const invalid = [
         why: 'a truncated signature',
         publicKey: main.publicKey,
         message: rating,
-        signature: ratingSig.slice(0, 85),
+        signature: ratingSig.slice(0, 84),
     },
 ];
 

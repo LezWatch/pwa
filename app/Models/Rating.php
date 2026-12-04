@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * One current vote per key and show. The table has no id: the pair
  * (rating_key_id, show_id) is unique, and a new vote overwrites the old one.
+ *
+ * The model has no primary key, so write through Rating::upsert(...) or the
+ * query builder, and delete through where(...)->delete(). Instance save() and
+ * delete() do not work on loaded rows.
  */
 class Rating extends Model
 {
@@ -30,7 +34,7 @@ class Rating extends Model
         ];
     }
 
-    public function key(): BelongsTo
+    public function ratingKey(): BelongsTo
     {
         return $this->belongsTo(RatingKey::class, 'rating_key_id');
     }
