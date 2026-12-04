@@ -44,7 +44,7 @@ If a show is removed from the catalogue, its votes are kept and come back if the
 
 ## Logging
 
-Laravel writes nothing per request for ratings. The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. The app's own nginx log change comes in a later release.
+Laravel writes nothing per request for ratings. The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now.
 
 The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.
 
