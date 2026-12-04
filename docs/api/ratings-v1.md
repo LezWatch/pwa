@@ -256,7 +256,7 @@ or signature, because the limit is checked first.
 | 429 | `too_many_requests` | A rate limit | Does not retry on its own. `retryable` is true; wait `retryAfter` seconds |
 | 5xx | none | Server trouble | Does not retry on its own. `retryable` is true; back off |
 | none | none | No answer: a network error or a timeout | Does not retry on its own. `retryable` is true |
-| none | `deleting` | Not from the server. `deleteServerRatings` is running or has finished for this key | `sendRating` and `enroll` refuse to send. `retryable` is false |
+| none | `deleting` | Not from the server. `deleteServerRatings` is running or has finished for this key, in this tab or another | `sendRating` and `enroll` refuse to send. `retryable` is false |
 
 `deleting` is the client's own code. It has `status: null` and is never sent
 over the network. See [the client module](#9-the-client-module).
@@ -484,6 +484,23 @@ the server answers `{"deleted": true}`, and otherwise rejects with a
 * On failure the state is cleared and votes work again, unless an earlier
   delete for the key succeeded: a deleted key stays refused.
 * Calls for the same key while one is under way share it, so one DELETE is sent.
+
+Other tabs with the same key are told on the store channel (`lwtv-store`, which
+the wipe also uses):
+
+* Before it signs the DELETE, it posts `started` for the key. A tab that hears
+  it refuses `sendRating`, `withdrawRating` and `enroll` with `deleting`, wakes
+  votes waiting for a later timestamp, and aborts an enrollment whose POST has
+  not been sent.
+* Requests that tab has already sent are left to finish. A vote that lands
+  after the DELETE meets `unknown_key` and can't enroll again. An enroll POST
+  that lands after it leaves the key enrolled with no votes.
+* On failure it posts `failed`, and the other tabs can vote again. On success
+  it posts `done`, and they stay refused until the wipe reloads them.
+* A tab that opens or reloads asks the others whether a delete is under way,
+  and a tab deleting answers. So a tab opened mid-delete refuses the key too,
+  once the answer arrives (a few milliseconds, well before anyone can tap a
+  star).
 
 The settings screen calls it through `deleteServerData()` in `app/data.ts`,
 which sends nothing when the device has no key. If the delete fails, the

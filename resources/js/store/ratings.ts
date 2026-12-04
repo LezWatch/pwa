@@ -3,6 +3,7 @@
 // See docs/superpowers/specs/2026-12-04-ratings-service-design.md.
 import { toBase64Url } from './base64url';
 import { msUntilAfter, noteServerDate, serverNow, __resetClockForTests } from './clock';
+import { channel, type StoreMessage } from './db';
 import type { Identity } from './identity';
 import { solve } from './pow';
 
@@ -179,14 +180,77 @@ const deletes = new Map<string, Promise<void>>();
 // Votes asleep in nextTimestamp(). A delete wakes them, so its drain doesn't wait out the sleep.
 const sleepers = new Set<() => void>();
 
+// Keys another tab says it is deleting. Cleared when that tab says its delete failed.
+const remoteDeleting = new Set<string>();
+
+/** True while this tab or another is deleting the key, or once a delete for it succeeded. */
+function refused(key: string): boolean {
+    return deleting.has(key) || remoteDeleting.has(key);
+}
+
+/** Stops this tab's unsent work for a key: wakes sleeping votes, aborts an enrollment not yet posted. */
+function stopUnsent(key: string): void {
+    for (const wake of [...sleepers]) wake();
+    enrolling.get(key)?.controller.abort();
+}
+
+let listeningOn: BroadcastChannel | null = null;
+
+function post(message: StoreMessage): void {
+    listen();
+    channel().postMessage(message);
+}
+
+function onMessage(event: MessageEvent<StoreMessage>): void {
+    const data = event.data;
+    if (data?.type === 'ratings-delete-query') {
+        // A tab that just opened: tell it about this tab's deletes.
+        for (const key of deleting) post({ type: 'ratings-delete', key, state: deleted.has(key) ? 'done' : 'started' });
+        return;
+    }
+    if (data?.type !== 'ratings-delete' || typeof data.key !== 'string') return;
+    switch (data.state) {
+        case 'started':
+            remoteDeleting.add(data.key);
+            stopUnsent(data.key);
+            break;
+        case 'failed':
+            remoteDeleting.delete(data.key);
+            break;
+        case 'done':
+            // As for this tab's own delete: refused for good, until the wipe reloads the tab.
+            deleted.add(data.key);
+            deleting.add(data.key);
+            remoteDeleting.delete(data.key);
+            break;
+    }
+}
+
+/**
+ * Listens on the store channel for other tabs' deletes, and the first time asks whether
+ * one is under way, so a tab opened or reloaded mid-delete refuses votes too. Runs at
+ * load and again from each entry point, in case the channel was replaced.
+ */
+function listen(): void {
+    const bc = channel();
+    if (bc === listeningOn) return;
+    bc.addEventListener('message', onMessage as EventListener);
+    const first = listeningOn === null;
+    listeningOn = bc;
+    if (first) bc.postMessage({ type: 'ratings-delete-query' } satisfies StoreMessage);
+}
+
+listen();
+
 /**
  * Fetches a challenge, solves it in a worker, and enrolls the key. A key that's
  * already enrolled succeeds too. On bad_challenge it solves one fresh challenge.
  * Rejects with code `'deleting'` while deleteServerRatings() is under way for the key.
  */
 export function enroll(identity: Identity): Promise<void> {
+    listen();
     const key = identity.publicKeyRaw;
-    if (deleting.has(key)) return Promise.reject(deletingError());
+    if (refused(key)) return Promise.reject(deletingError());
     let entry = enrolling.get(key);
     if (!entry) {
         const controller = new AbortController();
@@ -226,7 +290,7 @@ const MAX_STORED_AHEAD = 600;
  */
 async function nextTimestamp(showId: number, key: string): Promise<number> {
     for (;;) {
-        if (deleting.has(key)) throw deletingError();
+        if (refused(key)) throw deletingError();
         let last = lastSent.get(showId);
         const now = serverNow();
         // Kept after a failure and signed on a clock far ahead: the server's window is 600 s,
@@ -277,14 +341,14 @@ async function send(identity: Identity, showId: number, stars: Change, options: 
                 // A change queued behind another, or resent, must not reach a key being deleted.
                 // Checked again after each await: a delete may have started meanwhile.
                 const key = identity.publicKeyRaw;
-                if (deleting.has(key)) throw deletingError();
+                if (refused(key)) throw deletingError();
                 if (options.signal?.aborted) throw cancelledError();
                 const timestamp = await nextTimestamp(showId, key);
                 const message = withdrawing
                     ? `lwtv-withdraw:v1:${showId}:${timestamp}`
                     : `lwtv-rating:v1:${showId}:${stars}:${timestamp}`;
                 const signature = await sign(identity.privateKey, message);
-                if (deleting.has(key)) throw deletingError();
+                if (refused(key)) throw deletingError();
                 // The last moment to stop: once sent, a vote can't be un-sent.
                 if (options.signal?.aborted) throw cancelledError();
                 before = lastSent.get(showId);
@@ -317,7 +381,8 @@ async function send(identity: Identity, showId: number, stars: Change, options: 
 
 /** Queues a change behind this show's earlier ones. A failure must not stop the next. */
 function enqueue(identity: Identity, showId: number, stars: Change, options: SendOptions): Promise<void> {
-    if (deleting.has(identity.publicKeyRaw)) return Promise.reject(deletingError());
+    listen();
+    if (refused(identity.publicKeyRaw)) return Promise.reject(deletingError());
     const previous = queues.get(showId) ?? Promise.resolve();
     const result = previous.then(() => send(identity, showId, stars, options));
     const tail = result.catch(() => undefined);
@@ -368,6 +433,9 @@ export function withdrawRating(identity: Identity, showId: number): Promise<'wit
  * and stays in that state for good, since the device is about to wipe. On failure votes
  * work again, unless an earlier delete for the key succeeded.
  *
+ * Other tabs are told on the store channel before the DELETE is signed, and refuse the
+ * key the same way; they hear the outcome too. Their requests already sent may finish.
+ *
  * Concurrent calls for one key share one delete.
  */
 export function deleteServerRatings(identity: Identity): Promise<void> {
@@ -385,10 +453,12 @@ export function deleteServerRatings(identity: Identity): Promise<void> {
 async function deleteOnce(identity: Identity): Promise<void> {
     const key = identity.publicKeyRaw;
     deleting.add(key);
-    for (const wake of [...sleepers]) wake();
+    // Other tabs stop too. Their requests already sent may still land: a vote then meets
+    // unknown_key and can't enroll again, since they refuse the key from here on.
+    post({ type: 'ratings-delete', key, state: 'started' });
+    stopUnsent(key);
     try {
         const entry = enrolling.get(key);
-        entry?.controller.abort();
         // Queue tails never reject; an enrollment may.
         await Promise.all([...queues.values(), entry?.pending.catch(() => undefined)]);
 
@@ -399,10 +469,14 @@ async function deleteOnce(identity: Identity): Promise<void> {
         })) as { deleted?: unknown } | null;
         if (result?.deleted !== true) throw unexpected('/api/ratings');
     } catch (e) {
-        if (!deleted.has(key)) deleting.delete(key);
+        if (!deleted.has(key)) {
+            deleting.delete(key);
+            post({ type: 'ratings-delete', key, state: 'failed' });
+        }
         throw e;
     }
     deleted.add(key);
+    post({ type: 'ratings-delete', key, state: 'done' });
     // Votes are queued per show, not per key, and this device has one key.
     queues.clear();
     lastSent.clear();
@@ -417,5 +491,6 @@ export function __resetRatingsForTests(): void {
     deleting.clear();
     deleted.clear();
     deletes.clear();
+    remoteDeleting.clear();
     __resetClockForTests();
 }
