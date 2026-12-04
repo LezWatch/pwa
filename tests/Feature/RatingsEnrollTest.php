@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\RatingKey;
 use App\Ratings\Base64Url;
 use App\Ratings\Puzzle;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -155,6 +157,10 @@ class RatingsEnrollTest extends TestCase
             'missing signature' => json_encode($without('signature')),
             'counter as an int' => json_encode(['counter' => (int) $good['counter']] + $good),
             'counter as null' => json_encode(['counter' => null] + $good),
+            'counter not a number' => json_encode(['counter' => 'abc'] + $good),
+            'counter with a leading zero' => json_encode(['counter' => '01'] + $good),
+            'counter with a sign' => json_encode(['counter' => '+1'] + $good),
+            'counter of 17 digits' => json_encode(['counter' => '12345678901234567'] + $good),
             'padded key' => json_encode(['publicKey' => $good['publicKey'].'='] + $good),
             'short key' => json_encode(['publicKey' => substr($good['publicKey'], 0, 42)] + $good),
             'key with a bad character' => json_encode(['publicKey' => '+'.substr($good['publicKey'], 1)] + $good),
@@ -177,6 +183,17 @@ class RatingsEnrollTest extends TestCase
         }
 
         $this->assertSame(0, RatingKey::count());
+    }
+
+    public function test_a_failed_query_does_not_put_the_key_in_its_message(): void
+    {
+        try {
+            DB::insert('insert into rating_keys (public_key, no_such_column) values (?, ?)', [$this->publicKey, 1]);
+            $this->fail('The insert should throw.');
+        } catch (QueryException $e) {
+            $this->assertStringContainsString('rating_keys', $e->getMessage());
+            $this->assertStringNotContainsString($this->publicKey, $e->getMessage());
+        }
     }
 
     public function test_extra_fields_are_ignored(): void
