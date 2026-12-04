@@ -637,3 +637,37 @@ test('an enroll POST already on the wire is awaited, not aborted, and the DELETE
     expect(aborted).toBe(false);
     expect(sent).toEqual(['GET /api/enroll/challenge', 'POST /api/enroll', 'DELETE /api/ratings']);
 });
+
+test('a failed delete after a successful one keeps votes and enrollment refused', async () => {
+    stubServer([deleted]);
+    await deleteServerRatings(identity);
+
+    stubServer([new TypeError('Failed to fetch')]);
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: null, status: null, retryable: true });
+
+    const calls = stubServer([]);
+    expect(await rejection(sendRating(identity, 5, 3))).toMatchObject({ code: 'deleting' });
+    expect(await rejection(enroll(identity))).toMatchObject({ code: 'deleting' });
+    expect(calls).toHaveLength(0);
+});
+
+test('two concurrent deletes for one key share one DELETE', async () => {
+    const answer = deferred<Response>();
+    const sent: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            return answer.promise;
+        }),
+    );
+
+    const a = deleteServerRatings(identity);
+    const b = deleteServerRatings(identity);
+    expect(b).toBe(a);
+    await until(() => sent.length === 1);
+    await flush();
+    answer.resolve(json(200, { deleted: true }));
+    await Promise.all([a, b]);
+    expect(sent).toEqual(['DELETE /api/ratings']);
+});

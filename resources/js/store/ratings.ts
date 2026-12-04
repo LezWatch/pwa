@@ -169,6 +169,12 @@ const enrolling = new Map<string, { pending: Promise<void>; controller: AbortCon
 // Keys whose server delete is under way, or done and about to be wiped from this device.
 const deleting = new Set<string>();
 
+// Keys the server has confirmed deleted. Their flag is never cleared, even by a later failed delete.
+const deleted = new Set<string>();
+
+// One delete at a time per key, shared by every caller.
+const deletes = new Map<string, Promise<void>>();
+
 // Votes asleep in nextTimestamp(). A delete wakes them, so its drain doesn't wait out the sleep.
 const sleepers = new Set<() => void>();
 
@@ -310,9 +316,24 @@ export function sendRating(identity: Identity, showId: number, stars: Stars): Pr
  * it waits for every vote in flight, so none can meet unknown_key and re-enroll after
  * the DELETE. A vote not yet sent (queued, waiting for a timestamp, signing) rejects
  * with `'deleting'` instead. On success it forgets the queues, timestamps and enrollment
- * and stays in that state, since the device is about to wipe. On failure votes work again.
+ * and stays in that state for good, since the device is about to wipe. On failure votes
+ * work again, unless an earlier delete for the key succeeded.
+ *
+ * Concurrent calls for one key share one delete.
  */
-export async function deleteServerRatings(identity: Identity): Promise<void> {
+export function deleteServerRatings(identity: Identity): Promise<void> {
+    const key = identity.publicKeyRaw;
+    let pending = deletes.get(key);
+    if (!pending) {
+        pending = deleteOnce(identity).finally(() => {
+            if (deletes.get(key) === pending) deletes.delete(key);
+        });
+        deletes.set(key, pending);
+    }
+    return pending;
+}
+
+async function deleteOnce(identity: Identity): Promise<void> {
     const key = identity.publicKeyRaw;
     deleting.add(key);
     for (const wake of [...sleepers]) wake();
@@ -329,9 +350,10 @@ export async function deleteServerRatings(identity: Identity): Promise<void> {
         })) as { deleted?: unknown } | null;
         if (result?.deleted !== true) throw unexpected('/api/ratings');
     } catch (e) {
-        deleting.delete(key);
+        if (!deleted.has(key)) deleting.delete(key);
         throw e;
     }
+    deleted.add(key);
     // Votes are queued per show, not per key, and this device has one key.
     queues.clear();
     lastSent.clear();
@@ -344,5 +366,7 @@ export function __resetRatingsForTests(): void {
     lastSent.clear();
     enrolling.clear();
     deleting.clear();
+    deleted.clear();
+    deletes.clear();
     __resetClockForTests();
 }
