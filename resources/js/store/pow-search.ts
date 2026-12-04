@@ -2,8 +2,8 @@
 // SHA-256("lwtv-pow:v1:{token}:{publicKey}:{counter}") starts with `difficulty` zero bits.
 // Shared by the worker and the main-thread fallback, so both find the same answer.
 
-/** The largest counter the server accepts: `^(0|[1-9][0-9]{0,15})$`. */
-const MAX_COUNTER = 9_999_999_999_999_999;
+/** Stops at the largest exact integer, which is 16 digits and inside the server's `^(0|[1-9][0-9]{0,15})$`. */
+const MAX_COUNTER = Number.MAX_SAFE_INTEGER;
 // On the main thread, give the page a turn this often so the screen keeps drawing.
 const YIELD_EVERY = 500;
 

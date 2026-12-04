@@ -135,11 +135,20 @@ export function enroll(identity: Identity): Promise<void> {
 const queues = new Map<number, Promise<unknown>>();
 const lastSent = new Map<number, number>();
 
+/** The server's timestamp window, in seconds: no stored vote can be signed further ahead. */
+const MAX_STORED_AHEAD = 600;
+
 /** Waits, if need be, so this show's timestamp is strictly later than the last one sent. */
 async function nextTimestamp(showId: number): Promise<number> {
     for (;;) {
-        const last = lastSent.get(showId);
+        let last = lastSent.get(showId);
         const now = serverNow();
+        // Kept after a failure and signed on a clock far ahead: the server's window is 600 s,
+        // so no stored vote can be later than that. Drop it rather than wait it out.
+        if (last !== undefined && last - now > MAX_STORED_AHEAD) {
+            lastSent.delete(showId);
+            last = undefined;
+        }
         if (last === undefined || now > last) return now;
         await new Promise((resolve) => setTimeout(resolve, msUntilAfter(last)));
     }

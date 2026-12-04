@@ -183,6 +183,20 @@ class RatingsVoteTest extends TestCase
         $this->assertTrue($response->headers->has('Retry-After'));
     }
 
+    public function test_per_key_limit_ignores_stale_replays(): void
+    {
+        config(['ratings.limits.votes_per_key' => 2]);
+
+        for ($i = 0; $i < 3; $i++) {
+            $response = $this->vote(timestamp: $this->now - 601);
+            $response->assertStatus(409);
+            $this->assertSame('{"error":"clock_skew"}', $response->getContent());
+        }
+
+        $this->vote(timestamp: $this->now)->assertOk();
+        $this->vote(timestamp: $this->now + 1)->assertOk();
+    }
+
     public function test_per_ip_limit_comes_first(): void
     {
         config(['ratings.limits.votes_per_ip' => 1]);

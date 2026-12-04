@@ -234,6 +234,19 @@ test('votes for different shows do not wait for each other', async () => {
     expect(calls.map(bodyOf).map((b) => b.timestamp)).toEqual([Math.floor(NOW / 1000), Math.floor(NOW / 1000)]);
 });
 
+test('a far-future timestamp kept after a failure is dropped once the clock is corrected', async () => {
+    fakeClock();
+    // The first vote fails with a 503 whose Date says this device was an hour ahead.
+    const calls = stubServer([{ status: 503, headers: { Date: httpDate(NOW - 3_600_000) } }, saved]);
+    await rejection(sendRating(identity, 3, 2));
+
+    let result: string | undefined;
+    void sendRating(identity, 3, 3).then((r) => (result = r));
+    await flush();
+    expect(result).toBe('saved');
+    expect(bodyOf(calls[1]).timestamp).toBe(Math.floor(NOW / 1000) - 3600);
+});
+
 test('a failed vote does not block the next one for the same show', async () => {
     const calls = stubServer([error(422, 'invalid_request'), saved]);
     const first = sendRating(identity, 5, 3);

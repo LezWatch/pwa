@@ -22,7 +22,10 @@ class RatingController extends Controller
 {
     public function __construct(private readonly Limits $limits) {}
 
-    /** Order: IP limit, shape, key, signature, key limit, window, show, then compare and write. */
+    /**
+     * Order: IP limit, shape, key, signature, window, key limit, show, then compare and write.
+     * The window comes before the key limit, so a replayed old vote cannot use up the key's allowance.
+     */
     public function store(Request $request): JsonResponse
     {
         $this->limits->hit('votes_per_ip', (string) $request->ip(), (int) config('ratings.limits.votes_per_ip'));
@@ -45,12 +48,12 @@ class RatingController extends Controller
             throw new RatingsException('invalid_signature', 401);
         }
 
-        // Counted only now, so a stranger cannot burn a victim's allowance with bad signatures.
-        $this->limits->hit('votes_per_key', $publicKey, (int) config('ratings.limits.votes_per_key'));
-
         if (abs($timestamp - now()->timestamp) > (int) config('ratings.window')) {
             throw new RatingsException('clock_skew', 409);
         }
+
+        // Counted only now: bad signatures and replayed old votes cannot burn the key's allowance.
+        $this->limits->hit('votes_per_key', $publicKey, (int) config('ratings.limits.votes_per_key'));
 
         if (! Show::query()->whereKey($showId)->exists()) {
             throw new RatingsException('unknown_show', 422);
