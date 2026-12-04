@@ -217,7 +217,8 @@ describe('trope suggestions', () => {
 
     it('does not count an unknown included trope as a reason or a clear suggestion', () => {
         const e = run([show({ id: 1, queer_death: true })], avail(onNetflix(1)), settings({ tropes: { 999: 'include' }, hideQueerDeath: true }));
-        expect(e.reason).toBe('filters');
+        // Not 'tropes': the unknown trope is ignored, so the death switch is all that hides the show.
+        expect(e.reason).toBe('queer-death');
         expect(e.suggestions).toEqual([]);
     });
 });
@@ -281,10 +282,36 @@ describe('reason', () => {
 });
 
 describe('safety filters', () => {
-    it('suggests nothing when only hideQueerDeath hides the shows', () => {
+    it('suggests nothing when only hideQueerDeath hides the shows, and says so', () => {
         const e = run([show({ id: 1, queer_death: true })], avail(onNetflix(1)), settings({ hideQueerDeath: true }));
-        expect(e.reason).toBe('filters');
+        expect(e.reason).toBe('queer-death');
         expect(e.suggestions).toEqual([]);
+    });
+
+    it('says so with included tropes too, when only hideQueerDeath hides the shows', () => {
+        const e = run(
+            [show({ id: 1, queer_death: true, tropes: [101] })],
+            avail(onNetflix(1)),
+            settings({ hideQueerDeath: true, tropes: { 101: 'include' } }),
+            [101],
+        );
+        expect(e.reason).toBe('queer-death');
+        expect(e.suggestions).toEqual([]);
+    });
+
+    it('keeps the usual reason when another loosening would also add shows', () => {
+        const e = run(
+            [show({ id: 1, queer_death: true }), show({ id: 2, trigger: 'high' })],
+            avail({ ...onNetflix(1), ...onNetflix(2) }),
+            settings({ hideQueerDeath: true, triggers: 'hide-high' }),
+        );
+        expect(e.reason).toBe('filters');
+        expect(labels(e)).toEqual(['Show all warnings']);
+    });
+
+    it('keeps the usual reason when turning hideQueerDeath off would add nothing', () => {
+        const e = run([show({ id: 1, queer_death: true, star: 'anti' })], avail(onNetflix(1)), settings({ hideQueerDeath: true, showAnti: false }));
+        expect(e.reason).toBe('filters');
     });
 
     it('never loosens showAnti', () => {

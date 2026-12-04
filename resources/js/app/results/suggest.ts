@@ -6,7 +6,8 @@ export type Suggestion =
     | { kind: 'services'; label: 'Add more streaming services'; added: number }
     | { kind: 'patch'; label: string; patch: Partial<Settings>; added: number };
 
-export type EmptyReason = 'tropes' | 'filters' | 'no-shows-on-services';
+/** 'queer-death': only the death switch hides the shows. It is pointed to, never turned off for the person. */
+export type EmptyReason = 'tropes' | 'filters' | 'no-shows-on-services' | 'queer-death';
 
 export interface Empty {
     reason: EmptyReason;
@@ -87,5 +88,8 @@ export function nothingMatches(c: Catalogue, a: Availability, s: Settings): Empt
         });
 
     const suggestions = candidates.sort((x, y) => y.added - x.added).slice(0, MAX_SUGGESTIONS);
+    if (suggestions.length === 0 && s.hideQueerDeath && count({ hideQueerDeath: false }) > 0) {
+        return { reason: 'queer-death', suggestions };
+    }
     return { reason: included ? 'tropes' : 'filters', suggestions };
 }
