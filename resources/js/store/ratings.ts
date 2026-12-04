@@ -9,6 +9,8 @@ import { solve } from './pow';
 type Route = '/api/enroll/challenge' | '/api/enroll' | '/api/ratings';
 type Stars = 1 | 2 | 3 | 4 | 5;
 
+type Method = 'GET' | 'POST' | 'DELETE';
+
 const TIMEOUT_MS = 10_000;
 
 /**
@@ -41,17 +43,18 @@ function retryAfterSeconds(res: Response): number | undefined {
 }
 
 /**
- * One request with its own 10-second timer. Bare JSON, no cache, and no
- * credentials beyond the defaults. Resolves with the parsed 2xx body.
+ * One request with its own timer: 10 seconds for enroll and votes, 5 for delete.
+ * Bare JSON, no cache, and no credentials beyond the defaults. Resolves with the
+ * parsed 2xx body.
  */
-async function call(route: Route, body?: object): Promise<unknown> {
+async function call(route: Route, method: Method, timeoutMs: number, body?: object): Promise<unknown> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     let res: Response;
     let text: string;
     try {
         res = await fetch(route, {
-            method: body ? 'POST' : 'GET',
+            method,
             headers: body ? { 'Content-Type': 'application/json' } : undefined,
             body: body ? JSON.stringify(body) : undefined,
             cache: 'no-store',
@@ -90,8 +93,38 @@ async function sign(key: CryptoKey, message: string): Promise<string> {
     return toBase64Url(await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(message)));
 }
 
+/**
+ * Builds (and signs) a body, sends it, and on clock_skew signs once more: call() has
+ * already taken the offset from that response's Date. Shared by votes and delete.
+ * `recover`, if given, sees each RatingsApiError first; true means build and send again.
+ */
+async function sendSigned(
+    route: Route,
+    method: Method,
+    timeoutMs: number,
+    build: () => Promise<object>,
+    recover?: (e: RatingsApiError) => Promise<boolean>,
+): Promise<unknown> {
+    let skewCorrected = false;
+    for (;;) {
+        // Signed at send time, and again for each resend, since time has passed.
+        const body = await build();
+        try {
+            return await call(route, method, timeoutMs, body);
+        } catch (e) {
+            if (!(e instanceof RatingsApiError)) throw e;
+            if (recover && (await recover(e))) continue;
+            if (e.code === 'clock_skew' && !skewCorrected) {
+                skewCorrected = true;
+                continue;
+            }
+            throw e;
+        }
+    }
+}
+
 async function enrollOnce(identity: Identity): Promise<void> {
-    const challenge = (await call('/api/enroll/challenge')) as { token?: unknown; difficulty?: unknown } | null;
+    const challenge = (await call('/api/enroll/challenge', 'GET', TIMEOUT_MS)) as { token?: unknown; difficulty?: unknown } | null;
     const token = challenge?.token;
     const difficulty = challenge?.difficulty;
     if (typeof token !== 'string' || !Number.isInteger(difficulty) || (difficulty as number) < 0 || (difficulty as number) > 256) {
@@ -103,7 +136,7 @@ async function enrollOnce(identity: Identity): Promise<void> {
     const counter = await solve(token, publicKey, difficulty as number);
     const signature = await sign(identity.privateKey, `lwtv-enroll:v1:${token}:${publicKey}`);
 
-    const result = (await call('/api/enroll', { publicKey, token, counter, signature })) as { enrolled?: unknown } | null;
+    const result = (await call('/api/enroll', 'POST', TIMEOUT_MS, { publicKey, token, counter, signature })) as { enrolled?: unknown } | null;
     if (result?.enrolled !== true) throw unexpected('/api/enroll');
 }
 
@@ -156,26 +189,19 @@ async function nextTimestamp(showId: number): Promise<number> {
 
 async function send(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
     let enrolled = false;
-    let skewCorrected = false;
-    for (;;) {
-        // Signed at send time, and again for each resend, since time has passed.
-        const timestamp = await nextTimestamp(showId);
-        const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
-        const before = lastSent.get(showId);
-        lastSent.set(showId, timestamp);
-
-        try {
-            const result = (await call('/api/ratings', {
-                showId,
-                stars,
-                timestamp,
-                publicKey: identity.publicKeyRaw,
-                signature,
-            })) as { saved?: unknown } | null;
-            if (result?.saved !== true) throw unexpected('/api/ratings');
-            return 'saved';
-        } catch (e) {
-            if (!(e instanceof RatingsApiError)) throw e;
+    let before: number | undefined;
+    const result = (await sendSigned(
+        '/api/ratings',
+        'POST',
+        TIMEOUT_MS,
+        async () => {
+            const timestamp = await nextTimestamp(showId);
+            const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
+            before = lastSent.get(showId);
+            lastSent.set(showId, timestamp);
+            return { showId, stars, timestamp, publicKey: identity.publicKeyRaw, signature };
+        },
+        async (e) => {
             if (e.code === 'unknown_key' || e.code === 'clock_skew') {
                 // The server stored nothing, so this timestamp mustn't hold back the next.
                 if (before === undefined) lastSent.delete(showId);
@@ -184,16 +210,13 @@ async function send(identity: Identity, showId: number, stars: Stars): Promise<'
             if (e.code === 'unknown_key' && !enrolled) {
                 enrolled = true;
                 await enroll(identity);
-                continue;
+                return true;
             }
-            if (e.code === 'clock_skew' && !skewCorrected) {
-                // call() has already taken the offset from this response's Date.
-                skewCorrected = true;
-                continue;
-            }
-            throw e;
-        }
-    }
+            return false;
+        },
+    )) as { saved?: unknown } | null;
+    if (result?.saved !== true) throw unexpected('/api/ratings');
+    return 'saved';
 }
 
 /**
