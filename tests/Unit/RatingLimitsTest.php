@@ -52,4 +52,24 @@ class RatingLimitsTest extends TestCase
         $this->expectException(RatingsException::class);
         $limits->hit('enroll', '203.0.113.9', 1);
     }
+
+    public function test_clear_resets_only_that_subject_and_bucket(): void
+    {
+        $limits = new Limits;
+        $limits->hit('votes_per_key', 'key-a', 1);
+        $limits->hit('votes_per_key', 'key-b', 1);
+        $limits->hit('delete', 'key-a', 1);
+
+        $limits->clear('votes_per_key', 'key-a');
+
+        $limits->hit('votes_per_key', 'key-a', 1);
+        foreach ([['votes_per_key', 'key-b'], ['delete', 'key-a']] as [$bucket, $subject]) {
+            try {
+                $limits->hit($bucket, $subject, 1);
+                $this->fail("{$bucket} for {$subject} should still be counted.");
+            } catch (RatingsException $e) {
+                $this->assertSame(429, $e->status);
+            }
+        }
+    }
 }

@@ -16,7 +16,7 @@ final class Limits
     /** @throws RatingsException when the subject has passed its allowance for the bucket */
     public function hit(string $bucket, string $subject, int $perHour): void
     {
-        $limiter = new RateLimiter(Cache::store('ratings_limits'));
+        $limiter = $this->limiter();
         $key = $this->key($bucket, $subject);
 
         if ($limiter->tooManyAttempts($key, $perHour)) {
@@ -24,6 +24,17 @@ final class Limits
         }
 
         $limiter->hit($key, self::DECAY_SECONDS);
+    }
+
+    /** Forgets the subject's count in the bucket, so no counter outlives the data it guarded. */
+    public function clear(string $bucket, string $subject): void
+    {
+        $this->limiter()->clear($this->key($bucket, $subject));
+    }
+
+    private function limiter(): RateLimiter
+    {
+        return new RateLimiter(Cache::store('ratings_limits'));
     }
 
     private function key(string $bucket, string $subject): string

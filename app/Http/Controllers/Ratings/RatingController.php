@@ -63,6 +63,50 @@ class RatingController extends Controller
     }
 
     /**
+     * "Delete my data": the key and every vote it signed, in one transaction.
+     * Order: IP limit, shape, signature, window, then delete.
+     *
+     * The signature is checked against the key in the request, enrolled or not,
+     * and a key that is unknown or already gone gets the same 200, so a retry
+     * after a lost response succeeds. A real delete: no soft-delete, no audit row.
+     */
+    public function destroy(Request $request): JsonResponse
+    {
+        $this->limits->hit('delete_per_ip', (string) $request->ip(), (int) config('ratings.limits.delete_per_ip'));
+
+        $input = RatingInput::fromRequest($request, [
+            'publicKey' => 'key',
+            'timestamp' => 'timestamp',
+            'signature' => 'signature',
+        ]);
+        [$publicKey, $timestamp] = [$input['publicKey'], $input['timestamp']];
+
+        if (! Signature::verify($publicKey, "lwtv-delete:v1:{$publicKey}:{$timestamp}", $input['signature'])) {
+            throw new RatingsException('invalid_signature', 401);
+        }
+
+        if (abs($timestamp - now()->timestamp) > (int) config('ratings.window')) {
+            throw new RatingsException('clock_skew', 409);
+        }
+
+        DB::transaction(function () use ($publicKey) {
+            $keyId = RatingKey::query()->where('public_key', $publicKey)->value('id');
+            if ($keyId === null) {
+                return;
+            }
+
+            // Explicit, not left to the cascade: foreign keys can be switched off (DB_FOREIGN_KEYS).
+            Rating::query()->where('rating_key_id', $keyId)->delete();
+            RatingKey::query()->whereKey($keyId)->delete();
+        });
+
+        // The counter is keyed by a hash the server could recompute from the key, so it goes too.
+        $this->limits->clear('votes_per_key', $publicKey);
+
+        return response()->json(['deleted' => true]);
+    }
+
+    /**
      * Write first, then read, in one transaction. A guarded update takes a newer
      * vote; insertOrIgnore takes a first one, so two racing first votes never
      * raise a unique violation. Only if neither wrote is the stored row read, to
