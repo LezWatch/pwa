@@ -1,0 +1,369 @@
+# Ratings API v1
+
+The anonymous ratings service: a phone enrolls a key, then sends signed votes.
+This page is for whoever builds the rate sheet (#10) and the first-rating check
+(#11). The design is in
+`docs/superpowers/specs/2026-12-04-ratings-service-design.md`. The client
+module is `resources/js/store/ratings.ts`.
+
+**Jump to:**
+
+* [Formats](#1-formats) ·
+* [Canonical strings](#2-canonical-strings) ·
+* [Endpoints](#3-endpoints) ·
+* [Errors](#4-errors) ·
+* [Clock skew and the Date header](#5-clock-skew-and-the-date-header) ·
+* [The same-second rule](#6-the-same-second-rule) ·
+* [The puzzle](#7-the-puzzle) ·
+* [Rate limits](#8-rate-limits) ·
+* [The client module](#9-the-client-module)
+
+All routes are under `/api`, take and return JSON, and use no cookies or
+sessions. A request body must be a JSON object. Extra fields are ignored.
+Every error is `{"error": "<code>"}`.
+
+Every example below uses the public test key from
+`tests/Fixtures/ratings/vectors.json`. It comes from a published test seed. It
+is not a real person's key, and the token is fake: it has the right shape, but
+no server issued it.
+
+---
+
+## 1. Formats
+
+* **Public key:** the raw 32-byte Ed25519 key, as base64url. That is 43
+  characters. The client has it as `identity.publicKeyRaw`.
+* **Signature:** 64 bytes, as base64url. That is 86 characters.
+* **Timestamp:** whole seconds since the epoch, as a JSON integer.
+* **base64url** is RFC 4648 section 5 with no padding. The alphabet is
+  `A-Z a-z 0-9 - _`. The server is strict: a `=`, a `+` or `/`, a wrong length,
+  or a spelling that is not the canonical one (the spare low bits of the last
+  character are not zero) is rejected as `invalid_request`.
+* **Numbers are real JSON types.** `showId` and `stars` must be integers.
+  `1.0` and `"1"` fail. `counter` is the opposite: it is a JSON *string* of
+  decimal digits, with no sign and no leading zero, at most 16 digits.
+
+| Field | Rule |
+|---|---|
+| `publicKey` | base64url, decodes to 32 bytes |
+| `signature` | base64url, decodes to 64 bytes |
+| `token` | string, at most 256 characters |
+| `counter` | string, `0` or 1 to 16 digits with no leading zero |
+| `showId` | integer, 1 or more |
+| `stars` | integer, 1 to 5 |
+| `timestamp` | integer, 0 or more |
+
+## 2. Canonical strings
+
+A signature covers one of these strings, as UTF-8 bytes. The prefix stops a
+signature made for one purpose from being replayed as another.
+
+| Purpose | String |
+|---|---|
+| Enroll | `lwtv-enroll:v1:{token}:{publicKey}` |
+| Vote | `lwtv-rating:v1:{showId}:{stars}:{timestamp}` |
+| Delete | `lwtv-delete:v1:{publicKey}:{timestamp}` |
+
+The vote string has no key in it. The server checks it against the key the
+request names, and that key must be enrolled.
+
+Tests check that a signature verifies. They never compare signature bytes,
+because Safari signs differently (WebKit bug 262499).
+
+---
+
+## 3. Endpoints
+
+### `GET /api/enroll/challenge`
+
+Asks for a puzzle. It takes no body. It answers 200 with
+`Cache-Control: no-store`.
+
+```json
+{
+  "token": "v1.1796342400.8.AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "difficulty": 8
+}
+```
+
+A real answer says `"difficulty": 18`, and the token's third field says 18
+too. The example shows the fixture token, which says 8. See
+[the puzzle](#7-the-puzzle).
+
+### `POST /api/enroll`
+
+Enrolls a key. The signature proves the phone holds the private key. The
+counter proves it paid for the key.
+
+```json
+{
+  "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+  "token": "v1.1796342400.8.AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "counter": "61",
+  "signature": "PyjnZxvYug1yTsi8kOp2CNOuyJmAA9u7RkdnfTf9RpkOxHpbdJP4Qkz733_9Fieu4nU9zDjt4Cr3_jfZkUTaBQ"
+}
+```
+
+The signature is over
+`lwtv-enroll:v1:{token}:{publicKey}`.
+
+* **201** `{"enrolled": true}`: a new key.
+* **200** `{"enrolled": true}`: the key was already enrolled. A retry, or a
+  restored backup, lands here. Treat 200 and 201 the same.
+
+The server checks, in this order: the IP limit, the body's shape, the token
+and the puzzle (both give `bad_challenge`), the signature, then it stores the
+key. It stores the key and the time it enrolled, nothing else.
+
+A token can be sent again until it expires, but only with the key it was
+solved for. That key is already enrolled, so nothing is gained and nothing is
+tracked.
+
+### `POST /api/ratings`
+
+Sends one vote.
+
+```json
+{
+  "showId": 1,
+  "stars": 4,
+  "timestamp": 1796342400,
+  "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+  "signature": "bNC4ACyo6t9jaL9QrWhspv9FuAm6Q1AJn6Vpb3tfsbCBsGskCOg8_n1oMSdUIAgQ9vJecPuxakgOfS1KsWL7BQ"
+}
+```
+
+The signature is over `lwtv-rating:v1:1:4:1796342400`. That timestamp is just
+an example. A real one has to be within the window of the server's clock.
+
+The server checks, in this order: the per-address limit, the shape, that the
+key is enrolled, the signature, the per-key limit, the timestamp window, and
+that the show exists. The per-key limit comes after the signature so nobody can
+use up another key's allowance with bad signatures. Then it compares the vote
+with the one stored for this key and show:
+
+| Stored vote | Result |
+|---|---|
+| none | saved: 200 `{"saved": true}` |
+| older timestamp | replaced: 200 `{"saved": true}` |
+| same timestamp, same stars | a resend: 200 `{"saved": true, "duplicate": true}` |
+| same timestamp, other stars | 409 `stale_timestamp` |
+| newer timestamp | 409 `stale_timestamp` |
+
+Each key has one current vote per show. The old vote is overwritten, not
+kept. A show id that is not in the catalogue is `unknown_show`.
+
+The phone signs a vote when it sends it, not when the person taps a star.
+
+### Delete
+
+`DELETE /api/ratings` arrives in a later PR of this release. This page gets
+its section then.
+
+---
+
+## 4. Errors
+
+| Status | Code | Meaning | The client does |
+|---|---|---|---|
+| 422 | `invalid_request` | The body is not a JSON object, or a field is missing or the wrong type or shape | Does not retry. It is a bug |
+| 422 | `unknown_show` | No show has that id | Does not retry |
+| 401 | `invalid_signature` | The signature does not verify | Does not retry |
+| 401 | `unknown_key` | The key is not enrolled | `sendRating` enrolls once, then sends again |
+| 400 | `bad_challenge` | The token is expired, altered or too easy, or the counter does not solve it | `enroll` fetches a new challenge and solves once more |
+| 409 | `clock_skew` | The timestamp is outside the window | `sendRating` takes the offset from the response's `Date` and signs again once |
+| 409 | `stale_timestamp` | The stored vote for this show is newer, or has the same timestamp with other stars | Does not retry. A newer vote already won |
+| 429 | `too_many_requests` | A rate limit | Does not retry on its own. `retryable` is true; wait `retryAfter` seconds |
+| 5xx | none | Server trouble | Does not retry on its own. `retryable` is true; back off |
+| none | none | No answer: a network error or a timeout | Does not retry on its own. `retryable` is true |
+
+A 429 carries a `Retry-After` header in seconds. It is never less than 1.
+
+The "retries on its own" column is what `ratings.ts` does inside one call.
+Anything marked as not retried reaches the caller as a `RatingsApiError`, and
+the caller (the outbox in #10) decides. See [the client module](#9-the-client-module).
+
+## 5. Clock skew and the Date header
+
+A vote is signed with a timestamp. The server accepts it when it is within
+`RATINGS_WINDOW` seconds of its own clock, 600 by default, either way. A phone
+with a wrong clock would fail every vote.
+
+So the client signs with the server's time, not the phone's:
+
+* Every ratings response, success or error, has a `Date` header. The client
+  sets `offset = server time - phone time` from it. A missing or unreadable
+  `Date` changes nothing.
+* It signs with `floor((phone time + offset) / 1000)`.
+* The offset is kept in memory only. Nothing about it is stored or sent.
+* On `clock_skew` the offset was just updated from that very response, so the
+  client signs the vote again once. If that also fails, the error goes to the
+  caller.
+
+The first vote of a session has no offset yet, so it uses the phone's clock.
+The `GET /api/enroll/challenge` call sets the offset first when the phone had
+to enroll.
+
+## 6. The same-second rule
+
+Timestamps are whole seconds, so two votes for one show in the same second
+cannot be put in order. The server answers 409 `stale_timestamp` to a second
+vote with the same timestamp and different stars.
+
+The client avoids it:
+
+* Votes for one show go one at a time, in the order they were called. Votes
+  for different shows do not wait on each other.
+* A vote's timestamp must be strictly later than the last one sent for that
+  show. If it is not, the client waits until the server's clock reaches the
+  next second, then signs.
+* A vote that the server did not store (`unknown_key`, `clock_skew`) does not
+  count as sent, so it does not hold back the next one.
+
+An exact resend (same timestamp, same stars) is fine. It answers 200 with
+`duplicate: true`.
+
+## 7. The puzzle
+
+Enrolling costs a little work, so one person cannot cheaply make many keys.
+The server stores nothing for a puzzle.
+
+**Token:** `v1.{expires}.{difficulty}.{nonce}.{mac}`
+
+* `expires`: epoch seconds. A token lasts `RATINGS_CHALLENGE_TTL` seconds, 600
+  by default.
+* `difficulty`: the number of zero bits to find.
+* `nonce`: 16 random bytes, base64url.
+* `mac`: HMAC-SHA256 over the first four fields, with a key derived from
+  `APP_KEY`, base64url. The client never needs to check it.
+
+The server rejects a token whose MAC is wrong, that has expired, or whose
+difficulty is below the current setting.
+
+**Input string:** `lwtv-pow:v1:{token}:{publicKey}:{counter}`
+
+The client finds a `counter` so that the SHA-256 of that string, as UTF-8, has
+at least `difficulty` leading zero bits. `counter` is written in decimal. The
+client searches up from 0, so it returns the smallest one, but the server
+accepts any that solves it. The key is inside the hash, so one solved token
+enrolls one key.
+
+**Difficulty:** `RATINGS_POW_BITS`, 18 by default. The server reads the
+difficulty from the token, so the client solves for whatever the challenge
+says. At 18 bits it takes about 262,000 hashes on average, and the luck of the
+draw is wide.
+
+The test fixture has a difficulty-8 case: for the fixture token and key,
+counter `61` solves it and `62` does not.
+
+**Solve times**, at difficulty 18:
+
+| Device | Time |
+|---|---|
+| Desktop Chromium (Mac) | 488 ms median of 5, difficulty 18 |
+| iPhone (Safari) | _to be measured_ |
+
+The target is under about 5 seconds on an iPhone from the last few years. To
+measure again, run `__timeSolveForDev()` from `resources/js/store/pow.ts`. In
+the dev build's console:
+
+```js
+await (await import('/resources/js/store/pow.ts')).__timeSolveForDev()
+```
+
+It solves 5 fresh tokens and returns every time and the median. It takes
+`(difficulty = 18, runs = 5)`.
+
+The solver runs in a module worker, so the screen stays responsive. If there
+is no `Worker`, or it fails, it solves on the main thread and yields now and
+then. The time to solve is not part of any request's timeout.
+
+## 8. Rate limits
+
+Every limit is per hour. The counters hold a keyed hash of the address or key,
+never the raw value, and they expire within the hour. An over-limit request
+gets 429 `too_many_requests` with `Retry-After`.
+
+| Limit | Default | Env name |
+|---|---|---|
+| Challenges, per address | 60 | `RATINGS_CHALLENGE_PER_IP` |
+| Enrollments, per address | 30 | `RATINGS_ENROLL_PER_IP` |
+| Votes, per key | 120 | `RATINGS_VOTES_PER_KEY` |
+| Votes, per address | 1200 | `RATINGS_VOTES_PER_IP` |
+| Deletes, per address | 30 | `RATINGS_DELETE_PER_IP` |
+
+The delete limit is set up in config. Nothing uses it until the delete
+endpoint lands.
+
+The other settings, from `config/ratings.php`:
+
+| Setting | Default | Env name |
+|---|---|---|
+| Puzzle difficulty, in bits | 18 | `RATINGS_POW_BITS` |
+| Challenge lifetime, seconds | 600 | `RATINGS_CHALLENGE_TTL` |
+| Timestamp window, seconds | 600 | `RATINGS_WINDOW` |
+
+Values below 1 are raised to 1. The container runs `config:cache` at start, so
+a change needs a restart.
+
+The per-address numbers are flood ceilings, loose on purpose, since many
+people share one address. The puzzle does the real work. They only mean
+something once the host nginx sends `X-Forwarded-For` (see
+`docs/runbooks/deploy.md`).
+
+---
+
+## 9. The client module
+
+`resources/js/store/ratings.ts`. It is the only module besides `app/data.ts`
+that calls `fetch`, and only for these routes. Requests use `cache: 'no-store'`
+and a 10-second timeout each.
+
+```ts
+enroll(identity: Identity): Promise<void>
+sendRating(identity: Identity, showId: number, stars: 1 | 2 | 3 | 4 | 5): Promise<'saved'>
+```
+
+### `enroll`
+
+Fetches a challenge, solves it in the worker, signs the enroll string and
+posts it. An already-enrolled key succeeds too.
+
+* One enrollment runs at a time per key. A second call while one is running
+  gets the same promise.
+* On `bad_challenge` it fetches a new challenge and solves once more. A second
+  `bad_challenge` is thrown.
+* Nothing else is retried.
+
+### `sendRating`
+
+Signs and sends one vote. It resolves with `'saved'` for both the first save
+and a duplicate resend.
+
+* A `showId` that is not a whole number of 1 or more, or `stars` outside 1 to
+  5, rejects with a `RangeError` and sends nothing.
+* Votes for one show are queued and sent one at a time. A failed vote does
+  not block the next. See [the same-second rule](#6-the-same-second-rule).
+* Each try is signed at send time, so a resend gets a fresh timestamp.
+* On `unknown_key` it calls `enroll`, once, then sends again.
+* On `clock_skew` it signs again once, with the corrected clock.
+* Anything else is thrown as a `RatingsApiError`.
+
+### `RatingsApiError`
+
+| Field | Meaning |
+|---|---|
+| `code` | The server's error code, or `null` for a network error, a timeout, or a body with no code |
+| `status` | The HTTP status, or `null` when no answer came back |
+| `retryable` | `true` for a network error, a timeout, a 429 or any 5xx. `false` otherwise |
+| `retryAfter` | Seconds a 429 asked you to wait. Only set on a 429 with a readable `Retry-After` |
+
+`retryable` says the same request may work later. It does not mean the module
+will retry: it never retries those on its own. The caller waits (`retryAfter`
+for a 429, a backoff for the rest) and calls again.
+
+If a 2xx answer has the wrong shape, the error has `code: null`, `status: 200`
+and `retryable: false`.
+
+A queued vote that fails with `stale_timestamp` should be dropped: a newer
+vote already won.
