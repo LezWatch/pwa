@@ -228,7 +228,7 @@ The seed is a published test value, never used outside tests, and the file says 
 
 The storage spec requires a strict CSP before the private key is first used, because any script on this origin can read it. It ships in this release, in its own PR.
 
-- Sent by the app's nginx on every response, so the shell, the API and the admin are all covered. The admin may need its own, looser policy (Google sign-in). The builder checks the admin pages and sets it per `location` if it does.
+- Sent by a global Laravel middleware on every response Laravel makes. That covers the app shell, `/sw.js` (a service worker takes its policy from its own script's response), the API and the admin. A middleware can be checked by a feature test, and nginx config can't. Static files under `/build` are scripts and styles, which a CSP doesn't apply to. The admin may need a looser policy (Google sign-in is a redirect, which should be fine); the builder checks the admin pages. *(Changed from "the app's nginx" while planning.)*
 - Starting point: `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: <the TMDB image host, if used>; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`. Inline scripts and styles are removed rather than allowed.
 - Shipped first as `Content-Security-Policy-Report-Only` on a local build, with every screen walked to find violations, then switched to enforcing in the same PR.
 - A feature test checks the header is present with the key directives.
