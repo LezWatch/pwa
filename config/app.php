@@ -86,6 +86,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Send the Content-Security-Policy as report-only (log, don't block).
+    'csp_report_only' => (bool) env('CSP_REPORT_ONLY', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
