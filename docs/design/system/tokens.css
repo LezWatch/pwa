@@ -32,6 +32,9 @@
   --grey-medium: #999999; /* Decorative neutral only: borders, icons, widget backgrounds in dark mode. 2.9:1 on white, so never body text. */
   --grey-muted: #666666; /* Raw muted grey. Prefer the `ink-muted` role token in layouts. */
   --grey-deep: #333333; /* Heavy neutral for headers and dark bands. */
+  --lwtv-gold: #ffd700; /* Gold star tier: the star icon on show cards. 1.4:1 on white, so it is never text; the icon carries an accessible name and a dark outline. */
+  --lwtv-silver: #c0c0c0; /* Silver star tier: the star icon on show cards. 1.8:1 on white, so it is never text; the icon carries an accessible name and a dark outline. */
+  --lwtv-bronze: #b87333; /* Bronze star tier: the star icon on show cards. 3.9:1 on white, so it is never text; the icon carries an accessible name and a dark outline. */
   --flag-bi-magenta: #d60270; /* Bisexual flag, top stripe. Identity tags and badges only. Always pair with a text label; never use as text color. */
   --flag-bi-royal-blue: #0038a8; /* Bisexual flag, bottom stripe. Identity tags and badges only. Always pair with a text label; never use as text color. */
   --flag-bi-lavender: #9b4f96; /* Bisexual flag, middle stripe. Identity tags and badges only. Always pair with a text label; never use as text color. */
@@ -83,6 +86,9 @@
   --grey-medium: #6a5d5d;
   --grey-muted: #666666;
   --grey-deep: #404040;
+  --lwtv-gold: #ffd700;
+  --lwtv-silver: #c0c0c0;
+  --lwtv-bronze: #b87333;
   --flag-bi-magenta: #d60270;
   --flag-bi-royal-blue: #0038a8;
   --flag-bi-lavender: #9b4f96;

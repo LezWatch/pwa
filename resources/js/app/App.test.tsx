@@ -111,6 +111,25 @@ it('Settings in the nav opens Settings, and Filters there opens the filter sheet
     expect(location.pathname).toBe('/');
 });
 
+it('sends /show/:id to setup step 1 until setup is complete', async () => {
+    history.replaceState(null, '', '/show/90001');
+    render(<App />);
+    expect(await screen.findByText('step 1')).toBeTruthy();
+    expect(location.pathname).toBe('/setup/1');
+});
+
+it('tapping a card opens the show, and Back returns to the list', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: 'all' });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Your Shows' });
+    await userEvent.click(await screen.findByRole('link', { name: /^The Lantern Years/ }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' })).toBeTruthy();
+    expect(location.pathname).toBe('/show/90001');
+    await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
+    expect(await screen.findByRole('heading', { name: 'Your Shows' })).toBeTruthy();
+    expect(location.pathname).toBe('/');
+});
+
 it('reloads when another tab wipes the store', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Where are you watching?' });

@@ -7,6 +7,7 @@ import {
     cleanServices,
     cleanTropes,
     defaultRegion,
+    hasAntiShows,
     letterMarks,
     matchesSearch,
     regionOptions,
@@ -91,6 +92,11 @@ describe('cleaning', () => {
     it('drops tropes the catalogue no longer has', () => {
         expect(cleanTropes({ 99999: 'include' }, c)).toEqual({});
         expect(cleanTropes({ 101: 'exclude', 99999: 'include' }, c)).toEqual({ 101: 'exclude' });
+    });
+
+    it('knows whether the catalogue has any Black-star shows', () => {
+        expect(hasAntiShows(c)).toBe(true);
+        expect(hasAntiShows({ ...c, shows: c.shows.filter((s) => s.star !== 'anti') })).toBe(false);
     });
 
     it('drops services the data no longer has', () => {

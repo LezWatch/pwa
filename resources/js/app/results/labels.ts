@@ -1,5 +1,5 @@
 import type { Settings } from '../../store';
-import type { Availability, Catalogue } from '../types';
+import type { Availability, Catalogue, Star } from '../types';
 import { byName, orderServices, type Result } from './filter';
 
 export interface Chip {
@@ -8,13 +8,31 @@ export interface Chip {
     text: string;
     /** Accessible name. */
     name: string;
+    /** Accessible name of the remove button. */
+    removeName: string;
+    /** The settings change that takes this filter off. */
+    remove: Partial<Settings>;
 }
 
 export interface CardText {
     meta: string;
+    /** One trope: the first the person included, else the first by name. Empty when there is none. */
+    trope: string;
+    onAir: boolean;
+    /** A queer character dies. */
+    death: boolean;
+    /** The first service and how many more, like "Netflix +1". */
+    service: string;
+    /** The star tier, shown as an icon. `starLabel` is its accessible name, empty with no star. */
+    star: Star | null;
+    starLabel: string;
+    /** The service and star in words, like "Netflix · Gold star". The show screen reads this one. */
     serviceStar: string;
-    score: string | null;
+    score: number | null;
+    /** "Low warning" and so on, or "No warning listed". */
     warning: string;
+    /** False when the show has no warning: the list card then says nothing, the show screen still does. */
+    hasWarning: boolean;
 }
 
 const num = (n: number) => n.toLocaleString('en-US');
@@ -37,38 +55,86 @@ const TRIGGER_CHIP: Partial<Record<Settings['triggers'], string>> = {
 const TIER_ORDER: Settings['starTiers'] = ['gold', 'silver', 'bronze'];
 const TIER_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } as const;
 
+/** Tropes saved as `choice` that the catalogue still has, by name. */
+function pickedTropes(c: Catalogue, s: Settings, choice: 'include' | 'exclude') {
+    return Object.entries(s.tropes)
+        .filter(([id, v]) => v === choice && id in c.terms.tropes)
+        .map(([id]) => ({ id, name: c.terms.tropes[id].name }))
+        .sort((x, y) => byName.compare(x.name, y.name));
+}
+
+const TRIGGER_HIDING: Partial<Record<Settings['triggers'], string>> = {
+    'hide-high': 'High warnings',
+    'hide-med-high': 'Medium and High warnings',
+    'hide-any': 'Any warning',
+};
+
+export interface FilterSummary {
+    /** Shows need at least one of these tropes. */
+    include: string[];
+    /** What the list leaves out. */
+    hiding: string[];
+}
+
+export function filterSummary(c: Catalogue, s: Settings): FilterSummary {
+    const hiding = pickedTropes(c, s, 'exclude').map((t) => t.name);
+    if (s.hideQueerDeath) hiding.push('Queer character deaths');
+    const trigger = TRIGGER_HIDING[s.triggers];
+    if (trigger) hiding.push(trigger);
+    return { include: pickedTropes(c, s, 'include').map((t) => t.name), hiding };
+}
+
 export function chips(c: Catalogue, s: Settings): Chip[] {
     const out: Chip[] = [];
-    const tropes = (choice: 'include' | 'exclude') =>
-        Object.entries(s.tropes)
-            .filter(([id, v]) => v === choice && id in c.terms.tropes)
-            .map(([id]) => ({ id, name: c.terms.tropes[id].name }))
-            .sort((x, y) => byName.compare(x.name, y.name));
+    const tropes = (choice: 'include' | 'exclude') => pickedTropes(c, s, choice);
 
+    const without = (id: string) => {
+        const rest = { ...s.tropes };
+        delete rest[Number(id)];
+        return { tropes: rest };
+    };
     for (const t of tropes('include')) {
-        out.push({ key: `trope-${t.id}`, icon: '✓', text: t.name, name: `${t.name}, included, open filters` });
+        out.push({
+            key: `trope-${t.id}`, icon: '✓', text: t.name, name: `${t.name}, included, open filters`,
+            removeName: `Remove ${t.name}`, remove: without(t.id),
+        });
     }
     for (const t of tropes('exclude')) {
-        out.push({ key: `trope-${t.id}`, icon: '✕', text: t.name, name: `${t.name}, excluded, open filters` });
+        out.push({
+            key: `trope-${t.id}`, icon: '✕', text: t.name, name: `${t.name}, excluded, open filters`,
+            removeName: `Remove ${t.name}`, remove: without(t.id),
+        });
     }
 
-    const plain = (key: string, text: string) => out.push({ key, icon: null, text, name: `${text}, open filters` });
+    const plain = (key: string, text: string, remove: Partial<Settings>) =>
+        out.push({ key, icon: null, text, name: `${text}, open filters`, removeName: `Remove ${text}`, remove });
     const trigger = TRIGGER_CHIP[s.triggers];
-    if (trigger) plain('triggers', trigger);
+    if (trigger) plain('triggers', trigger, { triggers: 'show-all' });
     if (s.starsOnly) {
         const picked = TIER_ORDER.filter((t) => s.starTiers.includes(t));
-        if (picked.length === 3) plain('stars', 'Starred only');
-        else if (picked.length === 0) plain('stars', 'No star picked');
-        else plain('stars', `${picked.map((t) => TIER_NAME[t]).join(' and ')} only`);
+        const off = { starsOnly: false };
+        if (picked.length === 3) plain('stars', 'Starred only', off);
+        else if (picked.length === 0) plain('stars', 'No star picked', off);
+        else plain('stars', `${picked.map((t) => TIER_NAME[t]).join(' and ')} only`, off);
     }
-    if (s.showAnti) plain('anti', 'Showing Black stars');
+    if (s.showAnti) plain('anti', 'Showing Black stars', { showAnti: false });
     return out;
 }
 
 const STAR_TEXT = { gold: 'Gold star', silver: 'Silver star', bronze: 'Bronze star', anti: 'Black star' } as const;
 const WARNING_TEXT = { low: 'Low warning', med: 'Medium warning', high: 'High warning' } as const;
 
-export function cardText(r: Result, c: Catalogue, a: Availability): CardText {
+/** The trope a card shows: one the person included if the show has it, else the first by name. */
+function cardTrope(show: Result['show'], c: Catalogue, s: Settings): string {
+    const known = show.tropes
+        .filter((id) => String(id) in c.terms.tropes)
+        .map((id) => ({ id, name: c.terms.tropes[String(id)].name }))
+        .sort((x, y) => byName.compare(x.name, y.name));
+    const included = known.find((t) => s.tropes[t.id] === 'include');
+    return (included ?? known[0])?.name ?? '';
+}
+
+export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings): CardText {
     const { show, services } = r;
     const format = show.formats.length > 0 ? c.terms.formats[show.formats[0]]?.name : undefined;
     const meta = [show.year_start === null ? null : String(show.year_start), format ?? null]
@@ -81,9 +147,16 @@ export function cardText(r: Result, c: Catalogue, a: Availability): CardText {
 
     return {
         meta,
-        serviceStar: `${first}${more} · ${star}`,
-        score: show.lwtv_score === null ? null : String(show.lwtv_score),
+        trope: cardTrope(show, c, s),
+        onAir: show.on_air,
+        death: show.queer_death,
+        service: `${first}${more}`,
+        star: show.star,
+        starLabel: show.star ? STAR_TEXT[show.star] : '',
+        serviceStar: first ? `${first}${more} · ${star}` : star,
+        score: show.lwtv_score,
         warning: show.trigger ? WARNING_TEXT[show.trigger] : 'No warning listed',
+        hasWarning: show.trigger !== null,
     };
 }
 

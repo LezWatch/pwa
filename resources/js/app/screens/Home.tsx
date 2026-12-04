@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import { resetFilters, saveSettings, type Settings } from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError, onDataUpdated } from '../data';
@@ -8,7 +8,8 @@ import { BottomNav } from '../results/BottomNav';
 import { ChipRow } from '../results/ChipRow';
 import { FilterSheet } from '../results/FilterSheet';
 import { filterShows, regionKnown } from '../results/filter';
-import { cardText, chips, countLabel, headerLine } from '../results/labels';
+import { FilterSummary } from '../results/FilterSummary';
+import { cardText, chips, countLabel, filterSummary, headerLine } from '../results/labels';
 import { NothingMatches } from '../results/NothingMatches';
 import { ShowCard } from '../results/ShowCard';
 import { nothingMatches, type Suggestion } from '../results/suggest';
@@ -35,6 +36,21 @@ const sheetEntry = () => (history.state as { sheet?: string } | null)?.sheet ===
 /** Filters tapped on another screen: open the sheet once the list is here. */
 const filtersAsked = () => (history.state as { openFilters?: boolean } | null)?.openFilters === true;
 
+/** Where the list was when a show was opened from it, kept in the list's own history entry. */
+interface Place {
+    shown: number;
+    scrollY: number;
+    showId: number;
+}
+
+function savedPlace(): Place | null {
+    const p = (history.state as { list?: Partial<Place> } | null)?.list;
+    if (!p) return null;
+    const { shown, scrollY, showId } = p;
+    if (!Number.isSafeInteger(shown) || !Number.isFinite(scrollY) || !Number.isSafeInteger(showId)) return null;
+    return { shown: Math.max(PAGE, shown as number), scrollY: Math.max(0, scrollY as number), showId: showId as number };
+}
+
 export function Home({ settings: initial }: { settings: Settings }) {
     const report = useReport();
     const { canInstall, install } = useInstallPrompt();
@@ -45,7 +61,10 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const [data, setData] = useState<Data | null>(null);
     const [offline, setOffline] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
-    const [shown, setShown] = useState(PAGE);
+    /** Read once: coming Back from a show puts the list where it was. */
+    const place = useRef<Place | null | undefined>(undefined);
+    if (place.current === undefined) place.current = savedPlace();
+    const [shown, setShown] = useState(place.current?.shown ?? PAGE);
 
     const live = useRef(true);
     const loadedRef = useRef(false);
@@ -54,6 +73,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const goingBack = useRef(false);
     const opener = useRef<HTMLElement | null>(null);
     const main = useRef<HTMLElement>(null);
+    /** Everything on Home but the sheet. */
+    const page = useRef<HTMLDivElement>(null);
     const count = useRef<HTMLParagraphElement>(null);
     const cardList = useRef<HTMLDivElement>(null);
     /** Index of the first card a "Show more" added, to focus once it renders. */
@@ -108,7 +129,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
         live.current = true;
         // A reload with the sheet open leaves its entry behind; drop it. So is the ask from
         // another screen, so Back from the sheet doesn't land on it and open the sheet again.
-        if (sheetEntry() || filtersAsked()) history.replaceState(null, '', location.pathname);
+        // A saved place is spent once read, so a reload starts at the top.
+        if (sheetEntry() || filtersAsked() || place.current) history.replaceState(null, '', location.pathname);
         loadAll();
         return () => {
             live.current = false;
@@ -146,6 +168,12 @@ export function Home({ settings: initial }: { settings: Settings }) {
         return () => window.removeEventListener('popstate', onPop);
     }, [finishClose]);
 
+    // Some screen readers ignore aria-modal, so the page behind the sheet is inert while it is open.
+    // A layout effect, so inert is gone before the effect below moves focus back to the opener.
+    useLayoutEffect(() => {
+        page.current?.toggleAttribute('inert', sheetOpen);
+    }, [sheetOpen]);
+
     // Focus goes back to whatever opened the sheet.
     useEffect(() => {
         if (sheetOpen || !opener.current) return;
@@ -157,16 +185,38 @@ export function Home({ settings: initial }: { settings: Settings }) {
         opener.current = null;
     }, [sheetOpen]);
 
-    useEffect(() => setShown(PAGE), [settings]);
+    // New filters start the list from the top. Not on the first run: that would undo a restored place.
+    const firstSettings = useRef(true);
+    useEffect(() => {
+        if (firstSettings.current) {
+            firstSettings.current = false;
+            return;
+        }
+        setShown(PAGE);
+    }, [settings]);
+
+    // Before paint, so the list doesn't flash at the top first.
+    useLayoutEffect(() => {
+        const p = place.current;
+        if (!data || !p) return;
+        place.current = null;
+        const card = cardList.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`);
+        card?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+    }, [data]);
+
+    /** Saves the list's place in its own entry, before the show's entry is pushed. */
+    const keepPlace = (showId: number) => {
+        history.replaceState({ list: { shown, scrollY: window.scrollY, showId } }, '', location.pathname);
+    };
 
     // "Show more" may unmount itself on the last page; focus the first card it added.
     useEffect(() => {
         if (firstAdded.current === null) return;
+        // Each card is a link, so it takes focus as it is.
         const card = cardList.current?.children[firstAdded.current] as HTMLElement | undefined;
         firstAdded.current = null;
-        if (!card) return;
-        card.tabIndex = -1;
-        card.focus();
+        card?.focus();
     }, [shown]);
 
     const showMore = () => {
@@ -244,81 +294,90 @@ export function Home({ settings: initial }: { settings: Settings }) {
 
     return (
         <main className="lw-app-home lw-app-has-nav" ref={main}>
-            <header className="lw-app-home__top">
-                <img className="lw-app-home__logo" src={logo} alt="LezWatch.TV" />
-                <div className="lw-app-home__heading">
-                    <h1 className="lw-app-home__title">Your Shows</h1>
-                    {data ? <p className="lw-app-home__sub">{headerLine(data.availability, settings)}</p> : null}
-                </div>
-            </header>
+            <div className="lw-app-home__page" ref={page}>
+                <header className="lw-app-home__top">
+                    <img className="lw-app-home__logo" src={logo} alt="LezWatch.TV" />
+                    <div className="lw-app-home__heading">
+                        <h1 className="lw-app-home__title">Your Shows</h1>
+                        {data ? <p className="lw-app-home__sub">{headerLine(data.availability, settings)}</p> : null}
+                    </div>
+                </header>
 
-            {update.ready ? (
-                <Alert tone="info">
-                    A new version is ready. <Button onClick={update.reload}>Reload</Button>
-                </Alert>
-            ) : null}
-            {canInstall ? <Button onClick={() => void install()}>Install LezWatch.TV</Button> : null}
+                {update.ready ? (
+                    <Alert tone="info">
+                        A new version is ready. <Button onClick={update.reload}>Reload</Button>
+                    </Alert>
+                ) : null}
+                {canInstall ? <Button onClick={() => void install()}>Install LezWatch.TV</Button> : null}
 
-            {offline ? (
-                <Alert tone="warning" label="Offline">
-                    You're offline, and the show list hasn't downloaded yet. Connect once to see your shows.
-                </Alert>
-            ) : null}
+                {offline ? (
+                    <Alert tone="warning" label="Offline">
+                        You're offline, and the show list hasn't downloaded yet. Connect once to see your shows.
+                    </Alert>
+                ) : null}
 
-            {data ? (
-                <>
-                    <ChipRow chips={chips(data.catalogue, settings)} onOpen={openSheet} />
-                    <Switch
-                        label="Hide shows where a queer character dies"
-                        checked={settings.hideQueerDeath}
-                        onChange={(v) => void save(saveSettings({ hideQueerDeath: v }))}
-                    />
+                {data ? (
+                    <>
+                        <ChipRow
+                            chips={chips(data.catalogue, settings)}
+                            onOpen={openSheet}
+                            onRemove={(patch) => void save(saveSettings(patch), focusCount)}
+                        />
+                        <FilterSummary summary={filterSummary(data.catalogue, settings)} />
+                        <Switch
+                            label="Hide shows where a queer character dies"
+                            checked={settings.hideQueerDeath}
+                            onChange={(v) => void save(saveSettings({ hideQueerDeath: v }))}
+                        />
 
-                    {!known ? (
-                        <section className="lw-app-home__choose">
-                            <p>Choose your country to see shows.</p>
-                            <Button onClick={() => navigate({ name: 'setup', step: 1 })}>Choose your country</Button>
-                        </section>
-                    ) : (
-                        <>
-                            {/* One live region for the list and B3, so emptying or refilling is announced. */}
-                            <p className="lw-app-home__count" aria-live="polite" tabIndex={-1} ref={count}>
-                                {countLabel(results.length)}
-                            </p>
-                            {data.catalogueCached || data.availabilityCached ? (
-                                <p className="lw-app-home__note">Showing the last saved list.</p>
-                            ) : null}
-                            {empty ? (
-                                <NothingMatches
-                                    empty={empty}
-                                    regionName={data.availability.regions[settings.region as string].name}
-                                    onSuggestion={onSuggestion}
-                                    onReset={() => void save(resetFilters(), focusCount)}
-                                />
-                            ) : (
-                                <>
-                                    <div className="lw-app-cards" ref={cardList}>
-                                        {results.slice(0, shown).map((r) => (
-                                            <ShowCard
-                                                key={r.show.id}
-                                                title={r.show.title}
-                                                text={cardText(r, data.catalogue, data.availability)}
-                                            />
-                                        ))}
-                                    </div>
-                                    {shown < results.length ? (
-                                        <div className="lw-app-home__more">
-                                            <Button onClick={showMore}>Show more</Button>
+                        {!known ? (
+                            <section className="lw-app-home__choose">
+                                <p>Choose your country to see shows.</p>
+                                <Button onClick={() => navigate({ name: 'setup', step: 1 })}>Choose your country</Button>
+                            </section>
+                        ) : (
+                            <>
+                                {/* One live region for the list and B3, so emptying or refilling is announced. */}
+                                <p className="lw-app-home__count" aria-live="polite" tabIndex={-1} ref={count}>
+                                    {countLabel(results.length)}
+                                </p>
+                                {data.catalogueCached || data.availabilityCached ? (
+                                    <p className="lw-app-home__note">Showing the last saved list.</p>
+                                ) : null}
+                                {empty ? (
+                                    <NothingMatches
+                                        empty={empty}
+                                        regionName={data.availability.regions[settings.region as string].name}
+                                        onSuggestion={onSuggestion}
+                                        onReset={() => void save(resetFilters(), focusCount)}
+                                    />
+                                ) : (
+                                    <>
+                                        <div className="lw-app-cards" ref={cardList}>
+                                            {results.slice(0, shown).map((r) => (
+                                                <ShowCard
+                                                    key={r.show.id}
+                                                    id={r.show.id}
+                                                    onOpen={() => keepPlace(r.show.id)}
+                                                    title={r.show.title}
+                                                    text={cardText(r, data.catalogue, data.availability, settings)}
+                                                />
+                                            ))}
                                         </div>
-                                    ) : null}
-                                </>
-                            )}
-                        </>
-                    )}
-                </>
-            ) : null}
+                                        {shown < results.length ? (
+                                            <div className="lw-app-home__more">
+                                                <Button onClick={showMore}>Show more</Button>
+                                            </div>
+                                        ) : null}
+                                    </>
+                                )}
+                            </>
+                        )}
+                    </>
+                ) : null}
 
-            <BottomNav current="shows" onFilters={openSheet} filtersDisabled={!data} />
+                <BottomNav current="shows" onFilters={openSheet} filtersDisabled={!data} />
+            </div>
 
             {sheetOpen && data ? (
                 <FilterSheet

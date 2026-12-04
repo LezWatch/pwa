@@ -71,3 +71,61 @@ export const ChevronIcon = () => (
         <path d="M9 6l6 6-6 6" />
     </svg>
 );
+
+export const XIcon = () => (
+    <svg {...props}>
+        <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+);
+
+/** Bootstrap Icons "star-fill" (MIT, https://icons.getbootstrap.com/icons/star-fill/). */
+export const StarFillIcon = ({ className, label }: { className?: string; label: string }) => (
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label={label} className={className}>
+        <title>{label}</title>
+        <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z" />
+    </svg>
+);
+
+/** Lucide "skull" (ISC, https://lucide.dev/icons/skull), with an accessible name. */
+export const SkullIcon = ({ className, label }: { className?: string; label: string }) => (
+    <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        role="img"
+        aria-label={label}
+        className={className}
+    >
+        <title>{label}</title>
+        <path d="m12.5 17-.5-1-.5 1h1z" />
+        <path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z" />
+        <circle cx="15" cy="12" r="1" />
+        <circle cx="9" cy="12" r="1" />
+    </svg>
+);
+
+export const BackIcon = () => (
+    <svg {...props}>
+        <path d="M15 6l-6 6 6 6" />
+    </svg>
+);
+
+export const CheckIcon = () => (
+    <svg {...props}>
+        <path d="M5 12l5 5 9-10" />
+    </svg>
+);
+
+/** The viewer score's mark. Never a star or a heart: those are LezWatch.TV's own ratings. */
+export const PopcornIcon = () => (
+    <svg {...props}>
+        <path d="M6 10a2.5 2.5 0 0 1 2-4 3 3 0 0 1 4-2 3 3 0 0 1 4 2 2.5 2.5 0 0 1 2 4" />
+        <path d="M5 10h14l-1.5 10h-11z" />
+        <path d="M9.5 10l.5 10M14.5 10l-.5 10" />
+    </svg>
+);

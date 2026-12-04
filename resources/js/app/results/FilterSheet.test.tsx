@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
@@ -112,6 +112,28 @@ it('applies once with the draft, even on a double click', async () => {
     release();
 });
 
+it('drops trope ids the catalogue no longer has when it applies, as setup does', async () => {
+    const { apply } = setup({ ...base, tropes: { 101: 'include', 99999: 'exclude' } });
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, tropes: { 101: 'include' } });
+});
+
+it('saves the Black-star switch off when the catalogue has no Black-star shows', async () => {
+    const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
+    const apply = vi.fn(async () => {});
+    render(
+        <FilterSheet catalogue={none} availability={availability} settings={{ ...base, showAnti: true }} onApply={apply} onClose={() => {}} />,
+    );
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, showAnti: false });
+});
+
+it('keeps the Black-star switch on when the catalogue has Black-star shows', async () => {
+    const { apply } = setup({ ...base, showAnti: true });
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, showAnti: true });
+});
+
 it('lets the person try again when apply rejects', async () => {
     const { apply } = setup(base, async () => {
         throw new Error('nope');
@@ -138,6 +160,83 @@ it('focuses the heading and wraps Tab inside the panel', async () => {
     await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
     expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
     expect(document.activeElement).not.toBe(heading);
+});
+
+it('wraps Tab from the last control to the first', async () => {
+    setup();
+    const dialog = screen.getByRole('dialog');
+    applyBtn().focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reset' }));
+    expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
+it('wraps Shift+Tab from the first control to the last', async () => {
+    setup();
+    const dialog = screen.getByRole('dialog');
+    screen.getByRole('button', { name: 'Reset' }).focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(applyBtn());
+    expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
+const panelEl = () => screen.getByRole('heading', { name: 'Filters' }).closest<HTMLElement>('.lw-app-sheet__panel')!;
+const grip = () => panelEl().querySelector<HTMLElement>('.lw-app-filters__grip')!;
+const drag = (from: number, to: number, end: 'pointerUp' | 'pointerCancel' = 'pointerUp') => {
+    fireEvent.pointerDown(grip(), { pointerId: 1, clientY: from, isPrimary: true });
+    fireEvent.pointerMove(grip(), { pointerId: 1, clientY: to });
+    fireEvent[end](grip(), { pointerId: 1, clientY: to });
+};
+
+it('shows a drag handle at the top, hidden from screen readers and out of the tab order', () => {
+    setup();
+    const top = panelEl().firstElementChild!;
+    expect(top).toBe(grip());
+    expect(top.getAttribute('aria-hidden')).toBe('true');
+    expect(top.querySelector('.lw-app-filters__handle')).not.toBeNull();
+    expect(top.matches('button, [tabindex]')).toBe(false);
+    expect(top.querySelector('button, input, [tabindex]')).toBeNull();
+});
+
+it('closes without applying when the handle is dragged down far enough', () => {
+    const { apply, close } = setup();
+    drag(100, 220);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(apply).not.toHaveBeenCalled();
+});
+
+it('follows the finger down, then snaps back on a short drag', () => {
+    const { close } = setup();
+    fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 100, isPrimary: true });
+    fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 130 });
+    expect(panelEl().style.transform).toBe('translateY(30px)');
+    fireEvent.pointerUp(grip(), { pointerId: 1, clientY: 130 });
+    expect(close).not.toHaveBeenCalled();
+    expect(panelEl().style.transform).toBe('');
+});
+
+it('never moves the panel up, and an upward drag does not close', () => {
+    const { close } = setup();
+    fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 300, isPrimary: true });
+    fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 100 });
+    expect(panelEl().style.transform).toBe('translateY(0px)');
+    fireEvent.pointerUp(grip(), { pointerId: 1, clientY: 100 });
+    expect(close).not.toHaveBeenCalled();
+});
+
+it('does not close when the drag is cancelled', () => {
+    const { close } = setup();
+    drag(100, 300, 'pointerCancel');
+    expect(close).not.toHaveBeenCalled();
+    expect(panelEl().style.transform).toBe('');
+});
+
+it('ignores moves that did not start on the handle', () => {
+    const { close } = setup();
+    fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 400 });
+    fireEvent.pointerUp(grip(), { pointerId: 1, clientY: 400 });
+    expect(close).not.toHaveBeenCalled();
+    expect(panelEl().style.transform).toBe('');
 });
 
 it('shows a check on a pressed tier chip, not on an unpressed one', async () => {

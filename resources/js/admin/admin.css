@@ -90,6 +90,30 @@ h2 {
     outline-offset: 2px;
 }
 
+/* The repo link is the GitHub mark alone, in a 44px square so it's still easy to tap. */
+.admin-footer .admin-footer-repo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.25rem;
+    color: #fff;
+    font-size: 1.5rem;
+    text-decoration: none;
+}
+
+.admin-footer .admin-footer-repo:hover,
+.admin-footer .admin-footer-repo:focus-visible {
+    background: #fff;
+    color: var(--plum);
+}
+
+.admin-footer .admin-footer-repo:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
 /*
  * Sync dashboard. Status always has a word beside its colour; the icon circles are
  * solid fills with white marks, which read in both themes.

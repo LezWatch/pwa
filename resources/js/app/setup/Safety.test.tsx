@@ -40,7 +40,7 @@ it('shows the unrated alert text exactly', async () => {
     expect(screen.getByText('Unrated shows always appear:')).toBeTruthy();
     expect(
         screen.getByText(
-            `Not every show has a warning. Those are marked "No warning listed", which doesn't mean no triggers.`,
+            `Not every show has a warning. Those show no warning at all, which doesn't mean no triggers.`,
         ),
     ).toBeTruthy();
 });

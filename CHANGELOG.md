@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.0] - 2026-12-04
+
+### Added
+
+- Open a show from Home: each card is now a link to `/show/<id>`, which also opens offline. The show screen has the title, the same details as the card, and the LWTV score meter, with N/A when a show has no score.
+- Show a trope and the LWTV score meter on each Home card again, with N/A when a show has no score.
+- Show a star icon in the tier's color beside the name of a starred show, a skull when a queer character dies, and an "on-air" badge on the year line of shows still on the air. The show screen matches the card.
+- Add a summary under the filter chips on Home: "Has at least one of" the included tropes, and "Hiding" the excluded tropes, queer character deaths and warning levels.
+- Add a remove button to each filter chip. Removing a filter saves at once, and the chip's label still opens the filter sheet.
+- Add a GitHub icon to the footer of every staff admin page, linking to the app's code.
+- Show a viewer score card on the show screen, apart from the LWTV score, with a popcorn icon. It says "Not enough ratings yet" until the server sends viewer scores.
+- Add "Mark as watched" to the show screen. It is kept on this device, and backup and "Delete my data" already cover the watched list. Unwatched shows say "Mark this show as watched to rate it." Watched shows show a "Rate this show" button that does nothing yet, with the note "Rating comes in a later update."
+- Show a friendly "We can't find that show" screen, with a way back, for a show that isn't in the list on this device.
+- When "Hide shows where a queer character dies" is the only thing hiding your shows, "No shows match yet" now says so and points to the switch. The app still never turns the switch off for you.
+- Add a drag handle to the top of the filter sheet. Drag it down to close the sheet without saving, the same as Back. Escape and the close button still work.
+
+### Changed
+
+- Leave out the warning line on cards and the show screen when a show has no trigger warning, instead of writing "No warning listed".
+- On the Home cards, put the score number above a full-width bar, so "95 / 100" is no longer cut off on a phone. The show screen keeps the score on one row.
+- Back from a show returns to the list with the same number of shows loaded, the same scroll position, and focus on the card you opened.
+
+### Fixed
+
+- On a phone, the filter sheet's title, Reset and close button stay at the top while you scroll the filters. The "Show N Shows" button now spans the sheet and is at least 44px tall.
+- While the filter sheet is open, screen readers and the keyboard can't reach the page behind it. Closing the sheet still returns focus to the button that opened it.
+- The filter sheet now saves your filters the same way setup does. It drops tropes the show list no longer has, and turns "Show Black-star shows" off when there are no Black-star shows.
+
 ## [0.0.10] - 2026-12-03
 
 ### Added

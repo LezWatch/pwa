@@ -137,8 +137,76 @@ it('shows 40 cards, then the rest with Show more', async () => {
     const all = screen.getAllByRole('article');
     expect(all).toHaveLength(47);
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
-    // The button is gone, so focus moves to the first card it added.
-    expect(document.activeElement).toBe(all[40]);
+    // The button is gone, so focus moves to the link of the first card it added.
+    expect(document.activeElement).toBe(all[40].closest('a'));
+});
+
+function manyShows(n: number) {
+    const c = structuredClone(catalogueFixture) as unknown as Catalogue;
+    const a = structuredClone(availabilityFixture) as unknown as Availability;
+    const template = c.shows.find((s) => s.title === 'Harbor Street') as Show;
+    for (let i = 1; i <= n; i++) {
+        const id = 80000 + i;
+        c.shows.push({ ...template, id, slug: `extra-${i}`, title: `Extra ${i}`, lwtv_score: 50 });
+        a.shows[id] = { US: { flatrate: [8] } };
+    }
+    data.catalogue = c;
+    data.availability = a;
+}
+
+it('each card is a link to its show', async () => {
+    render(<Home settings={base} />);
+    await loaded();
+    const link = screen.getByRole('link', { name: /^Harbor Street/ });
+    expect(link.getAttribute('href')).toBe('/show/90004');
+});
+
+it('opening a show keeps how far down the list was, in the list entry', async () => {
+    manyShows(45);
+    render(<Home settings={base} />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    window.scrollY = 1234;
+    const back = history.length;
+    await userEvent.click(screen.getByRole('link', { name: /^Extra 42/ }));
+    expect(location.pathname).toBe('/show/80042');
+    expect(history.length).toBe(back + 1);
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    expect(history.state).toEqual({ list: { shown: 80, scrollY: 1234, showId: 80042 } });
+});
+
+it('coming back to the list restores Show more, the scroll and focus on the opened card', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 80, scrollY: 900, showId: 80042 } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(47);
+    expect(scrollTo).toHaveBeenCalledWith(0, 900);
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: /^Extra 42/ }));
+    // Spent once used, so a reload starts at the top.
+    expect(history.state).toBeNull();
+});
+
+it('a saved place for a show no longer listed still restores the rest', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 80, scrollY: 900, showId: 1 } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(47);
+    expect(scrollTo).toHaveBeenCalledWith(0, 900);
+});
+
+it('ignores a saved place that is not the right shape', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 'lots', scrollY: null } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(40);
+    expect(scrollTo).not.toHaveBeenCalled();
 });
 
 it('saves the death switch, and the count changes', async () => {
@@ -150,6 +218,35 @@ it('saves the death switch, and the count changes', async () => {
     expect(await screen.findByText('3 shows')).toBeTruthy();
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect((await getSettings()).hideQueerDeath).toBe(false);
+});
+
+it('summarises the filters in words, and shows no summary when there are none', async () => {
+    const plain: Settings = { ...base, hideQueerDeath: false };
+    await saveSettings(plain);
+    const { unmount } = render(<Home settings={plain} />);
+    await loaded();
+    expect(screen.queryByRole('region', { name: 'Filter summary' })).toBeNull();
+    unmount();
+
+    const settings: Settings = { ...plain, tropes: { 101: 'include' }, triggers: 'hide-high' };
+    await saveSettings(settings);
+    render(<Home settings={settings} />);
+    await loaded();
+    const summary = screen.getByRole('region', { name: 'Filter summary' });
+    expect(summary.textContent).toContain('Has at least one of: Law enforcement');
+    expect(summary.textContent).toContain('Hiding: High warnings');
+});
+
+it('a chip\'s remove button drops that filter and the list updates', async () => {
+    const settings: Settings = { ...base, tropes: { 101: 'include' } };
+    await saveSettings(settings);
+    render(<Home settings={settings} />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Law enforcement' }));
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: /Law enforcement/ })).toBeNull());
+    expect((await getSettings()).tropes).toEqual({});
+    expect(dialog()).toBeNull();
+    expect(document.activeElement?.getAttribute('aria-live')).toBe('polite');
 });
 
 it('a chip opens the sheet, and the back gesture closes it with focus back on the chip', async () => {
@@ -165,6 +262,25 @@ it('a chip opens the sheet, and the back gesture closes it with focus back on th
     history.back();
     await vi.waitFor(() => expect(dialog()).toBeNull());
     expect(location.pathname).toBe('/');
+    expect(document.activeElement).toBe(chip);
+});
+
+it('makes the page behind the sheet inert while it is open, and not after it closes', async () => {
+    render(<Home settings={base} />);
+    await loaded();
+    const header = screen.getByRole('heading', { name: 'Your Shows' });
+    const nav = screen.getByRole('navigation');
+    const chip = within(screen.getByRole('group', { name: 'Active filters' })).getByRole('button', { name: 'Filters' });
+    expect(document.querySelector('main [inert]')).toBeNull();
+
+    await userEvent.click(chip);
+    // Header, chips, list and nav sit in one inert container; the sheet is outside it.
+    for (const el of [header, chip, nav, screen.getByText(/^\d+ shows?$/)]) expect(el.closest('[inert]')).not.toBeNull();
+    expect(dialog()!.closest('[inert]')).toBeNull();
+
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.querySelector('main [inert]')).toBeNull();
     expect(document.activeElement).toBe(chip);
 });
 

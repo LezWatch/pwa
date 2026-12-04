@@ -1,6 +1,6 @@
 {
     "name": "lwtv-pwa",
-    "version": "0.0.10",
+    "version": "0.1.0",
     "description": "LezWatch.TV PWA.",
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
@@ -13,6 +13,7 @@
         "installer": "npm install && composer install",
         "build:assets": "vite build",
         "dev": "vite",
+        "preview:fixtures": "vite --config vite.fixtures.config.mjs",
         "test": "vitest run",
         "typecheck": "tsc --noEmit"
     },

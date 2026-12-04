@@ -24,6 +24,12 @@ export function NothingMatches({
                 </p>
             )}
             {empty.reason === 'filters' && <p>No show on your services fits every filter you've set. Loosen one and your list will grow.</p>}
+            {empty.reason === 'queer-death' && (
+                <p>
+                    Every show that fits your other filters has a queer character who dies. Turn off "Hide shows where a queer character
+                    dies" above to see them.
+                </p>
+            )}
             {empty.reason === 'no-shows-on-services' && (
                 <p>We don't know of any shows on your services in {regionName} yet. Try adding another service.</p>
             )}

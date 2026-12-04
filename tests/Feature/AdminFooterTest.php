@@ -74,6 +74,24 @@ class AdminFooterTest extends TestCase
         $this->assertStringNotContainsString('mika@', $body);
     }
 
+    /** The repo link is an icon alone, so its name has to come from hidden text. */
+    public function test_every_page_links_to_the_repository_by_icon(): void
+    {
+        $pages = [
+            'login' => $this->get($this->adminUrl('login')),
+            'dashboard' => $this->signedInAs()->get($this->adminUrl()),
+        ];
+
+        foreach ($pages as $name => $response) {
+            $html = $response->assertOk()->getContent();
+            $this->assertMatchesRegularExpression(
+                '#<a class="admin-footer-repo" href="https://github\.com/LezWatch/pwa" target="_blank" rel="noopener noreferrer"><i class="bi bi-github" aria-hidden="true"></i><span class="visually-hidden">LezWatch PWA on GitHub \(opens in a new tab\)</span></a>#',
+                $html,
+                "{$name} has no GitHub link.",
+            );
+        }
+    }
+
     public function test_footer_omits_the_version_when_unknown(): void
     {
         config(['app.version' => null]);
