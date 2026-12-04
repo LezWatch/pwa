@@ -21,7 +21,8 @@ class ContentSecurityPolicyTest extends TestCase
 
     public function test_app_shell_sends_the_policy(): void
     {
-        $policy = $this->get('/')->assertOk()->headers->get('Content-Security-Policy');
+        $policy = $this->get('/')->assertOk()->assertHeader('Content-Security-Policy')
+            ->headers->get('Content-Security-Policy');
 
         foreach (["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "worker-src 'self'", "connect-src 'self'"] as $directive) {
             $this->assertStringContainsString($directive, $policy);
@@ -43,9 +44,12 @@ class ContentSecurityPolicyTest extends TestCase
     {
         config(['app.csp_report_only' => true]);
 
-        $this->get('/')
+        $policy = $this->get('/')
             ->assertHeader('Content-Security-Policy-Report-Only')
-            ->assertHeaderMissing('Content-Security-Policy');
+            ->assertHeaderMissing('Content-Security-Policy')
+            ->headers->get('Content-Security-Policy-Report-Only');
+
+        $this->assertStringContainsString("script-src 'self'", $policy);
     }
 
     public function test_admin_login_sends_it(): void

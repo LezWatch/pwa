@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Send a strict Content-Security-Policy on every response Laravel makes: the app shell, `/sw.js`, the API and the staff admin. Scripts, styles, fetches and workers come only from this site, and nothing inline or remote is allowed. This goes in before the ratings key is stored on the device, so no injected script can read it. Set `CSP_REPORT_ONLY=true` to report violations without blocking them.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

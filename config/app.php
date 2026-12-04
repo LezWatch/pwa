@@ -86,7 +86,8 @@ return [
 
     'timezone' => 'UTC',
 
-    // Send the Content-Security-Policy as report-only (log, don't block).
+    // Send the Content-Security-Policy as report-only: the browser reports
+    // violations in its console and blocks nothing.
     'csp_report_only' => (bool) env('CSP_REPORT_ONLY', false),
 
     /*
