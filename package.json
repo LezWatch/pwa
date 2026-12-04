@@ -13,6 +13,7 @@
         "installer": "npm install && composer install",
         "build:assets": "vite build",
         "dev": "vite",
+        "preview:fixtures": "vite --config vite.fixtures.config.mjs",
         "test": "vitest run",
         "typecheck": "tsc --noEmit"
     },

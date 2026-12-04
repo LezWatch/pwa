@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- On a phone, the filter sheet's title, Reset and close button stay at the top while you scroll the filters. The "Show N Shows" button now spans the sheet and is at least 44px tall.
 - While the filter sheet is open, screen readers and the keyboard can't reach the page behind it. Closing the sheet still returns focus to the button that opened it.
 - The filter sheet now saves your filters the same way setup does. It drops tropes the show list no longer has, and turns "Show Black-star shows" off when there are no Black-star shows.
 
