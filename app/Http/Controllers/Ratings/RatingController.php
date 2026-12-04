@@ -63,6 +63,52 @@ class RatingController extends Controller
     }
 
     /**
+     * "Delete my data": the key and every vote it signed, in one transaction.
+     * Order: IP limit, shape, signature, window, then delete.
+     *
+     * The signature is checked against the key in the request, enrolled or not,
+     * and a key that is unknown or already gone gets the same 200, so a retry
+     * after a lost response succeeds. A real delete: no soft-delete, no audit row.
+     */
+    public function destroy(Request $request): JsonResponse
+    {
+        $this->limits->hit('delete_per_ip', (string) $request->ip(), (int) config('ratings.limits.delete_per_ip'));
+
+        $input = RatingInput::fromRequest($request, [
+            'publicKey' => 'key',
+            'timestamp' => 'timestamp',
+            'signature' => 'signature',
+        ]);
+        [$publicKey, $timestamp] = [$input['publicKey'], $input['timestamp']];
+
+        if (! Signature::verify($publicKey, "lwtv-delete:v1:{$publicKey}:{$timestamp}", $input['signature'])) {
+            throw new RatingsException('invalid_signature', 401);
+        }
+
+        if (abs($timestamp - now()->timestamp) > (int) config('ratings.window')) {
+            throw new RatingsException('clock_skew', 409);
+        }
+
+        // The first statement is a write, never a read: in a DEFERRED WAL transaction a read
+        // opens a snapshot, and a commit by another connection before the first write makes
+        // SQLite refuse the upgrade at once (busy_timeout doesn't wait it out).
+        // The votes go explicitly, not by the cascade: foreign keys can be off (DB_FOREIGN_KEYS).
+        DB::transaction(function () use ($publicKey) {
+            Rating::query()
+                ->whereIn('rating_key_id', RatingKey::query()->select('id')->where('public_key', $publicKey))
+                ->delete();
+            RatingKey::query()->where('public_key', $publicKey)->delete();
+        });
+
+        // The counter is keyed by a hash the server could recompute from the key, so it goes too.
+        // A vote that looked the key up before this commit may still write that counter
+        // afterwards; the hourly prune removes it within about 2 h.
+        $this->limits->clear('votes_per_key', $publicKey);
+
+        return response()->json(['deleted' => true]);
+    }
+
+    /**
      * Write first, then read, in one transaction. A guarded update takes a newer
      * vote; insertOrIgnore takes a first one, so two racing first votes never
      * raise a unique violation. Only if neither wrote is the stored row read, to
@@ -77,6 +123,13 @@ class RatingController extends Controller
 
             $updated = Rating::query()->where($where)->where('signed_at', '<', $timestamp)
                 ->update(['stars' => $stars, 'signed_at' => $timestamp, 'updated_at' => now()]);
+
+            // store() read the key id before this transaction, so a delete may have landed
+            // since. The update above holds SQLite's write lock, so no delete can land
+            // after this check: a gone key is unknown_key, not a foreign-key failure.
+            if (! RatingKey::query()->whereKey($keyId)->exists()) {
+                throw new RatingsException('unknown_key', 401);
+            }
 
             $inserted = $updated === 0 && Rating::query()->insertOrIgnore($where + [
                 'stars' => $stars,

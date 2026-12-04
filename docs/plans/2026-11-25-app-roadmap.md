@@ -69,8 +69,10 @@
   - **The admin footer links to the repo, #78** (#79).
   - **The service-worker kill switch, dry-run locally, #90,** because 0.1.0 adds an offline route. This is the ops chore below.
 - [ ] **0.2.0 "Ratings service"**: milestone [0.2.0](https://github.com/LezWatch/pwa/milestone/9), #15, #16 and #19. It got its own release because it's the first time the server takes writes from phones (Mika, 2026-12-04). The stack and the key are decided (recorded on #15): this Laravel app, and the Ed25519 key from #13.
-  - #19 fills in `deleteServerData()` in `resources/js/app/data.ts`, with a short timeout. It also puts "and deletes your ratings from our server" back in the delete dialog, and takes over #12's last acceptance box.
-  - The host nginx chore below has to land before #15's rate limiting, or every device shares the proxy's address.
+  - **Built:** the ratings service, with enroll (a proof-of-work puzzle and a signed key), vote and delete, per-address and per-key limits, and a client module in `resources/js/store/ratings.ts`. There is no voting UI yet; that is the rate sheet, #10. The API is in `docs/api/ratings-v1.md` and the logging policy in `docs/privacy/ratings.md`.
+  - #19 is done: "Delete my data" now deletes your ratings from the server first (`deleteServerData()` in `resources/js/app/data.ts`, 5-second timeout), and offers "Delete from this phone only" if the server can't be reached. The delete dialog says it again, and #19 took over #12's last acceptance box.
+  - **The CSP, #96, is done.** Every Laravel response carries a strict Content-Security-Policy, in before the key is stored on the device.
+  - The host nginx chore below is done, and the deploy runbook (setup step 8) has a check for it.
 - [ ] **Later (1.0.0):** the rate sheet (#10), the first-rating check (#11, #17, mechanism not chosen), and the aggregates endpoint (#18) that #9's viewer score reads.
 
 ## Server and ops chores

@@ -1,4 +1,4 @@
-// The ratings service client: enroll this device's key, then send signed votes.
+// The ratings service client: enroll this device's key, send signed votes, and delete them.
 // Besides app/data.ts, the only module that calls fetch, and only for these routes.
 // See docs/superpowers/specs/2026-12-04-ratings-service-design.md.
 import { toBase64Url } from './base64url';
@@ -9,12 +9,19 @@ import { solve } from './pow';
 type Route = '/api/enroll/challenge' | '/api/enroll' | '/api/ratings';
 type Stars = 1 | 2 | 3 | 4 | 5;
 
+type Method = 'GET' | 'POST' | 'DELETE';
+
 const TIMEOUT_MS = 10_000;
+const DELETE_TIMEOUT_MS = 5_000;
 
 /**
  * A ratings request that failed. `code` is the server's error code, or null for a
  * network error, a timeout or a body with no code. `status` is null when no
  * response came back. `retryAfter` is the seconds a 429 asked to wait.
+ *
+ * One code is the client's own: `'deleting'` (status null, not retryable) means
+ * deleteServerRatings() is under way or done for this key, so the vote or
+ * enrollment was refused or stopped rather than write the key back.
  */
 export class RatingsApiError extends Error {
     readonly code: string | null;
@@ -32,6 +39,10 @@ export class RatingsApiError extends Error {
     }
 }
 
+function deletingError(): RatingsApiError {
+    return new RatingsApiError('This device is deleting its ratings.', 'deleting', null, false);
+}
+
 function retryAfterSeconds(res: Response): number | undefined {
     const header = res.headers.get('Retry-After');
     if (!header) return undefined;
@@ -41,17 +52,21 @@ function retryAfterSeconds(res: Response): number | undefined {
 }
 
 /**
- * One request with its own 10-second timer. Bare JSON, no cache, and no
- * credentials beyond the defaults. Resolves with the parsed 2xx body.
+ * One request with its own timer: 10 seconds for enroll and votes, 5 for delete.
+ * Bare JSON, no cache, and no credentials beyond the defaults. Resolves with the
+ * parsed 2xx body. `signal` aborts it early, as a delete does to an enrollment.
  */
-async function call(route: Route, body?: object): Promise<unknown> {
+async function call(route: Route, method: Method, timeoutMs: number, body?: object, signal?: AbortSignal): Promise<unknown> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const onAbort = () => controller.abort();
+    if (signal?.aborted) controller.abort();
+    signal?.addEventListener('abort', onAbort);
     let res: Response;
     let text: string;
     try {
         res = await fetch(route, {
-            method: body ? 'POST' : 'GET',
+            method,
             headers: body ? { 'Content-Type': 'application/json' } : undefined,
             body: body ? JSON.stringify(body) : undefined,
             cache: 'no-store',
@@ -64,6 +79,7 @@ async function call(route: Route, body?: object): Promise<unknown> {
         throw new RatingsApiError(`${route} ${why}.`, null, null, true);
     } finally {
         clearTimeout(timer);
+        signal?.removeEventListener('abort', onAbort);
     }
 
     let data: unknown = null;
@@ -90,8 +106,41 @@ async function sign(key: CryptoKey, message: string): Promise<string> {
     return toBase64Url(await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(message)));
 }
 
-async function enrollOnce(identity: Identity): Promise<void> {
-    const challenge = (await call('/api/enroll/challenge')) as { token?: unknown; difficulty?: unknown } | null;
+/**
+ * Builds (and signs) a body, sends it, and on clock_skew signs once more: call() has
+ * already taken the offset from that response's Date. Shared by votes and delete.
+ * `recover`, if given, sees each RatingsApiError first; true means build and send again.
+ */
+async function sendSigned(
+    route: Route,
+    method: Method,
+    timeoutMs: number,
+    build: () => Promise<object>,
+    recover?: (e: RatingsApiError) => Promise<boolean>,
+): Promise<unknown> {
+    let skewCorrected = false;
+    for (;;) {
+        // Signed at send time, and again for each resend, since time has passed.
+        const body = await build();
+        try {
+            return await call(route, method, timeoutMs, body);
+        } catch (e) {
+            if (!(e instanceof RatingsApiError)) throw e;
+            if (recover && (await recover(e))) continue;
+            if (e.code === 'clock_skew' && !skewCorrected) {
+                skewCorrected = true;
+                continue;
+            }
+            throw e;
+        }
+    }
+}
+
+async function enrollOnce(identity: Identity, signal: AbortSignal): Promise<void> {
+    const challenge = (await call('/api/enroll/challenge', 'GET', TIMEOUT_MS, undefined, signal)) as {
+        token?: unknown;
+        difficulty?: unknown;
+    } | null;
     const token = challenge?.token;
     const difficulty = challenge?.difficulty;
     if (typeof token !== 'string' || !Number.isInteger(difficulty) || (difficulty as number) < 0 || (difficulty as number) > 256) {
@@ -100,35 +149,67 @@ async function enrollOnce(identity: Identity): Promise<void> {
 
     const publicKey = identity.publicKeyRaw;
     // Solve time doesn't count toward a timeout: the POST's timer starts in call(), after this.
-    const counter = await solve(token, publicKey, difficulty as number);
+    const counter = await solve(token, publicKey, difficulty as number, signal);
     const signature = await sign(identity.privateKey, `lwtv-enroll:v1:${token}:${publicKey}`);
 
-    const result = (await call('/api/enroll', { publicKey, token, counter, signature })) as { enrolled?: unknown } | null;
+    // The last moment to stop. Once the POST is sent it is not aborted: aborting a request
+    // already on the wire doesn't un-send it, and the server could then enroll the key after
+    // the DELETE. deleteServerRatings() waits for it to finish instead.
+    if (signal.aborted) throw deletingError();
+    const result = (await call('/api/enroll', 'POST', TIMEOUT_MS, { publicKey, token, counter, signature })) as {
+        enrolled?: unknown;
+    } | null;
     if (result?.enrolled !== true) throw unexpected('/api/enroll');
 }
 
-// One enrollment at a time per key, shared by every caller that needs it.
-const enrolling = new Map<string, Promise<void>>();
+// One enrollment at a time per key, shared by every caller that needs it, and the
+// controller a delete uses to stop it.
+const enrolling = new Map<string, { pending: Promise<void>; controller: AbortController }>();
+
+// Keys whose server delete is under way, or done and about to be wiped from this device.
+const deleting = new Set<string>();
+
+// Keys the server has confirmed deleted. Their flag is never cleared, even by a later failed delete.
+const deleted = new Set<string>();
+
+// One delete at a time per key, shared by every caller.
+const deletes = new Map<string, Promise<void>>();
+
+// Votes asleep in nextTimestamp(). A delete wakes them, so its drain doesn't wait out the sleep.
+const sleepers = new Set<() => void>();
 
 /**
  * Fetches a challenge, solves it in a worker, and enrolls the key. A key that's
  * already enrolled succeeds too. On bad_challenge it solves one fresh challenge.
+ * Rejects with code `'deleting'` while deleteServerRatings() is under way for the key.
  */
 export function enroll(identity: Identity): Promise<void> {
     const key = identity.publicKeyRaw;
-    let pending = enrolling.get(key);
-    if (!pending) {
-        pending = (async () => {
+    if (deleting.has(key)) return Promise.reject(deletingError());
+    let entry = enrolling.get(key);
+    if (!entry) {
+        const controller = new AbortController();
+        const { signal } = controller;
+        const pending = (async () => {
             try {
-                await enrollOnce(identity);
+                try {
+                    await enrollOnce(identity, signal);
+                } catch (e) {
+                    if (!(e instanceof RatingsApiError) || e.code !== 'bad_challenge') throw e;
+                    await enrollOnce(identity, signal);
+                }
             } catch (e) {
-                if (!(e instanceof RatingsApiError) || e.code !== 'bad_challenge') throw e;
-                await enrollOnce(identity);
+                // Whatever an abort surfaced as (AbortError, a "timed out"), it was a delete.
+                if (signal.aborted) throw deletingError();
+                throw e;
             }
-        })().finally(() => enrolling.delete(key));
-        enrolling.set(key, pending);
+        })().finally(() => {
+            if (enrolling.get(key)?.pending === pending) enrolling.delete(key);
+        });
+        entry = { pending, controller };
+        enrolling.set(key, entry);
     }
-    return pending;
+    return entry.pending;
 }
 
 // Per show: the tail of its queue, and the last timestamp sent for it.
@@ -138,9 +219,13 @@ const lastSent = new Map<number, number>();
 /** The server's timestamp window, in seconds: no stored vote can be signed further ahead. */
 const MAX_STORED_AHEAD = 600;
 
-/** Waits, if need be, so this show's timestamp is strictly later than the last one sent. */
-async function nextTimestamp(showId: number): Promise<number> {
+/**
+ * Waits, if need be, so this show's timestamp is strictly later than the last one sent.
+ * Rejects with `'deleting'` once a delete starts for the key, waking early to do so.
+ */
+async function nextTimestamp(showId: number, key: string): Promise<number> {
     for (;;) {
+        if (deleting.has(key)) throw deletingError();
         let last = lastSent.get(showId);
         const now = serverNow();
         // Kept after a failure and signed on a clock far ahead: the server's window is 600 s,
@@ -150,32 +235,38 @@ async function nextTimestamp(showId: number): Promise<number> {
             last = undefined;
         }
         if (last === undefined || now > last) return now;
-        await new Promise((resolve) => setTimeout(resolve, msUntilAfter(last)));
+        await new Promise<void>((resolve) => {
+            const wake = () => {
+                clearTimeout(timer);
+                sleepers.delete(wake);
+                resolve();
+            };
+            const timer = setTimeout(wake, msUntilAfter(last));
+            sleepers.add(wake);
+        });
     }
 }
 
 async function send(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
     let enrolled = false;
-    let skewCorrected = false;
-    for (;;) {
-        // Signed at send time, and again for each resend, since time has passed.
-        const timestamp = await nextTimestamp(showId);
-        const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
-        const before = lastSent.get(showId);
-        lastSent.set(showId, timestamp);
-
-        try {
-            const result = (await call('/api/ratings', {
-                showId,
-                stars,
-                timestamp,
-                publicKey: identity.publicKeyRaw,
-                signature,
-            })) as { saved?: unknown } | null;
-            if (result?.saved !== true) throw unexpected('/api/ratings');
-            return 'saved';
-        } catch (e) {
-            if (!(e instanceof RatingsApiError)) throw e;
+    let before: number | undefined;
+    const result = (await sendSigned(
+        '/api/ratings',
+        'POST',
+        TIMEOUT_MS,
+        async () => {
+            // A vote queued behind another, or resent, must not reach a key being deleted.
+            // Checked again after each await: a delete may have started meanwhile.
+            const key = identity.publicKeyRaw;
+            if (deleting.has(key)) throw deletingError();
+            const timestamp = await nextTimestamp(showId, key);
+            const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
+            if (deleting.has(key)) throw deletingError();
+            before = lastSent.get(showId);
+            lastSent.set(showId, timestamp);
+            return { showId, stars, timestamp, publicKey: identity.publicKeyRaw, signature };
+        },
+        async (e) => {
             if (e.code === 'unknown_key' || e.code === 'clock_skew') {
                 // The server stored nothing, so this timestamp mustn't hold back the next.
                 if (before === undefined) lastSent.delete(showId);
@@ -184,27 +275,26 @@ async function send(identity: Identity, showId: number, stars: Stars): Promise<'
             if (e.code === 'unknown_key' && !enrolled) {
                 enrolled = true;
                 await enroll(identity);
-                continue;
+                return true;
             }
-            if (e.code === 'clock_skew' && !skewCorrected) {
-                // call() has already taken the offset from this response's Date.
-                skewCorrected = true;
-                continue;
-            }
-            throw e;
-        }
-    }
+            return false;
+        },
+    )) as { saved?: unknown } | null;
+    if (result?.saved !== true) throw unexpected('/api/ratings');
+    return 'saved';
 }
 
 /**
  * Signs and sends one vote. Votes for one show go one at a time, each with a
  * later timestamp than the last. On unknown_key it enrolls once and resends;
- * on clock_skew it corrects the clock and signs once more.
+ * on clock_skew it corrects the clock and signs once more. Rejects with code
+ * `'deleting'` while deleteServerRatings() is under way for the key.
  */
 export function sendRating(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
     if (!Number.isInteger(showId) || showId < 1 || ![1, 2, 3, 4, 5].includes(stars)) {
         return Promise.reject(new RangeError('A rating needs a show id and 1 to 5 stars.'));
     }
+    if (deleting.has(identity.publicKeyRaw)) return Promise.reject(deletingError());
     const previous = queues.get(showId) ?? Promise.resolve();
     const result = previous.then(() => send(identity, showId, stars));
     // A failure here must not stop the next vote for this show.
@@ -216,10 +306,67 @@ export function sendRating(identity: Identity, showId: number, stars: Stars): Pr
     return result;
 }
 
+/**
+ * Deletes this key's votes and the key from the server (a signed DELETE, 5-second
+ * timeout, clock_skew handled as for a vote). Resolves on `{ deleted: true }`, which
+ * the server sends for an unknown key too, and otherwise rejects with RatingsApiError.
+ *
+ * First it stops this module writing the key back: new votes and enrollments for the
+ * key reject with `'deleting'`, an enrollment still fetching or solving is aborted, and
+ * it waits for every vote in flight, so none can meet unknown_key and re-enroll after
+ * the DELETE. A vote not yet sent (queued, waiting for a timestamp, signing) rejects
+ * with `'deleting'` instead. On success it forgets the queues, timestamps and enrollment
+ * and stays in that state for good, since the device is about to wipe. On failure votes
+ * work again, unless an earlier delete for the key succeeded.
+ *
+ * Concurrent calls for one key share one delete.
+ */
+export function deleteServerRatings(identity: Identity): Promise<void> {
+    const key = identity.publicKeyRaw;
+    let pending = deletes.get(key);
+    if (!pending) {
+        pending = deleteOnce(identity).finally(() => {
+            if (deletes.get(key) === pending) deletes.delete(key);
+        });
+        deletes.set(key, pending);
+    }
+    return pending;
+}
+
+async function deleteOnce(identity: Identity): Promise<void> {
+    const key = identity.publicKeyRaw;
+    deleting.add(key);
+    for (const wake of [...sleepers]) wake();
+    try {
+        const entry = enrolling.get(key);
+        entry?.controller.abort();
+        // Queue tails never reject; an enrollment may.
+        await Promise.all([...queues.values(), entry?.pending.catch(() => undefined)]);
+
+        const result = (await sendSigned('/api/ratings', 'DELETE', DELETE_TIMEOUT_MS, async () => {
+            const timestamp = serverNow();
+            const signature = await sign(identity.privateKey, `lwtv-delete:v1:${key}:${timestamp}`);
+            return { publicKey: key, timestamp, signature };
+        })) as { deleted?: unknown } | null;
+        if (result?.deleted !== true) throw unexpected('/api/ratings');
+    } catch (e) {
+        if (!deleted.has(key)) deleting.delete(key);
+        throw e;
+    }
+    deleted.add(key);
+    // Votes are queued per show, not per key, and this device has one key.
+    queues.clear();
+    lastSent.clear();
+    enrolling.delete(key);
+}
+
 /** Test helper: forget queues, timestamps, enrollments and the clock offset. Not part of the public API. */
 export function __resetRatingsForTests(): void {
     queues.clear();
     lastSent.clear();
     enrolling.clear();
+    deleting.clear();
+    deleted.clear();
+    deletes.clear();
     __resetClockForTests();
 }

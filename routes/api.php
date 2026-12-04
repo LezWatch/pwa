@@ -14,3 +14,4 @@ Route::get('/availability', [AvailabilityController::class, 'index']);
 Route::get('/enroll/challenge', [EnrollController::class, 'challenge']);
 Route::post('/enroll', [EnrollController::class, 'enroll']);
 Route::post('/ratings', [RatingController::class, 'store']);
+Route::delete('/ratings', [RatingController::class, 'destroy']);

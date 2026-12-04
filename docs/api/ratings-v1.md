@@ -155,10 +155,50 @@ kept. A show id that is not in the catalogue is `unknown_show`.
 
 The phone signs a vote when it sends it, not when the person taps a star.
 
-### Delete
+### `DELETE /api/ratings`
 
-`DELETE /api/ratings` arrives in a later PR of this release. This page gets
-its section then.
+Deletes a key and every vote it signed. This is what "Delete my data" calls.
+
+```json
+{
+  "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+  "timestamp": 1796342400,
+  "signature": "<86 characters of base64url>"
+}
+```
+
+The signature is over `lwtv-delete:v1:{publicKey}:{timestamp}`. As with a
+vote, the timestamp must be within the window of the server's clock.
+
+The server checks, in this order: the per-address limit, the shape, the
+signature, then the window. Then it deletes the votes and the key in one
+transaction, and clears the key's vote counter (the `votes_per_key` count, which
+is keyed by a hash of the public key). It does not look the key up first.
+
+* **200** `{"deleted": true}`: the key and its votes are gone.
+
+It answers 200 for a key that was never enrolled and for one that was already
+deleted. The signature is checked against the key in the request, so only
+someone holding the private key gets that far, but the answer never says
+whether the key existed. A phone whose first delete reached the server but lost
+the reply can send it again and get the same 200.
+
+The delete is real. There is no soft delete and no record that it happened.
+Backups made earlier still hold the rows until they age out (see
+`docs/privacy/ratings.md`).
+
+The errors it can return:
+
+| Status | Code | When |
+|---|---|---|
+| 429 | `too_many_requests` | The address is past `RATINGS_DELETE_PER_IP` |
+| 422 | `invalid_request` | The body is not a JSON object, or a field is missing or the wrong shape |
+| 401 | `invalid_signature` | The signature does not verify for that key and timestamp |
+| 409 | `clock_skew` | The timestamp is outside the window |
+
+There is no `unknown_key` here. Every request that reaches the limit check
+counts against the address's allowance, including one that then fails on shape
+or signature, because the limit is checked first.
 
 ---
 
@@ -176,6 +216,10 @@ its section then.
 | 429 | `too_many_requests` | A rate limit | Does not retry on its own. `retryable` is true; wait `retryAfter` seconds |
 | 5xx | none | Server trouble | Does not retry on its own. `retryable` is true; back off |
 | none | none | No answer: a network error or a timeout | Does not retry on its own. `retryable` is true |
+| none | `deleting` | Not from the server. `deleteServerRatings` is running or has finished for this key | `sendRating` and `enroll` refuse to send. `retryable` is false |
+
+`deleting` is the client's own code. It has `status: null` and is never sent
+over the network. See [the client module](#9-the-client-module).
 
 A 429 carries a `Retry-After` header in seconds. It is never less than 1.
 
@@ -283,7 +327,9 @@ then. The time to solve is not part of any request's timeout.
 ## 8. Rate limits
 
 Every limit is per hour. The counters hold a keyed hash of the address or key,
-never the raw value, and they expire within the hour. An over-limit request
+never the raw value. A counter stops counting an hour after its first hit.
+The hourly prune (`ratings:prune-limits`) removes expired rows, so a row can
+stay in the table for up to about two hours. An over-limit request
 gets 429 `too_many_requests` with `Retry-After`.
 
 | Limit | Default | Env name |
@@ -293,9 +339,6 @@ gets 429 `too_many_requests` with `Retry-After`.
 | Votes, per key | 120 | `RATINGS_VOTES_PER_KEY` |
 | Votes, per address | 1200 | `RATINGS_VOTES_PER_IP` |
 | Deletes, per address | 30 | `RATINGS_DELETE_PER_IP` |
-
-The delete limit is set up in config. Nothing uses it until the delete
-endpoint lands.
 
 The other settings, from `config/ratings.php`:
 
@@ -314,8 +357,8 @@ something when the host nginx sets `X-Forwarded-For` itself, with
 `$proxy_add_x_forwarded_for` or `$remote_addr` (see `docs/runbooks/deploy.md`).
 Without a header set by the host, nginx passes the client's own
 `X-Forwarded-For` through, and Laravel trusts the private-range proxy, so a
-client could forge its address and slip past the per-address limits. PR 3's
-runbook check tests a forged header.
+client could forge its address and slip past the per-address limits. Step 8 of
+the deploy runbook ("Check the forwarding") tests a forged header.
 
 ---
 
@@ -323,11 +366,12 @@ runbook check tests a forged header.
 
 `resources/js/store/ratings.ts`. It is the only module besides `app/data.ts`
 that calls `fetch`, and only for these routes. Requests use `cache: 'no-store'`
-and a 10-second timeout each.
+and a timeout each: 10 seconds for enroll and votes, 5 seconds for the delete.
 
 ```ts
 enroll(identity: Identity): Promise<void>
 sendRating(identity: Identity, showId: number, stars: 1 | 2 | 3 | 4 | 5): Promise<'saved'>
+deleteServerRatings(identity: Identity): Promise<void>
 ```
 
 ### `enroll`
@@ -340,6 +384,9 @@ posts it. An already-enrolled key succeeds too.
 * On `bad_challenge` it fetches a new challenge and solves once more. A second
   `bad_challenge` is thrown.
 * Nothing else is retried.
+* While `deleteServerRatings` runs for the key, a new call rejects with
+  `deleting`. An enrollment already under way is aborted if its POST has not
+  been sent yet.
 
 ### `sendRating`
 
@@ -353,13 +400,40 @@ and a duplicate resend.
 * Each try is signed at send time, so a resend gets a fresh timestamp.
 * On `unknown_key` it calls `enroll`, once, then sends again.
 * On `clock_skew` it signs again once, with the corrected clock.
+* While `deleteServerRatings` runs for the key, it rejects with `deleting`,
+  including a vote that was queued, waiting for a later timestamp or still
+  signing when the delete began.
 * Anything else is thrown as a `RatingsApiError`.
+
+### `deleteServerRatings`
+
+Signs and sends `DELETE /api/ratings` for this device's key. It resolves when
+the server answers `{"deleted": true}`, and otherwise rejects with a
+`RatingsApiError`.
+
+* The timeout is 5 seconds, not 10.
+* On `clock_skew` it signs again once, with the corrected clock, as a vote does.
+* It sets the key's `deleting` state first. From then on `sendRating` and
+  `enroll` reject with `deleting`. An enrollment whose POST has not been sent is
+  aborted. Then it waits for the queued votes and any enrollment already in
+  flight to finish, so none of them can meet `unknown_key` and enroll the key
+  again after the delete.
+* On success it forgets the vote queues, last-sent timestamps and enrollment,
+  and stays in the `deleting` state, because the device is about to be wiped.
+* On failure the state is cleared and votes work again, unless an earlier
+  delete for the key succeeded: a deleted key stays refused.
+* Calls for the same key while one is under way share it, so one DELETE is sent.
+
+The settings screen calls it through `deleteServerData()` in `app/data.ts`,
+which sends nothing when the device has no key. If the delete fails, the
+"Delete my data" dialog does not wipe the phone. It offers "Delete from this
+phone only" as well as another try.
 
 ### `RatingsApiError`
 
 | Field | Meaning |
 |---|---|
-| `code` | The server's error code, or `null` for a network error, a timeout, or a body with no code |
+| `code` | The server's error code, `'deleting'` (the client's own), or `null` for a network error, a timeout, or a body with no code |
 | `status` | The HTTP status, or `null` when no answer came back |
 | `retryable` | `true` for a network error, a timeout, a 429 or any 5xx. `false` otherwise |
 | `retryAfter` | Seconds a 429 asked you to wait. Only set on a 429 with a readable `Retry-After` |
