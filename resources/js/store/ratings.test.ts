@@ -70,6 +70,17 @@ const { setImmediate } = globalThis as unknown as { setImmediate: (cb: () => voi
 const flush = async () => {
     for (let i = 0; i < 10; i++) await new Promise<void>((r) => setImmediate(r));
 };
+/**
+ * Waits, on real time, until `done()` is true. Web Crypto signs on Node's thread pool, so a fixed
+ * number of turns is not enough on a slow machine (CI). Fails after 5 s rather than hanging.
+ */
+const until = async (done: () => boolean, ms = 5_000) => {
+    const deadline = performance.now() + ms;
+    while (!done()) {
+        if (performance.now() > deadline) throw new Error('until(): condition not met in time');
+        await new Promise<void>((r) => setImmediate(r));
+    }
+};
 
 async function verifies(message: string, signature: string): Promise<boolean> {
     return crypto.subtle.verify('Ed25519', identity.publicKey, fromBase64Url(signature), new TextEncoder().encode(message));
@@ -173,7 +184,7 @@ test('a clock corrected backwards resends at once: the rejected timestamp does n
     const calls = stubServer([error(409, 'clock_skew', { Date: httpDate(NOW - 3_600_000) }), saved]);
     let result: string | undefined;
     void sendRating(identity, 3, 2).then((r) => (result = r));
-    await flush();
+    await until(() => result !== undefined);
     expect(result).toBe('saved');
     expect(bodyOf(calls[1]).timestamp).toBe(Math.floor(NOW / 1000) - 3600);
 });
@@ -242,7 +253,7 @@ test('a far-future timestamp kept after a failure is dropped once the clock is c
 
     let result: string | undefined;
     void sendRating(identity, 3, 3).then((r) => (result = r));
-    await flush();
+    await until(() => result !== undefined);
     expect(result).toBe('saved');
     expect(bodyOf(calls[1]).timestamp).toBe(Math.floor(NOW / 1000) - 3600);
 });
@@ -266,7 +277,7 @@ test('a vote times out after 10 seconds, retryable', async () => {
     fakeClock();
     const calls = stubServer(['hang']);
     const pending = rejection(sendRating(identity, 1, 1));
-    await flush();
+    await until(() => calls.length === 1);
     expect(calls).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(9_999);
     expect(calls[0].init.signal!.aborted).toBe(false);
@@ -329,13 +340,17 @@ test('enroll solves a fresh challenge once after bad_challenge, then gives up', 
 
 test("the enroll POST's 10-second timer starts after the puzzle is solved", async () => {
     fakeClock();
-    vi.mocked(solve).mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('7'), 15_000)));
+    let solving = false;
+    vi.mocked(solve).mockImplementation(() => {
+        solving = true;
+        return new Promise((resolve) => setTimeout(() => resolve('7'), 15_000));
+    });
     const calls = stubServer([challenge, { status: 201, body: { enrolled: true } }]);
 
     const pending = enroll(identity);
-    await flush();
+    await until(() => solving);
     await vi.advanceTimersByTimeAsync(15_000);
-    await flush();
+    await until(() => calls.length === 2);
     expect(calls).toHaveLength(2);
     await expect(pending).resolves.toBeUndefined();
 });
