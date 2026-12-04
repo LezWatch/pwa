@@ -49,6 +49,25 @@ class DeployBackupSnippetTest extends TestCase
         $this->assertSame(2, (int) $live->query('SELECT COUNT(*) FROM ratings_limits')->fetchColumn());
     }
 
+    public function test_backup_removes_temporary_copies_left_by_earlier_deploys(): void
+    {
+        $db = $this->database(withLimits: true);
+        // Left by earlier deploys of other versions that were killed partway, with SQLite's side files.
+        mkdir("{$this->dir}/backups");
+        foreach (['', '-journal', '-wal', '-shm'] as $suffix) {
+            file_put_contents("{$this->dir}/backups/pre-other.sqlite.tmp{$suffix}", 'not a database');
+        }
+        // A finished backup of another version is not a leftover.
+        copy($db, "{$this->dir}/backups/pre-other.sqlite");
+
+        $process = $this->runBackup($db, 'abc123', 5);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame([], glob("{$this->dir}/backups/*.tmp*"));
+        $this->assertFileExists("{$this->dir}/backups/pre-other.sqlite");
+        $this->assertFileExists("{$this->dir}/backups/pre-abc123.sqlite");
+    }
+
     public function test_backup_without_the_limits_table_still_works(): void
     {
         $db = $this->database(withLimits: false);

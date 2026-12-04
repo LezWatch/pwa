@@ -166,10 +166,14 @@ db_backup() {
     in_app php -r '
         [$db, $dir, $sha, $keep] = array_slice($argv, 1);
         is_dir($dir) || mkdir($dir, 0775, true);
+        // Temporary copies left by any earlier deploy killed partway, with their -journal,
+        // -wal and -shm side files: they may still hold the counters.
+        foreach (glob("$dir/pre-*.sqlite.tmp*") ?: [] as $stale) {
+            @unlink($stale);
+        }
         $file = "$dir/pre-$sha.sqlite";
         $tmp = "$file.tmp";
         @unlink($file);
-        @unlink($tmp);
         // The rate-limit counters (hashed addresses) stay out of backups. The copy is
         // cleaned under a temporary name and renamed when clean, so pre-*.sqlite only
         // ever holds a clean copy, even if php is killed partway.
