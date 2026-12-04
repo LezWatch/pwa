@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultSettings, type Settings } from '../../store';
 import { Button } from '../design';
 import { cleanTropes, hasAntiShows } from '../setup/logic';
 import type { Availability, Catalogue } from '../types';
 import { Switch } from '../ui/Switch';
+import { useSheet } from '../ui/useSheet';
 import { byName, filterShows } from './filter';
 import { applyLabel, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
 
@@ -32,18 +33,14 @@ const TIERS: Array<{ id: Tier; label: string }> = [
     { id: 'bronze', label: 'Bronze' },
 ];
 
-const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** How far down, in px, the handle has to be dragged before letting go closes the sheet. */
-export const DRAG_CLOSE = 80;
-
 export function FilterSheet({ catalogue, availability, settings, onApply, onClose }: FilterSheetProps) {
     const [draft, setDraft] = useState<Settings>(settings);
     const [busy, setBusy] = useState(false);
     const panel = useRef<HTMLDivElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
-    /** Where the handle drag started, or null when there is none. */
-    const dragFrom = useRef<number | null>(null);
+    // Escape, the Tab wrap, and dragging the handle down, which closes the sheet like Back and
+    // throws the draft away.
+    const { grip } = useSheet(panel, heading, onClose);
 
     // Included first, then excluded, then the rest, each by name. Fixed on mount so chips don't jump.
     const [tropeIds] = useState(() => {
@@ -60,65 +57,7 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
         heading.current?.focus();
     }, []);
 
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-                onClose();
-                return;
-            }
-            if (e.key !== 'Tab' || !panel.current) return;
-            const items = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE));
-            if (items.length === 0) return;
-            const first = items[0];
-            const last = items[items.length - 1];
-            const active = document.activeElement;
-            if (e.shiftKey && (active === first || active === heading.current || !panel.current.contains(active))) {
-                e.preventDefault();
-                last.focus();
-            } else if (!e.shiftKey && (active === last || !panel.current.contains(active))) {
-                e.preventDefault();
-                first.focus();
-            }
-        };
-        document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
-    }, [onClose]);
-
     const patch = (p: Partial<Settings>) => setDraft((d) => ({ ...d, ...p }));
-
-    // Dragging the handle down closes the sheet like Back, throwing the draft away. The gesture
-    // starts only on the handle, so it never fights the body's scrolling. Keyboard and screen
-    // reader users have Escape and the close button instead.
-    const dragged = (y: number) => Math.max(0, y - (dragFrom.current ?? y));
-    const endDrag = (close: boolean) => {
-        dragFrom.current = null;
-        if (panel.current) {
-            panel.current.style.transition = '';
-            panel.current.style.transform = '';
-        }
-        if (close) onClose();
-    };
-    const grip = {
-        onPointerDown(e: PointerEvent<HTMLDivElement>) {
-            if (!e.isPrimary) return;
-            dragFrom.current = e.clientY;
-            // Follow the finger with no lag; the snap back on release animates.
-            if (panel.current) panel.current.style.transition = 'none';
-            // Not in jsdom.
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-        },
-        onPointerMove(e: PointerEvent<HTMLDivElement>) {
-            if (dragFrom.current === null || !panel.current) return;
-            panel.current.style.transform = `translateY(${dragged(e.clientY)}px)`;
-        },
-        onPointerUp(e: PointerEvent<HTMLDivElement>) {
-            if (dragFrom.current === null) return;
-            endDrag(dragged(e.clientY) >= DRAG_CLOSE);
-        },
-        onPointerCancel() {
-            if (dragFrom.current !== null) endDrag(false);
-        },
-    };
 
     const toggleTier = (tier: Tier) => {
         if (!draft.starsOnly) return;

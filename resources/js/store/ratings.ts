@@ -3,10 +3,11 @@
 // See docs/superpowers/specs/2026-12-04-ratings-service-design.md.
 import { toBase64Url } from './base64url';
 import { msUntilAfter, noteServerDate, serverNow, __resetClockForTests } from './clock';
+import { channel, type StoreMessage } from './db';
 import type { Identity } from './identity';
 import { solve } from './pow';
 
-type Route = '/api/enroll/challenge' | '/api/enroll' | '/api/ratings';
+type Route = '/api/enroll/challenge' | '/api/enroll' | '/api/ratings' | '/api/ratings/withdraw';
 type Stars = 1 | 2 | 3 | 4 | 5;
 
 type Method = 'GET' | 'POST' | 'DELETE';
@@ -19,9 +20,10 @@ const DELETE_TIMEOUT_MS = 5_000;
  * network error, a timeout or a body with no code. `status` is null when no
  * response came back. `retryAfter` is the seconds a 429 asked to wait.
  *
- * One code is the client's own: `'deleting'` (status null, not retryable) means
- * deleteServerRatings() is under way or done for this key, so the vote or
- * enrollment was refused or stopped rather than write the key back.
+ * Two codes are the client's own, both with status null and not retryable:
+ * `'deleting'` means deleteServerRatings() is under way or done for this key, so
+ * the vote or enrollment was refused or stopped rather than write the key back;
+ * `'cancelled'` means the caller's signal stopped a vote before it was sent.
  */
 export class RatingsApiError extends Error {
     readonly code: string | null;
@@ -178,14 +180,77 @@ const deletes = new Map<string, Promise<void>>();
 // Votes asleep in nextTimestamp(). A delete wakes them, so its drain doesn't wait out the sleep.
 const sleepers = new Set<() => void>();
 
+// Keys another tab says it is deleting. Cleared when that tab says its delete failed.
+const remoteDeleting = new Set<string>();
+
+/** True while this tab or another is deleting the key, or once a delete for it succeeded. */
+function refused(key: string): boolean {
+    return deleting.has(key) || remoteDeleting.has(key);
+}
+
+/** Stops this tab's unsent work for a key: wakes sleeping votes, aborts an enrollment not yet posted. */
+function stopUnsent(key: string): void {
+    for (const wake of [...sleepers]) wake();
+    enrolling.get(key)?.controller.abort();
+}
+
+let listeningOn: BroadcastChannel | null = null;
+
+function post(message: StoreMessage): void {
+    listen();
+    channel().postMessage(message);
+}
+
+function onMessage(event: MessageEvent<StoreMessage>): void {
+    const data = event.data;
+    if (data?.type === 'ratings-delete-query') {
+        // A tab that just opened: tell it about this tab's deletes.
+        for (const key of deleting) post({ type: 'ratings-delete', key, state: deleted.has(key) ? 'done' : 'started' });
+        return;
+    }
+    if (data?.type !== 'ratings-delete' || typeof data.key !== 'string') return;
+    switch (data.state) {
+        case 'started':
+            remoteDeleting.add(data.key);
+            stopUnsent(data.key);
+            break;
+        case 'failed':
+            remoteDeleting.delete(data.key);
+            break;
+        case 'done':
+            // As for this tab's own delete: refused for good, until the wipe reloads the tab.
+            deleted.add(data.key);
+            deleting.add(data.key);
+            remoteDeleting.delete(data.key);
+            break;
+    }
+}
+
+/**
+ * Listens on the store channel for other tabs' deletes, and the first time asks whether
+ * one is under way, so a tab opened or reloaded mid-delete refuses votes too. Runs at
+ * load and again from each entry point, in case the channel was replaced.
+ */
+function listen(): void {
+    const bc = channel();
+    if (bc === listeningOn) return;
+    bc.addEventListener('message', onMessage as EventListener);
+    const first = listeningOn === null;
+    listeningOn = bc;
+    if (first) bc.postMessage({ type: 'ratings-delete-query' } satisfies StoreMessage);
+}
+
+listen();
+
 /**
  * Fetches a challenge, solves it in a worker, and enrolls the key. A key that's
  * already enrolled succeeds too. On bad_challenge it solves one fresh challenge.
  * Rejects with code `'deleting'` while deleteServerRatings() is under way for the key.
  */
 export function enroll(identity: Identity): Promise<void> {
+    listen();
     const key = identity.publicKeyRaw;
-    if (deleting.has(key)) return Promise.reject(deletingError());
+    if (refused(key)) return Promise.reject(deletingError());
     let entry = enrolling.get(key);
     if (!entry) {
         const controller = new AbortController();
@@ -225,7 +290,7 @@ const MAX_STORED_AHEAD = 600;
  */
 async function nextTimestamp(showId: number, key: string): Promise<number> {
     for (;;) {
-        if (deleting.has(key)) throw deletingError();
+        if (refused(key)) throw deletingError();
         let last = lastSent.get(showId);
         const now = serverNow();
         // Kept after a failure and signed on a clock far ahead: the server's window is 600 s,
@@ -247,63 +312,112 @@ async function nextTimestamp(showId: number, key: string): Promise<number> {
     }
 }
 
-async function send(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
-    let enrolled = false;
-    let before: number | undefined;
-    const result = (await sendSigned(
-        '/api/ratings',
-        'POST',
-        TIMEOUT_MS,
-        async () => {
-            // A vote queued behind another, or resent, must not reach a key being deleted.
-            // Checked again after each await: a delete may have started meanwhile.
-            const key = identity.publicKeyRaw;
-            if (deleting.has(key)) throw deletingError();
-            const timestamp = await nextTimestamp(showId, key);
-            const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
-            if (deleting.has(key)) throw deletingError();
-            before = lastSent.get(showId);
-            lastSent.set(showId, timestamp);
-            return { showId, stars, timestamp, publicKey: identity.publicKeyRaw, signature };
-        },
-        async (e) => {
-            if (e.code === 'unknown_key' || e.code === 'clock_skew') {
-                // The server stored nothing, so this timestamp mustn't hold back the next.
-                if (before === undefined) lastSent.delete(showId);
-                else lastSent.set(showId, before);
-            }
-            if (e.code === 'unknown_key' && !enrolled) {
-                enrolled = true;
-                await enroll(identity);
-                return true;
-            }
-            return false;
-        },
-    )) as { saved?: unknown } | null;
-    if (result?.saved !== true) throw unexpected('/api/ratings');
-    return 'saved';
-}
+/** What a send can do to a show's vote: set it, or (null) take it back. */
+type Change = Stars | null;
 
 /**
- * Signs and sends one vote. Votes for one show go one at a time, each with a
- * later timestamp than the last. On unknown_key it enrolls once and resends;
- * on clock_skew it corrects the clock and signs once more. Rejects with code
- * `'deleting'` while deleteServerRatings() is under way for the key.
+ * `onCheck` is called as a vote's first-rating check (the enrollment puzzle) begins.
+ * `signal` cancels a vote not yet sent: it rejects with code `'cancelled'`. An
+ * enrollment already under way carries on, since an enrolled key is harmless.
  */
-export function sendRating(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
-    if (!Number.isInteger(showId) || showId < 1 || ![1, 2, 3, 4, 5].includes(stars)) {
-        return Promise.reject(new RangeError('A rating needs a show id and 1 to 5 stars.'));
+export type SendOptions = { onCheck?(): void; signal?: AbortSignal };
+
+function cancelledError(): RatingsApiError {
+    return new RatingsApiError('The rating was cancelled before it was sent.', 'cancelled', null, false);
+}
+
+async function send(identity: Identity, showId: number, stars: Change, options: SendOptions): Promise<void> {
+    const withdrawing = stars === null;
+    const route: Route = withdrawing ? '/api/ratings/withdraw' : '/api/ratings';
+    let enrolled = false;
+    let before: number | undefined;
+    let result: { saved?: unknown; withdrawn?: unknown } | null;
+    try {
+        result = (await sendSigned(
+            route,
+            'POST',
+            TIMEOUT_MS,
+            async () => {
+                // A change queued behind another, or resent, must not reach a key being deleted.
+                // Checked again after each await: a delete may have started meanwhile.
+                const key = identity.publicKeyRaw;
+                if (refused(key)) throw deletingError();
+                if (options.signal?.aborted) throw cancelledError();
+                const timestamp = await nextTimestamp(showId, key);
+                const message = withdrawing
+                    ? `lwtv-withdraw:v1:${showId}:${timestamp}`
+                    : `lwtv-rating:v1:${showId}:${stars}:${timestamp}`;
+                const signature = await sign(identity.privateKey, message);
+                if (refused(key)) throw deletingError();
+                // The last moment to stop: once sent, a vote can't be un-sent.
+                if (options.signal?.aborted) throw cancelledError();
+                before = lastSent.get(showId);
+                lastSent.set(showId, timestamp);
+                const base = { showId, timestamp, publicKey: identity.publicKeyRaw, signature };
+                return withdrawing ? base : { ...base, stars };
+            },
+            async (e) => {
+                if (e.code === 'unknown_key' || e.code === 'clock_skew') {
+                    // The server stored nothing, so this timestamp mustn't hold back the next.
+                    if (before === undefined) lastSent.delete(showId);
+                    else lastSent.set(showId, before);
+                }
+                // A key the server doesn't know has no vote to take back.
+                if (e.code === 'unknown_key' && !enrolled && !withdrawing) {
+                    enrolled = true;
+                    options.onCheck?.();
+                    await enroll(identity);
+                    return true;
+                }
+                return false;
+            },
+        )) as { saved?: unknown; withdrawn?: unknown } | null;
+    } catch (e) {
+        if (withdrawing && e instanceof RatingsApiError && e.code === 'unknown_key') return;
+        throw e;
     }
-    if (deleting.has(identity.publicKeyRaw)) return Promise.reject(deletingError());
+    if ((withdrawing ? result?.withdrawn : result?.saved) !== true) throw unexpected(route);
+}
+
+/** Queues a change behind this show's earlier ones. A failure must not stop the next. */
+function enqueue(identity: Identity, showId: number, stars: Change, options: SendOptions): Promise<void> {
+    listen();
+    if (refused(identity.publicKeyRaw)) return Promise.reject(deletingError());
     const previous = queues.get(showId) ?? Promise.resolve();
-    const result = previous.then(() => send(identity, showId, stars));
-    // A failure here must not stop the next vote for this show.
+    const result = previous.then(() => send(identity, showId, stars, options));
     const tail = result.catch(() => undefined);
     queues.set(showId, tail);
     void tail.then(() => {
         if (queues.get(showId) === tail) queues.delete(showId);
     });
     return result;
+}
+
+/**
+ * Signs and sends one vote. Votes for one show go one at a time, each with a
+ * later timestamp than the last. On unknown_key it enrolls once and resends,
+ * calling `onCheck` as the enrollment starts; on clock_skew it corrects the clock
+ * and signs once more. Rejects with code `'deleting'` while deleteServerRatings()
+ * is under way for the key.
+ */
+export function sendRating(identity: Identity, showId: number, stars: Stars, options: SendOptions = {}): Promise<'saved'> {
+    if (!Number.isInteger(showId) || showId < 1 || ![1, 2, 3, 4, 5].includes(stars)) {
+        return Promise.reject(new RangeError('A rating needs a show id and 1 to 5 stars.'));
+    }
+    return enqueue(identity, showId, stars, options).then(() => 'saved' as const);
+}
+
+/**
+ * Takes back this key's vote for one show. Queued with the show's votes, so a
+ * withdrawal sent after a vote is signed later than it. A key the server doesn't
+ * know has no vote, so unknown_key resolves without enrolling. Rejects with code
+ * `'deleting'` while deleteServerRatings() is under way for the key.
+ */
+export function withdrawRating(identity: Identity, showId: number): Promise<'withdrawn'> {
+    if (!Number.isInteger(showId) || showId < 1) {
+        return Promise.reject(new RangeError('A withdrawal needs a show id.'));
+    }
+    return enqueue(identity, showId, null, {}).then(() => 'withdrawn' as const);
 }
 
 /**
@@ -318,6 +432,9 @@ export function sendRating(identity: Identity, showId: number, stars: Stars): Pr
  * with `'deleting'` instead. On success it forgets the queues, timestamps and enrollment
  * and stays in that state for good, since the device is about to wipe. On failure votes
  * work again, unless an earlier delete for the key succeeded.
+ *
+ * Other tabs are told on the store channel before the DELETE is signed, and refuse the
+ * key the same way; they hear the outcome too. Their requests already sent may finish.
  *
  * Concurrent calls for one key share one delete.
  */
@@ -336,10 +453,12 @@ export function deleteServerRatings(identity: Identity): Promise<void> {
 async function deleteOnce(identity: Identity): Promise<void> {
     const key = identity.publicKeyRaw;
     deleting.add(key);
-    for (const wake of [...sleepers]) wake();
+    // Other tabs stop too. Their requests already sent may still land: a vote then meets
+    // unknown_key and can't enroll again, since they refuse the key from here on.
+    post({ type: 'ratings-delete', key, state: 'started' });
+    stopUnsent(key);
     try {
         const entry = enrolling.get(key);
-        entry?.controller.abort();
         // Queue tails never reject; an enrollment may.
         await Promise.all([...queues.values(), entry?.pending.catch(() => undefined)]);
 
@@ -350,10 +469,14 @@ async function deleteOnce(identity: Identity): Promise<void> {
         })) as { deleted?: unknown } | null;
         if (result?.deleted !== true) throw unexpected('/api/ratings');
     } catch (e) {
-        if (!deleted.has(key)) deleting.delete(key);
+        if (!deleted.has(key)) {
+            deleting.delete(key);
+            post({ type: 'ratings-delete', key, state: 'failed' });
+        }
         throw e;
     }
     deleted.add(key);
+    post({ type: 'ratings-delete', key, state: 'done' });
     // Votes are queued per show, not per key, and this device has one key.
     queues.clear();
     lastSent.clear();
@@ -368,5 +491,6 @@ export function __resetRatingsForTests(): void {
     deleting.clear();
     deleted.clear();
     deletes.clear();
+    remoteDeleting.clear();
     __resetClockForTests();
 }
