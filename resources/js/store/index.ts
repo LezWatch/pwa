@@ -32,4 +32,4 @@ export { exportBackup } from './backup';
 export { BackupError, type BackupPlaintext } from './backup-format';
 export { importBackup } from './import';
 export { wipeEverything, onWiped, isDeletePending, whenWipeFinishes } from './wipe';
-export { enroll, sendRating, RatingsApiError } from './ratings';
+export { enroll, sendRating, deleteServerRatings, RatingsApiError } from './ratings';

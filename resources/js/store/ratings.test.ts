@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { enroll, sendRating, RatingsApiError, __resetRatingsForTests } from './ratings';
+import { deleteServerRatings, enroll, sendRating, RatingsApiError, __resetRatingsForTests } from './ratings';
 import { noteServerDate, serverNow } from './clock';
 import { solve } from './pow';
 import { fromBase64Url, toBase64Url } from './base64url';
@@ -128,7 +128,7 @@ test('on 401 unknown_key it fetches a challenge, enrolls, then resends once', as
         ['POST', '/api/ratings'],
     ]);
     expect(calls[1].init.cache).toBe('no-store');
-    expect(vi.mocked(solve)).toHaveBeenCalledWith(TOKEN, identity.publicKeyRaw, 8);
+    expect(vi.mocked(solve)).toHaveBeenCalledWith(TOKEN, identity.publicKeyRaw, 8, expect.any(AbortSignal));
 
     const enrollBody = bodyOf(calls[2]);
     expect(Object.keys(enrollBody).sort()).toEqual(['counter', 'publicKey', 'signature', 'token']);
@@ -358,4 +358,178 @@ test("the enroll POST's 10-second timer starts after the puzzle is solved", asyn
 test('enroll rejects a challenge response of the wrong shape', async () => {
     stubServer([{ status: 200, body: { token: 5 } }]);
     expect(await rejection(enroll(identity))).toMatchObject({ code: null, status: 200, retryable: false });
+});
+
+// --- deleteServerRatings ---
+
+const deleted = { status: 200, body: { deleted: true } };
+const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+/** A promise and the function that settles it. */
+function deferred<T>() {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+}
+
+test('deleteServerRatings signs the delete string at serverNow and sends exactly the three spec fields as a DELETE', async () => {
+    fakeClock();
+    const calls = stubServer([deleted]);
+
+    await expect(deleteServerRatings(identity)).resolves.toBeUndefined();
+
+    expect(calls).toHaveLength(1);
+    const [{ url, init }] = calls;
+    expect(url).toBe('/api/ratings');
+    expect(init.method).toBe('DELETE');
+    expect(init.cache).toBe('no-store');
+    expect(init.credentials).toBeUndefined();
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+    const body = bodyOf(calls[0]);
+    expect(Object.keys(body).sort()).toEqual(['publicKey', 'signature', 'timestamp']);
+    expect(body).toMatchObject({ publicKey: identity.publicKeyRaw, timestamp: Math.floor(NOW / 1000) });
+    expect(await verifies(`lwtv-delete:v1:${identity.publicKeyRaw}:${Math.floor(NOW / 1000)}`, body.signature)).toBe(true);
+});
+
+test('deleteServerRatings on clock_skew signs once more with the corrected time, then gives up', async () => {
+    fakeClock();
+    const calls = stubServer([error(409, 'clock_skew', { Date: httpDate(NOW + 3_600_000) }), deleted]);
+    await deleteServerRatings(identity);
+    const [first, second] = calls.map(bodyOf);
+    expect(first.timestamp).toBe(Math.floor(NOW / 1000));
+    expect(second.timestamp).toBe(Math.floor(NOW / 1000) + 3600);
+    expect(await verifies(`lwtv-delete:v1:${identity.publicKeyRaw}:${second.timestamp}`, second.signature)).toBe(true);
+
+    stubServer([
+        error(409, 'clock_skew', { Date: httpDate(NOW + 7_200_000) }),
+        error(409, 'clock_skew', { Date: httpDate(NOW + 9_000_000) }),
+    ]);
+    __resetRatingsForTests();
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: 'clock_skew', status: 409, retryable: false });
+});
+
+test('deleteServerRatings times out after 5 seconds, retryable with no code', async () => {
+    fakeClock();
+    const calls = stubServer(['hang']);
+    const pending = rejection(deleteServerRatings(identity));
+    await until(() => calls.length === 1);
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(calls[0].init.signal!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const e = await pending;
+    expect(calls[0].init.signal!.aborted).toBe(true);
+    expect(e).toMatchObject({ code: null, status: null, retryable: true });
+});
+
+test('deleteServerRatings rejects on 401, 422, 429 and a 200 of the wrong shape', async () => {
+    stubServer([error(401, 'invalid_signature')]);
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: 'invalid_signature', status: 401, retryable: false });
+    stubServer([error(422, 'invalid_request')]);
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: 'invalid_request', status: 422, retryable: false });
+    stubServer([error(429, 'too_many_requests', { 'Retry-After': '12' })]);
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: 'too_many_requests', retryable: true, retryAfter: 12 });
+    stubServer([{ status: 200, body: { saved: true } }]);
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: null, status: 200, retryable: false });
+});
+
+test('a vote in flight finishes before the DELETE is signed and sent', async () => {
+    const vote = deferred<Response>();
+    const sent: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            return init.method === 'POST' ? vote.promise : json(200, { deleted: true });
+        }),
+    );
+
+    const pending = sendRating(identity, 5, 3);
+    await until(() => sent.length === 1);
+    let done = false;
+    const del = deleteServerRatings(identity).then(() => (done = true));
+    await flush();
+    expect(sent).toEqual(['POST /api/ratings']);
+    expect(done).toBe(false);
+
+    vote.resolve(json(200, { saved: true }));
+    expect(await pending).toBe('saved');
+    await del;
+    expect(sent).toEqual(['POST /api/ratings', 'DELETE /api/ratings']);
+});
+
+test('a vote in flight that meets unknown_key during a delete does not enroll again', async () => {
+    const vote = deferred<Response>();
+    const sent: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            return init.method === 'POST' ? vote.promise : json(200, { deleted: true });
+        }),
+    );
+
+    const pending = rejection(sendRating(identity, 5, 3));
+    await until(() => sent.length === 1);
+    const del = deleteServerRatings(identity);
+    await flush();
+    vote.resolve(json(401, { error: 'unknown_key' }));
+
+    expect(await pending).toMatchObject({ code: 'deleting', status: null, retryable: false });
+    await del;
+    expect(sent).toEqual(['POST /api/ratings', 'DELETE /api/ratings']);
+    expect(vi.mocked(solve)).not.toHaveBeenCalled();
+});
+
+test('an enroll in flight is aborted, and no enroll POST is sent', async () => {
+    let signal: AbortSignal | undefined;
+    vi.mocked(solve).mockImplementation((_token, _key, _difficulty, s) => {
+        signal = s;
+        return new Promise((_, reject) =>
+            s?.addEventListener('abort', () => reject(new DOMException('The puzzle was cancelled.', 'AbortError'))),
+        );
+    });
+    const calls = stubServer([challenge, deleted]);
+
+    const enrolling = rejection(enroll(identity));
+    await until(() => signal !== undefined);
+    await deleteServerRatings(identity);
+
+    expect(signal!.aborted).toBe(true);
+    expect(await enrolling).toMatchObject({ code: 'deleting', status: null, retryable: false });
+    expect(calls.map((c) => [c.init.method, c.url])).toEqual([
+        ['GET', '/api/enroll/challenge'],
+        ['DELETE', '/api/ratings'],
+    ]);
+});
+
+test('sendRating and enroll reject with deleting while a delete is under way, and after it succeeds', async () => {
+    const answer = deferred<Response>();
+    const sent: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            return answer.promise;
+        }),
+    );
+
+    const del = deleteServerRatings(identity);
+    await until(() => sent.length === 1);
+    expect(await rejection(sendRating(identity, 5, 3))).toMatchObject({ code: 'deleting', status: null, retryable: false });
+    expect(await rejection(enroll(identity))).toMatchObject({ code: 'deleting', status: null, retryable: false });
+
+    answer.resolve(json(200, { deleted: true }));
+    await del;
+    // The device is about to wipe: nothing may write the key back.
+    expect(await rejection(sendRating(identity, 5, 3))).toMatchObject({ code: 'deleting' });
+    expect(sent).toEqual(['DELETE /api/ratings']);
+});
+
+test('after a failed delete, sendRating works again', async () => {
+    stubServer([new TypeError('Failed to fetch')]);
+    expect(await rejection(deleteServerRatings(identity))).toMatchObject({ code: null, status: null, retryable: true });
+
+    const calls = stubServer([saved]);
+    expect(await sendRating(identity, 5, 3)).toBe('saved');
+    expect(calls).toHaveLength(1);
 });

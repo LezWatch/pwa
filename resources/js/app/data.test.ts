@@ -1,6 +1,14 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { getOrCreateIdentity, RatingsApiError } from '../store';
+import { __resetForTests, closeDb } from '../store/db';
+import { __resetRatingsForTests } from '../store/ratings';
 import { deleteServerData, loadAvailability, loadCatalogue, OfflineError } from './data';
 
+beforeEach(() => {
+    closeDb();
+    __resetForTests();
+    __resetRatingsForTests();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 function stub(res: Response | Error) {
@@ -39,8 +47,28 @@ it('sends a bare request: no query string, no init, no headers', async () => {
     expect(fn.mock.calls[0]).toEqual(['/api/shows']);
 });
 
-it('deleteServerData resolves without a request until the ratings service exists (#19)', async () => {
+it('deleteServerData resolves without a request when this device has no key', async () => {
     const fetch = stub(new Response('{}'));
     await expect(deleteServerData()).resolves.toBeUndefined();
     expect(fetch).not.toHaveBeenCalled();
+});
+
+it("deleteServerData sends a signed DELETE for this device's key", async () => {
+    const identity = await getOrCreateIdentity();
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"deleted":true}'));
+    vi.stubGlobal('fetch', fetch);
+    await expect(deleteServerData()).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe('/api/ratings');
+    expect(init.method).toBe('DELETE');
+    expect(JSON.parse(init.body as string).publicKey).toBe(identity.publicKeyRaw);
+});
+
+it('deleteServerData rejects with the RatingsApiError when the server delete fails', async () => {
+    await getOrCreateIdentity();
+    stub(new TypeError('Failed to fetch'));
+    const e = await deleteServerData().catch((err: unknown) => err);
+    expect(e).toBeInstanceOf(RatingsApiError);
+    expect(e).toMatchObject({ code: null, retryable: true });
 });
