@@ -8,11 +8,19 @@ use PDOException;
 
 /**
  * Hourly rate limits. The limiter key is the bucket plus a keyed hash of the
- * subject, so no raw IP or public key reaches the store.
+ * subject, so no raw IP or public key reaches the store. In a per-address
+ * bucket (its name ends in `_per_ip`) the subject is first cut to the network
+ * it counts for; see address().
  */
 final class Limits
 {
     private const DECAY_SECONDS = 3600;
+
+    /** Buckets whose subject is a client address. */
+    private const ADDRESS_BUCKET = '_per_ip';
+
+    /** The 12-byte prefix of an IPv4-mapped IPv6 address, ::ffff:0:0/96. */
+    private const IPV4_MAPPED = "\0\0\0\0\0\0\0\0\0\0\xff\xff";
 
     private const ATTEMPTS = 3;
 
@@ -78,8 +86,38 @@ final class Limits
         return new RateLimiter(Cache::store('ratings_limits'));
     }
 
+    /**
+     * The part of a client address a per-address limit counts. One IPv6 /64 is
+     * usually one household or one host, and holds 2^64 addresses to rotate
+     * through, so an IPv6 address counts as its /64. An IPv4 address counts
+     * whole, and so does an IPv4-mapped one (::ffff:a.b.c.d), as that IPv4
+     * address. The result is canonical, so every spelling of one network
+     * matches. Anything that doesn't parse as an address is returned as it is.
+     */
+    public static function address(string $address): string
+    {
+        if (filter_var($address, FILTER_VALIDATE_IP) === false) {
+            return $address;
+        }
+
+        $packed = (string) inet_pton($address);
+        if (strlen($packed) === 16 && str_starts_with($packed, self::IPV4_MAPPED)) {
+            $packed = substr($packed, 12);
+        }
+
+        if (strlen($packed) === 4) {
+            return (string) inet_ntop($packed);
+        }
+
+        return inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8)).'/64';
+    }
+
     private function key(string $bucket, string $subject): string
     {
+        if (str_ends_with($bucket, self::ADDRESS_BUCKET)) {
+            $subject = self::address($subject);
+        }
+
         $secret = hash_hmac('sha256', 'lwtv-ratings-limits', (string) config('app.key'), true);
 
         return $bucket.':'.substr(hash_hmac('sha256', $subject, $secret), 0, 32);

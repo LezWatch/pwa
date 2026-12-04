@@ -327,7 +327,21 @@ then. The time to solve is not part of any request's timeout.
 ## 8. Rate limits
 
 Every limit is per hour. The counters hold a keyed hash of the address or key,
-never the raw value. A counter stops counting an hour after its first hit.
+never the raw value.
+
+A per-address counter hashes the network, not the host:
+
+- An IPv4 address is hashed whole.
+- An IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is treated as the IPv4
+  address `a.b.c.d`, so it shares that address's counter.
+- An IPv6 address is cut to its /64, the first 64 bits, with the rest set
+  to zero. One /64 holds 2^64 addresses, so a client could otherwise rotate
+  through fresh addresses and never reach a ceiling. Every address in one
+  /64 shares a counter.
+- The address is written in canonical form first (`inet_pton`, then
+  `inet_ntop`), so `2001:DB8::1` and `2001:0db8:0:0:0:0:0:1` count as one.
+- A value that doesn't parse as an address (an empty one, say) is hashed as
+  it is. A counter stops counting an hour after its first hit.
 The hourly prune (`ratings:prune-limits`) removes expired rows, so a row can
 stay in the table for up to about two hours. An over-limit request
 gets 429 `too_many_requests` with `Retry-After`.
