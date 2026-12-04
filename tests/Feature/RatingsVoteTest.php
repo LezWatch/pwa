@@ -8,6 +8,7 @@ use App\Models\Show;
 use App\Ratings\Base64Url;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -128,6 +129,26 @@ class RatingsVoteTest extends TestCase
 
         $response->assertStatus(401);
         $this->assertSame('{"error":"unknown_key"}', $response->getContent());
+    }
+
+    public function test_key_deleted_mid_vote_is_unknown_key(): void
+    {
+        // The delete lands after store() has read the key id but before its transaction:
+        // the show check is the last query in that gap.
+        $deleted = false;
+        DB::beforeExecuting(function (string $query) use (&$deleted) {
+            if (! $deleted && str_contains($query, 'from "shows"')) {
+                $deleted = true;
+                RatingKey::query()->delete();
+            }
+        });
+
+        $response = $this->vote();
+
+        $this->assertTrue($deleted);
+        $response->assertStatus(401);
+        $this->assertSame('{"error":"unknown_key"}', $response->getContent());
+        $this->assertSame(0, Rating::count());
     }
 
     public function test_bad_signature_is_401(): void

@@ -122,6 +122,13 @@ class RatingController extends Controller
             $updated = Rating::query()->where($where)->where('signed_at', '<', $timestamp)
                 ->update(['stars' => $stars, 'signed_at' => $timestamp, 'updated_at' => now()]);
 
+            // store() read the key id before this transaction, so a delete may have landed
+            // since. The update above holds SQLite's write lock, so no delete can land
+            // after this check: a gone key is unknown_key, not a foreign-key failure.
+            if (! RatingKey::query()->whereKey($keyId)->exists()) {
+                throw new RatingsException('unknown_key', 401);
+            }
+
             $inserted = $updated === 0 && Rating::query()->insertOrIgnore($where + [
                 'stars' => $stars,
                 'signed_at' => $timestamp,
