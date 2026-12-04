@@ -29,10 +29,14 @@ class DeployBackupSnippetTest extends TestCase
     public function test_backup_keeps_data_but_not_rate_limit_counters(): void
     {
         $db = $this->database(withLimits: true);
+        // Left by an earlier run that was killed partway.
+        mkdir("{$this->dir}/backups");
+        file_put_contents("{$this->dir}/backups/pre-abc123.sqlite.tmp", 'not a database');
 
         $process = $this->runBackup($db, 'abc123', 5);
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame([], glob("{$this->dir}/backups/*.tmp"));
         $backup = new PDO("sqlite:{$this->dir}/backups/pre-abc123.sqlite");
         $this->assertSame(['one', 'two'], $backup->query('SELECT name FROM shows ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
         $this->assertSame(0, (int) $backup->query('SELECT COUNT(*) FROM ratings_limits')->fetchColumn());
@@ -54,6 +58,20 @@ class DeployBackupSnippetTest extends TestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $backup = new PDO("sqlite:{$this->dir}/backups/pre-def456.sqlite");
         $this->assertSame(2, (int) $backup->query('SELECT COUNT(*) FROM shows')->fetchColumn());
+    }
+
+    public function test_failed_clean_leaves_no_backup_behind(): void
+    {
+        $db = $this->database(withLimits: true);
+        // VACUUM INTO copies the trigger, so emptying the copy's counters fails.
+        (new PDO("sqlite:{$db}"))->exec('CREATE TRIGGER keep_limits BEFORE DELETE ON ratings_limits BEGIN SELECT RAISE(ABORT, "no"); END');
+
+        $process = $this->runBackup($db, 'abc123', 5);
+
+        $this->assertNotSame(0, $process->getExitCode());
+        $this->assertNotSame('', $process->getErrorOutput());
+        $this->assertSame([], glob("{$this->dir}/backups/pre-*"));
+        $this->assertSame([], glob("{$this->dir}/backups/*.tmp"));
     }
 
     private function database(bool $withLimits): string

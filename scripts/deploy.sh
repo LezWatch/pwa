@@ -167,22 +167,29 @@ db_backup() {
         [$db, $dir, $sha, $keep] = array_slice($argv, 1);
         is_dir($dir) || mkdir($dir, 0775, true);
         $file = "$dir/pre-$sha.sqlite";
+        $tmp = "$file.tmp";
         @unlink($file);
-        (new PDO("sqlite:$db"))->exec("VACUUM INTO " . "\x27" . $file . "\x27");
-        // The rate-limit counters (hashed addresses) stay out of backups. A copy that
-        // still holds them is removed, never kept.
+        @unlink($tmp);
+        // The rate-limit counters (hashed addresses) stay out of backups. The copy is
+        // cleaned under a temporary name and renamed when clean, so pre-*.sqlite only
+        // ever holds a clean copy, even if php is killed partway.
         try {
-            $copy = new PDO("sqlite:$file");
+            (new PDO("sqlite:$db"))->exec("VACUUM INTO " . "\x27" . $tmp . "\x27");
+            $copy = new PDO("sqlite:$tmp");
             $copy->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             if ($copy->query("SELECT 1 FROM sqlite_master WHERE type = \x27table\x27 AND name = \x27ratings_limits\x27")->fetchColumn()) {
                 $copy->exec("DELETE FROM ratings_limits");
                 $copy->exec("VACUUM");
             }
             $copy = null;
+            if (! rename($tmp, $file)) {
+                throw new RuntimeException("could not rename the cleaned backup");
+            }
         } catch (Throwable $e) {
             $copy = null;
-            @unlink($file);
-            throw $e;
+            @unlink($tmp);
+            fwrite(STDERR, $e->getMessage() . PHP_EOL);
+            exit(1);
         }
         $all = glob("$dir/pre-*.sqlite");
         usort($all, fn ($a, $b) => filemtime($b) <=> filemtime($a));
