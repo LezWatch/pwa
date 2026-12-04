@@ -49,10 +49,8 @@ jobs:
       - name: Pint
         run: vendor/bin/pint --test
 
-      - run: cp .env.example .env
-
-      - run: php artisan key:generate
-
+      # No .env on purpose: phpunit.xml sets everything the suite needs, including a
+      # test-only APP_KEY, so this runs exactly like a fresh clone (issue #107).
       # phpunit.xml forces in-memory SQLite; HTTP calls are faked.
       - run: php artisan test
 
