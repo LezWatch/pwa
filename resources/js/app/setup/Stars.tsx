@@ -8,6 +8,7 @@ import { ChoiceCard } from '../ui/ChoiceCard';
 import { Switch } from '../ui/Switch';
 import { dismissInstall, finishSetup, STAR_DESCRIPTIONS } from './finish';
 import { InstallSheet } from './InstallSheet';
+import { hasAntiShows } from './logic';
 import { SetupLayout } from './SetupLayout';
 
 type Tier = Settings['starTiers'][number];
@@ -44,7 +45,7 @@ export function Stars() {
             const settings = await getSettings();
             const { data } = await loadCatalogue();
             if (!live) return;
-            setHasAnti(data.shows.some((s) => s.star === 'anti'));
+            setHasAnti(hasAntiShows(data));
             setOnly(settings.starsOnly);
             setTiers(settings.starTiers);
             setAnti(settings.showAnti);

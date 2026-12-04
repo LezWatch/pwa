@@ -112,6 +112,28 @@ it('applies once with the draft, even on a double click', async () => {
     release();
 });
 
+it('drops trope ids the catalogue no longer has when it applies, as setup does', async () => {
+    const { apply } = setup({ ...base, tropes: { 101: 'include', 99999: 'exclude' } });
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, tropes: { 101: 'include' } });
+});
+
+it('saves the Black-star switch off when the catalogue has no Black-star shows', async () => {
+    const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
+    const apply = vi.fn(async () => {});
+    render(
+        <FilterSheet catalogue={none} availability={availability} settings={{ ...base, showAnti: true }} onApply={apply} onClose={() => {}} />,
+    );
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, showAnti: false });
+});
+
+it('keeps the Black-star switch on when the catalogue has Black-star shows', async () => {
+    const { apply } = setup({ ...base, showAnti: true });
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, showAnti: true });
+});
+
 it('lets the person try again when apply rejects', async () => {
     const { apply } = setup(base, async () => {
         throw new Error('nope');

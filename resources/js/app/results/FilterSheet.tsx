@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultSettings, type Settings } from '../../store';
 import { Button } from '../design';
+import { cleanTropes, hasAntiShows } from '../setup/logic';
 import type { Availability, Catalogue } from '../types';
 import { Switch } from '../ui/Switch';
 import { byName, filterShows } from './filter';
@@ -46,7 +47,7 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
         return Object.keys(catalogue.terms.tropes).sort((a, b) => rank(a) - rank(b) || byName.compare(name(a), name(b)));
     });
 
-    const hasAnti = useMemo(() => catalogue.shows.some((s) => s.star === 'anti'), [catalogue]);
+    const hasAnti = useMemo(() => hasAntiShows(catalogue), [catalogue]);
     const count = useMemo(() => filterShows(catalogue, availability, draft).length, [catalogue, availability, draft]);
     const noTier = draft.starsOnly && draft.starTiers.length === 0;
 
@@ -101,7 +102,8 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
         if (busy || noTier) return;
         setBusy(true);
         try {
-            await onApply(draft);
+            // Saved the same way setup saves them.
+            await onApply({ ...draft, tropes: cleanTropes(draft.tropes, catalogue), showAnti: hasAnti && draft.showAnti });
         } catch {
             // Home reports the error; let the person try again.
             setBusy(false);

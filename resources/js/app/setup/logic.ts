@@ -77,6 +77,11 @@ export function matchesSearch(name: string, query: string): boolean {
     return fold(name).includes(fold(query.trim()));
 }
 
+/** Whether any show has a Black star. Without one, showAnti is saved as false. */
+export function hasAntiShows(c: Catalogue): boolean {
+    return c.shows.some((s) => s.star === 'anti');
+}
+
 export function cleanTropes(saved: Settings['tropes'], c: Catalogue): Settings['tropes'] {
     const out: Settings['tropes'] = {};
     for (const [id, choice] of Object.entries(saved)) {
