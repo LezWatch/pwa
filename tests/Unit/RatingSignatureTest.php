@@ -67,6 +67,7 @@ class RatingSignatureTest extends TestCase
 
         $this->assertFalse(Signature::verify('', $good['message'], $good['signature']));
         $this->assertFalse(Signature::verify(substr($v['publicKey'], 0, 42), $good['message'], $good['signature']));
+        $this->assertFalse(Signature::verify(str_repeat('A', 44), $good['message'], $good['signature'])); // 33 bytes
         $this->assertFalse(Signature::verify($v['publicKey'].'=', $good['message'], $good['signature']));
         $this->assertFalse(Signature::verify($v['publicKey'], $good['message'], str_repeat('!', 86)));
         $this->assertFalse(Signature::verify($v['publicKey'], $good['message'], ''));

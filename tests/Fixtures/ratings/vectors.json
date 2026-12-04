@@ -39,6 +39,12 @@
             "signature": "PyjnZxvYug1yTsi8kOp2CNOuyJmAA9u7RkdnfTf9RpkOxHpbdJP4Qkz733_9Fieu4nU9zDjt4Cr3_jfZkUTaBQ"
         },
         {
+            "why": "the right key signed the wrong prefix (v2), presented as the v1 rating message",
+            "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+            "message": "lwtv-rating:v1:1:4:1796342400",
+            "signature": "PC64YAxeSteS5voOlQegoBH19BQbDbDTvuFAxZ4thAm11uOeNv6liTTJu-qxdPeJbkrymBc5S020zMnx_zhdAQ"
+        },
+        {
             "why": "a truncated signature",
             "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
             "message": "lwtv-rating:v1:1:4:1796342400",

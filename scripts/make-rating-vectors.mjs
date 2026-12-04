@@ -37,6 +37,8 @@ const valid = [
     { purpose: 'delete', message: del, signature: deleteSig },
 ];
 
+const wrongPrefixSig = signWith(main, `lwtv-rating:v2:${showId}:${stars}:${timestamp}`);
+
 const invalid = [
     {
         why: 'one changed message byte (4 stars signed, 5 presented)',
@@ -52,6 +54,12 @@ const invalid = [
         signature: enrollSig,
     },
     {
+        why: 'the right key signed the wrong prefix (v2), presented as the v1 rating message',
+        publicKey: main.publicKey,
+        message: rating,
+        signature: wrongPrefixSig,
+    },
+    {
         why: 'a truncated signature',
         publicKey: main.publicKey,
         message: rating,
@@ -60,10 +68,19 @@ const invalid = [
 ];
 
 const difficulty = 8;
-const solves = (counter) => {
-    const hash = createHash('sha256').update(`lwtv-pow:v1:${token}:${main.publicKey}:${counter}`).digest();
-    return hash[0] === 0;
+const leadingZeroBits = (hash) => {
+    let bits = 0;
+    for (const byte of hash) {
+        if (byte === 0) {
+            bits += 8;
+            continue;
+        }
+        return bits + Math.clz32(byte) - 24;
+    }
+    return bits;
 };
+const solves = (counter) =>
+    leadingZeroBits(createHash('sha256').update(`lwtv-pow:v1:${token}:${main.publicKey}:${counter}`).digest()) >= difficulty;
 let solving = 0;
 while (!solves(solving)) solving++;
 let failing = solving + 1;
