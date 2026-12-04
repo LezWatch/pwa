@@ -140,6 +140,24 @@ it('focuses the heading and wraps Tab inside the panel', async () => {
     expect(document.activeElement).not.toBe(heading);
 });
 
+it('wraps Tab from the last control to the first', async () => {
+    setup();
+    const dialog = screen.getByRole('dialog');
+    applyBtn().focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reset' }));
+    expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
+it('wraps Shift+Tab from the first control to the last', async () => {
+    setup();
+    const dialog = screen.getByRole('dialog');
+    screen.getByRole('button', { name: 'Reset' }).focus();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(applyBtn());
+    expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
 it('shows a check on a pressed tier chip, not on an unpressed one', async () => {
     setup({ ...base, starsOnly: true, starTiers: ['gold'] });
     const gold = screen.getByRole('button', { name: /Gold/ });
