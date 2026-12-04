@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Http\Controllers\Ratings;
+
+use App\Http\Controllers\Controller;
+use App\Models\Rating;
+use App\Models\RatingKey;
+use App\Models\Show;
+use App\Ratings\Limits;
+use App\Ratings\RatingInput;
+use App\Ratings\RatingsException;
+use App\Ratings\Signature;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Signed votes: one current vote per key and show. Nothing here logs; failures
+ * are RatingsExceptions, which render themselves and are never reported.
+ */
+class RatingController extends Controller
+{
+    public function __construct(private readonly Limits $limits) {}
+
+    /** Order: IP limit, shape, key, signature, key limit, window, show, then compare and write. */
+    public function store(Request $request): JsonResponse
+    {
+        $this->limits->hit('votes_per_ip', (string) $request->ip(), (int) config('ratings.limits.votes_per_ip'));
+
+        $input = RatingInput::fromRequest($request, [
+            'showId' => 'show_id',
+            'stars' => 'stars',
+            'timestamp' => 'timestamp',
+            'publicKey' => 'key',
+            'signature' => 'signature',
+        ]);
+        [$showId, $stars, $timestamp, $publicKey] = [$input['showId'], $input['stars'], $input['timestamp'], $input['publicKey']];
+
+        $keyId = RatingKey::query()->where('public_key', $publicKey)->value('id');
+        if ($keyId === null) {
+            throw new RatingsException('unknown_key', 401);
+        }
+
+        if (! Signature::verify($publicKey, "lwtv-rating:v1:{$showId}:{$stars}:{$timestamp}", $input['signature'])) {
+            throw new RatingsException('invalid_signature', 401);
+        }
+
+        // Counted only now, so a stranger cannot burn a victim's allowance with bad signatures.
+        $this->limits->hit('votes_per_key', $publicKey, (int) config('ratings.limits.votes_per_key'));
+
+        if (abs($timestamp - now()->timestamp) > (int) config('ratings.window')) {
+            throw new RatingsException('clock_skew', 409);
+        }
+
+        if (! Show::query()->whereKey($showId)->exists()) {
+            throw new RatingsException('unknown_show', 422);
+        }
+
+        return response()->json($this->record((int) $keyId, $showId, $stars, $timestamp));
+    }
+
+    /**
+     * Write first, then read, in one transaction. A guarded update takes a newer
+     * vote; insertOrIgnore takes a first one, so two racing first votes never
+     * raise a unique violation. Only if neither wrote is the stored row read, to
+     * tell an exact resend from a stale vote.
+     *
+     * @return array<string, bool>
+     */
+    private function record(int $keyId, int $showId, int $stars, int $timestamp): array
+    {
+        return DB::transaction(function () use ($keyId, $showId, $stars, $timestamp) {
+            $where = ['rating_key_id' => $keyId, 'show_id' => $showId];
+
+            $updated = Rating::query()->where($where)->where('signed_at', '<', $timestamp)
+                ->update(['stars' => $stars, 'signed_at' => $timestamp, 'updated_at' => now()]);
+
+            $inserted = $updated === 0 && Rating::query()->insertOrIgnore($where + [
+                'stars' => $stars,
+                'signed_at' => $timestamp,
+                'updated_at' => now(),
+            ]) > 0;
+
+            if ($updated > 0 || $inserted) {
+                return ['saved' => true];
+            }
+
+            $stored = Rating::query()->where($where)->first(['stars', 'signed_at']);
+            if ($stored->signed_at === $timestamp && $stored->stars === $stars) {
+                return ['saved' => true, 'duplicate' => true];
+            }
+
+            throw new RatingsException('stale_timestamp', 409);
+        });
+    }
+}
