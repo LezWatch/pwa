@@ -22,11 +22,13 @@ Two tables, and nothing else.
 |---|---|
 | `rating_key_id` | Which key voted |
 | `show_id` | Which show |
-| `stars` | 1 to 5 |
-| `signed_at` | The time the phone signed the vote, used to ignore older votes |
+| `stars` | 1 to 5, or empty for a vote the phone took back |
+| `signed_at` | The time the phone signed the vote or took it back, used to ignore older votes |
 | `updated_at` | When the server last saved it |
 
 A phone has one current vote per show. Voting again replaces the old vote. Past votes are not kept.
+
+When someone un-marks a rated show as watched, the phone takes its vote back. The row stays with its stars emptied and the time it was taken back, so an older copy of the vote can't be replayed to bring it back. It says only that this key had a say on this show and took it back; it isn't counted. Rating the show again later replaces it.
 
 ## What is not stored
 

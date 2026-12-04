@@ -63,6 +63,47 @@ class RatingController extends Controller
     }
 
     /**
+     * Withdraws this key's vote for one show, as un-marking a show as watched does.
+     * Order: IP limit, shape, key, signature, window, key limit, then write.
+     *
+     * The row stays, with no stars and the withdrawal's timestamp, so the "newer wins"
+     * rule turns an older vote replayed inside the window into stale_timestamp rather
+     * than a vote back from the dead. A later vote replaces it as usual. There is no
+     * show check: a show gone from the catalogue can still have a vote to take back.
+     * A key with no vote for the show gets the same marker, which also beats a vote
+     * signed earlier that has yet to arrive.
+     */
+    public function withdraw(Request $request): JsonResponse
+    {
+        $this->limits->hit('votes_per_ip', (string) $request->ip(), (int) config('ratings.limits.votes_per_ip'));
+
+        $input = RatingInput::fromRequest($request, [
+            'showId' => 'show_id',
+            'timestamp' => 'timestamp',
+            'publicKey' => 'key',
+            'signature' => 'signature',
+        ]);
+        [$showId, $timestamp, $publicKey] = [$input['showId'], $input['timestamp'], $input['publicKey']];
+
+        $keyId = RatingKey::query()->where('public_key', $publicKey)->value('id');
+        if ($keyId === null) {
+            throw new RatingsException('unknown_key', 401);
+        }
+
+        if (! Signature::verify($publicKey, "lwtv-withdraw:v1:{$showId}:{$timestamp}", $input['signature'])) {
+            throw new RatingsException('invalid_signature', 401);
+        }
+
+        if (abs($timestamp - now()->timestamp) > (int) config('ratings.window')) {
+            throw new RatingsException('clock_skew', 409);
+        }
+
+        $this->limits->hit('votes_per_key', $publicKey, (int) config('ratings.limits.votes_per_key'));
+
+        return response()->json($this->record((int) $keyId, $showId, null, $timestamp));
+    }
+
+    /**
      * "Delete my data": the key and every vote it signed, in one transaction.
      * Order: IP limit, shape, signature, window, then delete.
      *
@@ -112,13 +153,16 @@ class RatingController extends Controller
      * Write first, then read, in one transaction. A guarded update takes a newer
      * vote; insertOrIgnore takes a first one, so two racing first votes never
      * raise a unique violation. Only if neither wrote is the stored row read, to
-     * tell an exact resend from a stale vote.
+     * tell an exact resend from a stale vote. Null stars is a withdrawal, answered
+     * with `withdrawn` where a vote gets `saved`.
      *
      * @return array<string, bool>
      */
-    private function record(int $keyId, int $showId, int $stars, int $timestamp): array
+    private function record(int $keyId, int $showId, ?int $stars, int $timestamp): array
     {
-        return DB::transaction(function () use ($keyId, $showId, $stars, $timestamp) {
+        $done = $stars === null ? 'withdrawn' : 'saved';
+
+        return DB::transaction(function () use ($keyId, $showId, $stars, $timestamp, $done) {
             $where = ['rating_key_id' => $keyId, 'show_id' => $showId];
 
             $updated = Rating::query()->where($where)->where('signed_at', '<', $timestamp)
@@ -138,12 +182,12 @@ class RatingController extends Controller
             ]) > 0;
 
             if ($updated > 0 || $inserted) {
-                return ['saved' => true];
+                return [$done => true];
             }
 
             $stored = Rating::query()->where($where)->first(['stars', 'signed_at']);
             if ($stored->signed_at === $timestamp && $stored->stars === $stars) {
-                return ['saved' => true, 'duplicate' => true];
+                return [$done => true, 'duplicate' => true];
             }
 
             throw new RatingsException('stale_timestamp', 409);
