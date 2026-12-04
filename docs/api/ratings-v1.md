@@ -261,7 +261,9 @@ counter `61` solves it and `62` does not.
 | Device | Time |
 |---|---|
 | Desktop Chromium (Mac) | 488 ms median of 5, difficulty 18 |
-| iPhone (Safari) | _to be measured_ |
+| iPhone (Safari 27.2, iOS 18.7 user agent) | 1504 ms median of 5 (runs 906, 6271, 605, 3074 and 1504 ms), difficulty 18 |
+
+Solve time varies a lot between challenges, because the number of hashes needed is random. A single solve can take several times the median. Both rows were timed through `__timeSolveForDev` in a Vite dev build.
 
 The target is under about 5 seconds on an iPhone from the last few years. To
 measure again, run `__timeSolveForDev()` from `resources/js/store/pow.ts`. In
@@ -308,8 +310,12 @@ a change needs a restart.
 
 The per-address numbers are flood ceilings, loose on purpose, since many
 people share one address. The puzzle does the real work. They only mean
-something once the host nginx sends `X-Forwarded-For` (see
-`docs/runbooks/deploy.md`).
+something when the host nginx sets `X-Forwarded-For` itself, with
+`$proxy_add_x_forwarded_for` or `$remote_addr` (see `docs/runbooks/deploy.md`).
+Without a header set by the host, nginx passes the client's own
+`X-Forwarded-For` through, and Laravel trusts the private-range proxy, so a
+client could forge its address and slip past the per-address limits. PR 3's
+runbook check tests a forged header.
 
 ---
 
