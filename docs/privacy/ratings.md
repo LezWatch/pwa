@@ -44,10 +44,6 @@ If a show is removed from the catalogue, its votes are kept and come back if the
 
 ## Logging
 
-Laravel writes nothing per request for ratings. The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now.
-
-The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.
-
 ### The app
 
 Laravel writes nothing per request for ratings. A ratings error, such as a bad signature or a rate limit, is returned to the phone and is never reported or logged (`ShouldntReport`). If something unexpected fails, such as a database error, Laravel logs it as it would for any route. Database connections mask query values in those messages, so a key or a vote is not written into one.
@@ -62,10 +58,12 @@ Its error log is separate, and it can still name a path when an upstream request
 
 The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a count per address or per key. The row is named with a keyed HMAC of the address or key, not the value itself. The server's `APP_KEY` makes that hash, and whoever runs the server holds it, so they could test a guess against a counter ("did this address visit?"). They could not read an address out of one.
 
-A counter stops counting an hour after its first hit. An hourly job deletes expired counters, so a row stays for two hours at most. When a phone deletes its data, the counter for its vote limit is cleared at once.
+A counter stops counting an hour after its first hit. An hourly job deletes expired counters, so a row stays for two hours at most. When a phone deletes its data, the counter for its vote limit is cleared at once. A vote already under way when the delete runs can write that counter again just after; the hourly job then removes it as it expires, within about 2 hours.
 
 Database backups made by the deploy leave these counters out. Backups made before this release still hold theirs until they rotate out. The deploy keeps the last 5.
 
 ### The host nginx
 
-The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. See the paragraph above.
+The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now.
+
+The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.

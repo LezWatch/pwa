@@ -366,7 +366,7 @@ the deploy runbook ("Check the forwarding") tests a forged header.
 
 `resources/js/store/ratings.ts`. It is the only module besides `app/data.ts`
 that calls `fetch`, and only for these routes. Requests use `cache: 'no-store'`
-and a 10-second timeout each.
+and a timeout each: 10 seconds for enroll and votes, 5 seconds for the delete.
 
 ```ts
 enroll(identity: Identity): Promise<void>
@@ -401,7 +401,8 @@ and a duplicate resend.
 * On `unknown_key` it calls `enroll`, once, then sends again.
 * On `clock_skew` it signs again once, with the corrected clock.
 * While `deleteServerRatings` runs for the key, it rejects with `deleting`,
-  including a vote that was queued before the delete began.
+  including a vote that was queued, waiting for a later timestamp or still
+  signing when the delete began.
 * Anything else is thrown as a `RatingsApiError`.
 
 ### `deleteServerRatings`
@@ -419,7 +420,9 @@ the server answers `{"deleted": true}`, and otherwise rejects with a
   again after the delete.
 * On success it forgets the vote queues, last-sent timestamps and enrollment,
   and stays in the `deleting` state, because the device is about to be wiped.
-* On failure the state is cleared and votes work again.
+* On failure the state is cleared and votes work again, unless an earlier
+  delete for the key succeeded: a deleted key stays refused.
+* Calls for the same key while one is under way share it, so one DELETE is sent.
 
 The settings screen calls it through `deleteServerData()` in `app/data.ts`,
 which sends nothing when the device has no key. If the delete fails, the
