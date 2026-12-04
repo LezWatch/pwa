@@ -243,7 +243,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                         {rating === null ? 'Rate this show' : 'Change your rating'}
                                     </button>
                                     {rating !== null ? (
-                                        <RatedLine value={rating} />
+                                        <RatedLine title={state.title} value={rating} />
                                     ) : null}
                                 </>
                             ) : null}
@@ -273,12 +273,12 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     );
 }
 
-/** "Your rating: Like", with the face. The face is hidden; the word carries it. */
-function RatedLine({ value }: { value: RatingValue }) {
+/** "You rated The Lantern Years as Like", with the face. The face is hidden; the word carries it. */
+function RatedLine({ title, value }: { title: string; value: RatingValue }) {
     const { word, Icon } = faceOf(value);
     return (
         <p className="lw-app-show__rated">
-            Your rating: <Icon /> {word}
+            You rated {title} as <Icon /> {word}
         </p>
     );
 }

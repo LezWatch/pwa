@@ -180,7 +180,7 @@ it('saves a rating to the server and the device, then says what it is', async ()
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(vi.mocked(sendRating)).toHaveBeenCalledWith(fakeIdentity, 90001, 4, expect.anything());
     expect(await getRating(90001)).toBe(4);
-    expect(screen.getByText('Your rating: Like')).toBeTruthy();
+    expect(screen.getByText('You rated The Lantern Years as Like')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change your rating' })).toBeTruthy();
 });
 
@@ -194,7 +194,7 @@ it('opens on the rating already given, and re-rating replaces it', async () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Love' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await vi.waitFor(() => expect(screen.getByText('Your rating: Love')).toBeTruthy());
+    await vi.waitFor(() => expect(screen.getByText('You rated The Lantern Years as Love')).toBeTruthy());
     expect(await getRating(90001)).toBe(5);
 });
 
@@ -266,7 +266,7 @@ it('un-marking a rated show takes the vote back off the server, then forgets it'
     await setWatched(90001, true);
     await setRating(90001, 4);
     await open();
-    await screen.findByText('Your rating: Like');
+    await screen.findByText('You rated The Lantern Years as Like');
 
     await userEvent.click(watchButton());
 
@@ -291,7 +291,7 @@ it('keeps the show watched and rated when the vote cannot be taken back', async 
     await setWatched(90001, true);
     await setRating(90001, 4);
     const report = await open();
-    await screen.findByText('Your rating: Like');
+    await screen.findByText('You rated The Lantern Years as Like');
     vi.mocked(withdrawRating).mockRejectedValueOnce(new RatingsApiError('offline', null, null, true));
 
     await userEvent.click(watchButton());

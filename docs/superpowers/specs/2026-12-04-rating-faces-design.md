@@ -41,6 +41,8 @@ The value is still the `RatingValue` the store and `sendRating` use, so the sign
 
 **Rate sheet.** The five radio buttons stay radio buttons in the same fieldset, Hate to Love, left to right. Each shows its face, large enough to tap, with its word below. The accessible name is the word ("Love"), not "5 out of 5". The "1 · Low" and "5 · High" line under the row goes away, because the words say it. The checked face uses the existing selected styling.
 
+**Your rating.** Once a show is rated, the line under the rate button reads "You rated {show title} as {face} {word}", for example "You rated The Lantern Years as Like". It replaces "Your rating: 4 out of 5".
+
 **Viewer vibe.** `ViewerScore` keeps the popcorn icon and the "Viewer score" heading. Where it showed "4.3 / 5", it shows the face and the word, then "· 12 ratings". The face is the average rounded to the nearest whole value, with .5 rounding up (`Math.round`), clamped to 1 to 5. "Not enough ratings yet" is unchanged.
 
 **Docs.** `docs/api/ratings-v1.md` and the ratings service spec keep the name `stars` for the wire field. Add a note that the phone shows the values as faces, with the table above.
