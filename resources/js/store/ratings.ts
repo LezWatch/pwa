@@ -1,0 +1,216 @@
+// The ratings service client: enroll this device's key, then send signed votes.
+// Besides app/data.ts, the only module that calls fetch, and only for these routes.
+// See docs/superpowers/specs/2026-12-04-ratings-service-design.md.
+import { toBase64Url } from './base64url';
+import { msUntilAfter, noteServerDate, serverNow, __resetClockForTests } from './clock';
+import type { Identity } from './identity';
+import { solve } from './pow';
+
+type Route = '/api/enroll/challenge' | '/api/enroll' | '/api/ratings';
+type Stars = 1 | 2 | 3 | 4 | 5;
+
+const TIMEOUT_MS = 10_000;
+
+/**
+ * A ratings request that failed. `code` is the server's error code, or null for a
+ * network error, a timeout or a body with no code. `status` is null when no
+ * response came back. `retryAfter` is the seconds a 429 asked to wait.
+ */
+export class RatingsApiError extends Error {
+    readonly code: string | null;
+    readonly status: number | null;
+    readonly retryable: boolean;
+    declare readonly retryAfter?: number;
+
+    constructor(message: string, code: string | null, status: number | null, retryable: boolean, retryAfter?: number) {
+        super(message);
+        this.name = 'RatingsApiError';
+        this.code = code;
+        this.status = status;
+        this.retryable = retryable;
+        if (retryAfter !== undefined) this.retryAfter = retryAfter;
+    }
+}
+
+function retryAfterSeconds(res: Response): number | undefined {
+    const header = res.headers.get('Retry-After');
+    if (!header) return undefined;
+    if (/^\d+$/.test(header.trim())) return Number(header.trim());
+    const at = Date.parse(header);
+    return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - Date.now()) / 1000));
+}
+
+/**
+ * One request with its own 10-second timer. Bare JSON, no cache, and no
+ * credentials beyond the defaults. Resolves with the parsed 2xx body.
+ */
+async function call(route: Route, body?: object): Promise<unknown> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let res: Response;
+    let text: string;
+    try {
+        res = await fetch(route, {
+            method: body ? 'POST' : 'GET',
+            headers: body ? { 'Content-Type': 'application/json' } : undefined,
+            body: body ? JSON.stringify(body) : undefined,
+            cache: 'no-store',
+            signal: controller.signal,
+        });
+        noteServerDate(res);
+        text = await res.text();
+    } catch {
+        const why = controller.signal.aborted ? 'timed out' : 'could not reach the server';
+        throw new RatingsApiError(`${route} ${why}.`, null, null, true);
+    } finally {
+        clearTimeout(timer);
+    }
+
+    let data: unknown = null;
+    try {
+        data = JSON.parse(text);
+    } catch {
+        // Not JSON: a proxy's error page, say. Judged by its status alone.
+    }
+
+    if (!res.ok) {
+        const code = typeof (data as { error?: unknown } | null)?.error === 'string' ? (data as { error: string }).error : null;
+        const retryable = res.status === 429 || res.status >= 500;
+        const retryAfter = res.status === 429 ? retryAfterSeconds(res) : undefined;
+        throw new RatingsApiError(`${route} answered ${res.status}${code ? ` ${code}` : ''}.`, code, res.status, retryable, retryAfter);
+    }
+    return data;
+}
+
+function unexpected(route: Route): RatingsApiError {
+    return new RatingsApiError(`${route} sent an answer of the wrong shape.`, null, 200, false);
+}
+
+async function sign(key: CryptoKey, message: string): Promise<string> {
+    return toBase64Url(await crypto.subtle.sign('Ed25519', key, new TextEncoder().encode(message)));
+}
+
+async function enrollOnce(identity: Identity): Promise<void> {
+    const challenge = (await call('/api/enroll/challenge')) as { token?: unknown; difficulty?: unknown } | null;
+    const token = challenge?.token;
+    const difficulty = challenge?.difficulty;
+    if (typeof token !== 'string' || !Number.isInteger(difficulty) || (difficulty as number) < 0 || (difficulty as number) > 256) {
+        throw unexpected('/api/enroll/challenge');
+    }
+
+    const publicKey = identity.publicKeyRaw;
+    // Solve time doesn't count toward a timeout: the POST's timer starts in call(), after this.
+    const counter = await solve(token, publicKey, difficulty as number);
+    const signature = await sign(identity.privateKey, `lwtv-enroll:v1:${token}:${publicKey}`);
+
+    const result = (await call('/api/enroll', { publicKey, token, counter, signature })) as { enrolled?: unknown } | null;
+    if (result?.enrolled !== true) throw unexpected('/api/enroll');
+}
+
+// One enrollment at a time per key, shared by every caller that needs it.
+const enrolling = new Map<string, Promise<void>>();
+
+/**
+ * Fetches a challenge, solves it in a worker, and enrolls the key. A key that's
+ * already enrolled succeeds too. On bad_challenge it solves one fresh challenge.
+ */
+export function enroll(identity: Identity): Promise<void> {
+    const key = identity.publicKeyRaw;
+    let pending = enrolling.get(key);
+    if (!pending) {
+        pending = (async () => {
+            try {
+                await enrollOnce(identity);
+            } catch (e) {
+                if (!(e instanceof RatingsApiError) || e.code !== 'bad_challenge') throw e;
+                await enrollOnce(identity);
+            }
+        })().finally(() => enrolling.delete(key));
+        enrolling.set(key, pending);
+    }
+    return pending;
+}
+
+// Per show: the tail of its queue, and the last timestamp sent for it.
+const queues = new Map<number, Promise<unknown>>();
+const lastSent = new Map<number, number>();
+
+/** Waits, if need be, so this show's timestamp is strictly later than the last one sent. */
+async function nextTimestamp(showId: number): Promise<number> {
+    for (;;) {
+        const last = lastSent.get(showId);
+        const now = serverNow();
+        if (last === undefined || now > last) return now;
+        await new Promise((resolve) => setTimeout(resolve, msUntilAfter(last)));
+    }
+}
+
+async function send(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
+    let enrolled = false;
+    let skewCorrected = false;
+    for (;;) {
+        // Signed at send time, and again for each resend, since time has passed.
+        const timestamp = await nextTimestamp(showId);
+        const signature = await sign(identity.privateKey, `lwtv-rating:v1:${showId}:${stars}:${timestamp}`);
+        const before = lastSent.get(showId);
+        lastSent.set(showId, timestamp);
+
+        try {
+            const result = (await call('/api/ratings', {
+                showId,
+                stars,
+                timestamp,
+                publicKey: identity.publicKeyRaw,
+                signature,
+            })) as { saved?: unknown } | null;
+            if (result?.saved !== true) throw unexpected('/api/ratings');
+            return 'saved';
+        } catch (e) {
+            if (!(e instanceof RatingsApiError)) throw e;
+            if (e.code === 'unknown_key' || e.code === 'clock_skew') {
+                // The server stored nothing, so this timestamp mustn't hold back the next.
+                if (before === undefined) lastSent.delete(showId);
+                else lastSent.set(showId, before);
+            }
+            if (e.code === 'unknown_key' && !enrolled) {
+                enrolled = true;
+                await enroll(identity);
+                continue;
+            }
+            if (e.code === 'clock_skew' && !skewCorrected) {
+                // call() has already taken the offset from this response's Date.
+                skewCorrected = true;
+                continue;
+            }
+            throw e;
+        }
+    }
+}
+
+/**
+ * Signs and sends one vote. Votes for one show go one at a time, each with a
+ * later timestamp than the last. On unknown_key it enrolls once and resends;
+ * on clock_skew it corrects the clock and signs once more.
+ */
+export function sendRating(identity: Identity, showId: number, stars: Stars): Promise<'saved'> {
+    if (!Number.isInteger(showId) || showId < 1 || ![1, 2, 3, 4, 5].includes(stars)) {
+        return Promise.reject(new RangeError('A rating needs a show id and 1 to 5 stars.'));
+    }
+    const previous = queues.get(showId) ?? Promise.resolve();
+    const result = previous.then(() => send(identity, showId, stars));
+    // A failure here must not stop the next vote for this show.
+    const tail = result.catch(() => undefined);
+    queues.set(showId, tail);
+    void tail.then(() => {
+        if (queues.get(showId) === tail) queues.delete(showId);
+    });
+    return result;
+}
+
+/** Test helper: forget queues, timestamps, enrollments and the clock offset. Not part of the public API. */
+export function __resetRatingsForTests(): void {
+    queues.clear();
+    lastSent.clear();
+    enrolling.clear();
+    __resetClockForTests();
+}
