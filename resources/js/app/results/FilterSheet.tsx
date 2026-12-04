@@ -134,8 +134,15 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
         patch({ tropes });
     };
 
+    // The list order is not a filter, so Reset keeps it, as resetFilters does.
     const reset = () =>
-        setDraft((d) => ({ ...defaultSettings(), region: d.region, services: d.services, setupComplete: d.setupComplete }));
+        setDraft((d) => ({
+            ...defaultSettings(),
+            region: d.region,
+            services: d.services,
+            setupComplete: d.setupComplete,
+            onAirFirst: d.onAirFirst,
+        }));
 
     const apply = async () => {
         if (busy || noTier) return;
@@ -176,6 +183,17 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
                 </div>
 
                 <div className="lw-app-filters__body">
+                    <div className="lw-app-filters__group" role="group" aria-labelledby="filters-order">
+                        <h3 className="lw-app-filters__legend" id="filters-order">
+                            List order
+                        </h3>
+                        <Switch
+                            label="Show on-air first"
+                            checked={draft.onAirFirst}
+                            onChange={(v) => patch({ onAirFirst: v })}
+                        />
+                    </div>
+
                     <Switch
                         label="Hide shows where a queer character dies"
                         checked={draft.hideQueerDeath}

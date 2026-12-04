@@ -28,6 +28,7 @@ const plain: BackupPlaintext = {
         starsOnly: false,
         starTiers: ['gold'],
         showAnti: false,
+        onAirFirst: false,
     },
     watched: [{ showId: 5, watchedAt: 1000 }],
     ratings: [{ showId: 5, value: 4, ratedAt: 2000 }],
@@ -148,6 +149,13 @@ test('exportBackup refuses a short passphrase, counted after NFC, and allows exa
     // Exactly 8 after NFC is accepted.
     const { filename } = await exportBackup('cafe\u0301abcd');
     expect(filename).toMatch(/^lwtv-backup-/);
+});
+
+test('exportBackup carries onAirFirst', async () => {
+    await saveSettings({ onAirFirst: false });
+    const { blob } = await exportBackup('correct horse');
+    const out = (await decryptBackup(await blob.text(), 'correct horse')) as BackupPlaintext;
+    expect(out.settings.onAirFirst).toBe(false);
 });
 
 test('the header is authenticated: known-answer decrypt needs the exact additional data', async () => {

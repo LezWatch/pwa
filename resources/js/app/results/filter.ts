@@ -79,8 +79,14 @@ export function passesFilters(show: Show, s: Settings, c: Catalogue): boolean {
     return true;
 }
 
-/** Highest LezWatch score first, no score last, then title, then id. */
-export function compareShows(x: Show, y: Show): number {
+/**
+ * With `onAirFirst`, every on-air show comes before every show that isn't. Inside each group, and
+ * always with it off: highest LezWatch score first, no score last, then title, then id.
+ */
+export function compareShows(x: Show, y: Show, onAirFirst: boolean): number {
+    // On-air first only splits shows on opposite sides; a match falls through to the usual order.
+    if (onAirFirst && x.on_air !== y.on_air) return x.on_air ? -1 : 1;
+
     if (x.lwtv_score !== y.lwtv_score) {
         if (x.lwtv_score === null) return 1;
         if (y.lwtv_score === null) return -1;
@@ -95,5 +101,5 @@ export function filterShows(c: Catalogue, a: Availability, s: Settings): Result[
         const services = showServices(show, a, s);
         if (services.length > 0 && passesFilters(show, s, c)) results.push({ show, services });
     }
-    return results.sort((x, y) => compareShows(x.show, y.show));
+    return results.sort((x, y) => compareShows(x.show, y.show, s.onAirFirst));
 }
