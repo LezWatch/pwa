@@ -169,6 +169,21 @@ db_backup() {
         $file = "$dir/pre-$sha.sqlite";
         @unlink($file);
         (new PDO("sqlite:$db"))->exec("VACUUM INTO " . "\x27" . $file . "\x27");
+        // The rate-limit counters (hashed addresses) stay out of backups. A copy that
+        // still holds them is removed, never kept.
+        try {
+            $copy = new PDO("sqlite:$file");
+            $copy->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            if ($copy->query("SELECT 1 FROM sqlite_master WHERE type = \x27table\x27 AND name = \x27ratings_limits\x27")->fetchColumn()) {
+                $copy->exec("DELETE FROM ratings_limits");
+                $copy->exec("VACUUM");
+            }
+            $copy = null;
+        } catch (Throwable $e) {
+            $copy = null;
+            @unlink($file);
+            throw $e;
+        }
         $all = glob("$dir/pre-*.sqlite");
         usort($all, fn ($a, $b) => filemtime($b) <=> filemtime($a));
         foreach (array_slice($all, (int) $keep) as $old) {
