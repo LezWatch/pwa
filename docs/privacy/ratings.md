@@ -56,7 +56,7 @@ Its error log is separate, and it can still name a path when an upstream request
 
 ### Rate-limit counters
 
-The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a count per address or per key. The row is named with a keyed HMAC of the address or key, not the value itself. The server's `APP_KEY` makes that hash, and whoever runs the server holds it, so they could test a guess against a counter ("did this address visit?"). They could not read an address out of one.
+The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a count per address or per key. An IPv4 address counts whole. An IPv6 address counts as its /64 network (the first half of the address), since one home or host usually holds a whole /64. The row is named with a keyed HMAC of that address, network or key, not the value itself. The server's `APP_KEY` makes that hash, and whoever runs the server holds it, so they could test a guess against a counter ("did this address visit?"). They could not read an address out of one.
 
 A counter stops counting an hour after its first hit. An hourly job deletes expired counters, so a row stays for two hours at most. When a phone deletes its data, the counter for its vote limit is cleared at once. A vote already under way when the delete runs can write that counter again just after; the hourly job then removes it as it expires, within about 2 hours.
 
