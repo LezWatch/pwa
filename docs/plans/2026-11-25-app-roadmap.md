@@ -75,7 +75,7 @@
 
 ## Server and ops chores
 
-- [ ] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect.
+- [x] **Host nginx:** send `X-Forwarded-For $proxy_add_x_forwarded_for` and `X-Forwarded-Proto $scheme` (README, "Run on a server"). Until it does, 0.0.3's trusted-proxy fix has no effect. Live and checked 2026-12-04: Laravel resolves the forwarded client address and HTTPS.
 - [ ] **Dry-run the service-worker kill switch** (`docs/runbooks/service-worker.md`), so it's known to work before it's needed. Tracked as #90 in 0.1.0.
 
 ## Known gaps (from the 0.0.5 review, not scheduled)
