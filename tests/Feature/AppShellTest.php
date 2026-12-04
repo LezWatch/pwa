@@ -38,6 +38,8 @@ class AppShellTest extends TestCase
             ->assertSee('name="theme-color"', escape: false)
             ->assertSee('rel="apple-touch-icon"', escape: false)
             ->assertSee('<link rel="icon" type="image/svg+xml" href="/icons/lwtv-toaster.svg">', escape: false)
+            ->assertSee('<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">', escape: false)
+            ->assertSee('<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">', escape: false)
             ->assertSee('apple-mobile-web-app-capable', escape: false)
             ->assertSee('apple-mobile-web-app-title', escape: false)
             ->assertSee('apple-mobile-web-app-status-bar-style', escape: false);
@@ -74,5 +76,19 @@ class AppShellTest extends TestCase
             $this->assertFileExists(public_path($icon['src']));
         }
         $this->assertFileExists(public_path('icons/apple-touch-icon.png'));
+    }
+
+    public function test_favicons_are_real_images(): void
+    {
+        // favicon.ico was once an empty file; browsers that ask for it got nothing.
+        $ico = (string) file_get_contents(public_path('favicon.ico'));
+        $this->assertSame("\x00\x00\x01\x00", substr($ico, 0, 4), 'favicon.ico is an ICO file.');
+        $this->assertSame(3, unpack('v', substr($ico, 4, 2))[1], 'favicon.ico holds 16, 32 and 48 px.');
+
+        foreach ([16, 32] as $size) {
+            $info = getimagesize(public_path("icons/favicon-{$size}.png"));
+            $this->assertNotFalse($info);
+            $this->assertSame([$size, $size, IMAGETYPE_PNG], [$info[0], $info[1], $info[2]]);
+        }
     }
 }
