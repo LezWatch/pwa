@@ -65,19 +65,23 @@ it('shows the title, the card text and the LWTV score meter', async () => {
     expect(screen.getByText('2019 · Series')).toBeTruthy();
     // The same one trope the card shows.
     expect(screen.getByText('Period drama')).toBeTruthy();
-    expect(screen.getByText('Max · Gold star')).toBeTruthy();
+    expect(screen.getByText('Max')).toBeTruthy();
+    expect(screen.queryByText('Max · Gold star')).toBeNull();
+    // The tier is the star beside the name, named for screen readers, not written out.
+    expect(screen.getByRole('img', { name: 'Gold star' })).toBeTruthy();
     expect(screen.getByText('Low warning')).toBeTruthy();
     const meter = screen.getByRole('meter', { name: 'LWTV score out of 100' });
     expect(meter.getAttribute('aria-valuenow')).toBe('84');
 });
 
-it('shows N/A for an unscored show, and "No warning listed"', async () => {
+it('shows N/A for an unscored show, and no warning line', async () => {
     await open(90004);
     await screen.findByRole('heading', { level: 1, name: 'Harbor Street' });
     const score = screen.getByRole('region', { name: 'LWTV score' });
     expect(within(score).getByText('N/A')).toBeTruthy();
     expect(screen.queryByRole('meter')).toBeNull();
-    expect(screen.getByText('No warning listed')).toBeTruthy();
+    expect(screen.queryByText('No warning listed')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Gold star' })).toBeNull();
 });
 
 it('has a separate viewer score card that says there are not enough ratings yet', async () => {
@@ -202,7 +206,17 @@ it('works with a catalogue that has no format for the show', async () => {
     c.shows[0] = { ...c.shows[0], formats: [], year_start: null };
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
-    expect(screen.getByText('Max · Gold star')).toBeTruthy();
+    expect(screen.getByText('Max')).toBeTruthy();
+});
+
+it('puts the on-air badge on the year line, and a skull by the name for a death', async () => {
+    const c = data.catalogue as Catalogue;
+    c.shows[0] = { ...c.shows[0], on_air: true, queer_death: true };
+    await open();
+    const title = await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    expect(screen.getByText('on-air').closest('p')?.textContent).toBe('2019 · Series on-air');
+    const skull = screen.getByRole('img', { name: 'A queer character dies' });
+    expect(title.parentElement?.contains(skull)).toBe(true);
 });
 
 it('has no emoji', async () => {

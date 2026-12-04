@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import { isWatched, setWatched, type Settings } from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError } from '../data';
-import { Alert, ScoreMeter } from '../design';
+import { Alert, Badge, ScoreMeter } from '../design';
 import { useReport } from '../errors';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
-import { BackIcon, CheckIcon } from '../results/icons';
+import { BackIcon, CheckIcon, SkullIcon, StarFillIcon } from '../results/icons';
 import { cardText, type CardText } from '../results/labels';
 import { ViewerScore } from '../results/ViewerScore';
 import { backToList } from '../router';
@@ -102,9 +102,36 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 </section>
             ) : state.kind === 'found' ? (
                 <>
-                    <h1 className="lw-app-show__title">{state.title}</h1>
+                    <div className="lw-app-show__heading">
+                        <h1 className="lw-app-show__title">{state.title}</h1>
+                        {/* The icons sit beside the name, outside the heading, so its name stays the title. */}
+                        {state.text.star || state.text.death ? (
+                            <span className="lw-app-show__marks">
+                                {state.text.star ? (
+                                    <StarFillIcon
+                                        className={`lw-app-titlestar lw-app-titlestar--${state.text.star}`}
+                                        label={state.text.starLabel}
+                                    />
+                                ) : null}
+                                {state.text.death ? (
+                                    <SkullIcon className="lw-app-titledeath" label="A queer character dies" />
+                                ) : null}
+                            </span>
+                        ) : null}
+                    </div>
                     <div className="lw-app-show__lines">
-                        {[state.text.meta, state.text.trope, state.text.serviceStar, state.text.warning]
+                        {state.text.meta || state.text.onAir ? (
+                            <p className="lw-app-show__line">
+                                {state.text.meta}
+                                {state.text.onAir ? (
+                                    <>
+                                        {state.text.meta ? ' ' : null}
+                                        <Badge tone="success">on-air</Badge>
+                                    </>
+                                ) : null}
+                            </p>
+                        ) : null}
+                        {[state.text.trope, state.text.service, state.text.hasWarning ? state.text.warning : '']
                             .filter((s) => s !== '')
                             .map((s) => (
                                 <p key={s} className="lw-app-show__line">

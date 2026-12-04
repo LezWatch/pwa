@@ -921,6 +921,32 @@ h2 {
     line-height: 1.15;
     overflow-wrap: anywhere;
 }
+.lw-app-show__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.5rem;
+}
+.lw-app-show__marks {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+/* On the white page, not the purple card header: a dark edge and a bigger icon. */
+.lw-app-show__marks .lw-app-titlestar {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    stroke: var(--ink);
+}
+.lw-app-show__marks .lw-app-titledeath {
+    width: 1.75rem;
+    height: 1.75rem;
+    margin: 0;
+    color: var(--ink);
+}
 .lw-app-show__lines {
     margin-bottom: 1rem;
 }
