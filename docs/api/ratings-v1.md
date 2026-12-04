@@ -426,8 +426,18 @@ the server answers `{"deleted": true}`, and otherwise rejects with a
 
 The settings screen calls it through `deleteServerData()` in `app/data.ts`,
 which sends nothing when the device has no key. If the delete fails, the
-"Delete my data" dialog does not wipe the phone. It offers "Delete from this
-phone only" as well as another try.
+"Delete my data" dialog does not wipe the phone. What it says, and whether it
+offers another try, depends on the `RatingsApiError`:
+
+| Error | Message | Buttons |
+|---|---|---|
+| No answer (`status` null, `retryable` true): a timeout or a network error | "We're sorry, our robots aren't able to confirm your rating was deleted from our server." | "Try again", "Delete from this phone only" |
+| A 429 or a 5xx | "Our robots were unable to delete your ratings right now. Please try again in a minute." | "Try again", "Delete from this phone only" |
+| `retryable` false, such as `invalid_signature` or a `clock_skew` that outlived the re-sign | "Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know." | "Delete from this phone only" |
+
+A timeout and a network error look the same to the client, and either may
+come after the DELETE reached the server. So the first message doesn't say
+nothing was deleted.
 
 ### `RatingsApiError`
 

@@ -8,28 +8,53 @@ import { reload } from '../reload';
 const SLOW_MS = 3000;
 
 /**
+ * Why the server delete failed, which decides the copy and whether "Try again" shows.
+ * `unconfirmed`: no answer came back (a timeout, or offline). The two look the same to
+ * the client, and either may have reached the server, so the delete may have landed.
+ * `busy`: the server answered with a 429 or a 5xx; another try can work.
+ * `refused`: retrying can't help (invalid_signature, a clock_skew that outlived the
+ * re-sign, an answer of the wrong shape). Only "Delete from this phone only" is offered.
+ */
+type Failure = 'unconfirmed' | 'busy' | 'refused';
+
+const FAILURE_COPY: Record<Failure, string> = {
+    unconfirmed: "We're sorry, our robots aren't able to confirm your rating was deleted from our server.",
+    busy: 'Our robots were unable to delete your ratings right now. Please try again in a minute.',
+    refused:
+        'Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know.',
+};
+
+function failureOf(e: RatingsApiError): Failure {
+    if (!e.retryable) return 'refused';
+    return e.status === null ? 'unconfirmed' : 'busy';
+}
+
+/**
  * C4's delete confirmation. Confirming deletes this device's ratings from the server,
- * then wipes this device and starts setup again. If the server can't be reached the
- * device is not wiped: the person can try again or delete from this phone only.
+ * then wipes this device and starts setup again. If the server step fails the device
+ * is not wiped: the person can delete from this phone only, or try again when that
+ * can help.
  */
 export function DeleteDialog({ onClose }: { onClose(): void }) {
     const report = useReport();
     const cancel = useRef<HTMLButtonElement>(null);
     const tryAgain = useRef<HTMLButtonElement>(null);
+    const phoneOnly = useRef<HTMLButtonElement>(null);
     const started = useRef(false);
     const [deleting, setDeleting] = useState(false);
     const [waiting, setWaiting] = useState(false);
     const [slow, setSlow] = useState(false);
-    // How many times the server delete has failed. Once it has, the two choices stay.
+    // How many times the server delete has failed, and why it last did. Once it has, the choices stay.
     const [failures, setFailures] = useState(0);
+    const [failure, setFailure] = useState<Failure | null>(null);
 
     useEffect(() => {
         cancel.current?.focus();
     }, []);
 
-    // After a failure, land on the choice most people want.
+    // After a failure, land on the choice most people want (or the only one).
     useEffect(() => {
-        if (failures > 0) tryAgain.current?.focus();
+        if (failures > 0) (tryAgain.current ?? phoneOnly.current)?.focus();
     }, [failures]);
 
     useEffect(() => {
@@ -63,6 +88,7 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
                     // Expected, and handled here: nothing is wiped until the person chooses.
                     started.current = false;
                     setDeleting(false);
+                    setFailure(failureOf(e));
                     setFailures((n) => n + 1);
                     return;
                 }
@@ -97,21 +123,29 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
                 </p>
                 <div role="status" className="lw-app-small">
                     {deleting ? <p>Deleting…</p> : null}
-                    {failures > 0 && !deleting ? <p>We couldn&apos;t reach our server, so nothing has been deleted yet.</p> : null}
+                    {failure && !deleting ? <p>{FAILURE_COPY[failure]}</p> : null}
                     {slow ? <p>Close other LezWatch tabs to finish.</p> : null}
                 </div>
-                {failures > 0 ? (
+                {failure ? (
                     <>
+                        {failure !== 'refused' ? (
+                            <button
+                                ref={tryAgain}
+                                type="button"
+                                className="lw-app-danger"
+                                onClick={() => void confirm(true)}
+                                disabled={deleting}
+                            >
+                                Try again
+                            </button>
+                        ) : null}
                         <button
-                            ref={tryAgain}
+                            ref={phoneOnly}
                             type="button"
                             className="lw-app-danger"
-                            onClick={() => void confirm(true)}
+                            onClick={() => void confirm(false)}
                             disabled={deleting}
                         >
-                            Try again
-                        </button>
-                        <button type="button" className="lw-app-danger" onClick={() => void confirm(false)} disabled={deleting}>
                             Delete from this phone only
                         </button>
                     </>
