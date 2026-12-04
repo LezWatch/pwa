@@ -5,7 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.3.0] - 2026-12-04
+
+### Added
+
+- Rate a show you've watched. "Rate this show" opens a sheet with five faces, Hate, Dislike, Meh, Like and Love, and Save. The vote goes to the server with this phone's anonymous key and no name or email. You can change it any time, and the show screen then says "You rated {show} as Like".
+- Run a one-time "Checking you're a real person" step before a phone's first rating is sent. It solves the enrollment puzzle in the background. If it fails, Retry sends the same rating again, and Cancel stops it before anything is sent.
+- Show the viewer score as the face nearest the average, with the number of ratings.
+- Add a "Show on-air first" switch to the filter sheet, on by default. On-air shows come first in the results, each group still sorted by LWTV score. Reset turns it back on.
+- Add `POST /api/ratings/withdraw`, which takes back one show's vote. The details are in `docs/api/ratings-v1.md`.
+- Add a CI check that fails if the build stops shipping the puzzle's worker, or the service worker stops caching it.
+
+### Changed
+
+- Un-marking a rated show as watched takes its vote back from the server before the phone forgets it, so the score never counts a rating you removed. If the server can't be reached, the show stays watched and rated.
+- "Delete my data" now says why the server step failed: it couldn't confirm the delete, it couldn't delete right now so try again in a minute, or retrying won't help. In that last case it offers only "Delete from this phone only".
+- Use the toaster mark as the favicon, with a real `favicon.ico` and 16px and 32px icons in the app and the staff admin.
+
+### Fixed
+
+- A tab that starts "Delete my data" now tells your other open tabs. They can't vote or re-enroll until the delete is done, so no vote is left on the server after the phone is wiped.
+- `php artisan test` now runs in a checkout with no `.env`, using a fixed test-only `APP_KEY`.
+
+### Security
+
+- The per-address rate limits count each IPv6 /64 as one address, so rotating addresses inside one network no longer gets around them.
 
 ## [0.2.0] - 2026-12-04
 

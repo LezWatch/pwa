@@ -255,3 +255,27 @@ it('groups the Stars controls under their heading', () => {
     expect(within(stars).getByRole('switch', { name: 'Only show starred shows' })).toBeTruthy();
     expect(within(stars).getByRole('button', { name: /Gold/ })).toBeTruthy();
 });
+
+it('groups the on-air switch under List order, on by default', () => {
+    setup();
+    const order = screen.getByRole('group', { name: 'List order' });
+    const sw = within(order).getByRole('switch', { name: 'Show on-air first' });
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+});
+
+it('applies the on-air switch off', async () => {
+    const { apply } = setup();
+    const sw = screen.getByRole('switch', { name: 'Show on-air first' });
+    await userEvent.click(sw);
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ onAirFirst: false }));
+});
+
+it('Reset turns the on-air switch back on', async () => {
+    setup({ ...base, onAirFirst: false });
+    const sw = screen.getByRole('switch', { name: 'Show on-air first' });
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(sw.getAttribute('aria-checked')).toBe('true');
+});

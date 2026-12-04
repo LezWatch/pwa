@@ -20,6 +20,7 @@ const settings: BackupPlaintext['settings'] = {
     starsOnly: true,
     starTiers: ['gold'],
     showAnti: true,
+    onAirFirst: false,
 };
 
 async function keyFixture(): Promise<NonNullable<BackupPlaintext['identity']>> {
@@ -145,6 +146,16 @@ test('onto a device with no key, replaces everything', async () => {
     const id = await getIdentity();
     expect(id?.publicKeyRaw).toBe(key.publicJwk.x);
     expect(id?.createdAt).toBe(777);
+});
+
+test('carries onAirFirst off, and a backup from before it restores with it on', async () => {
+    await importBackup(await fileOf(base()), PASS);
+    expect((await getSettings()).onAirFirst).toBe(false);
+
+    const old = base();
+    delete (old.settings as Partial<BackupPlaintext['settings']>).onAirFirst;
+    await importBackup(await fileOf(old), PASS);
+    expect(await getSettings()).toEqual({ ...settings, onAirFirst: true });
 });
 
 test('a key-less device imports a key-less backup without any option', async () => {

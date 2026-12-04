@@ -242,10 +242,19 @@ describe('filterShows', () => {
         const r = filterShows(catalogue(shows), a, settings());
         expect(r.map((x) => x.show.id)).toEqual([2, 1]);
     });
+
+    it('follows the onAirFirst setting', () => {
+        const shows = [show({ id: 1, lwtv_score: 90 }), show({ id: 2, lwtv_score: 10, on_air: true })];
+        const a = avail({ ...onNetflix(1), ...onNetflix(2) });
+        const ids = (onAirFirst: boolean) => filterShows(catalogue(shows), a, settings({ onAirFirst })).map((x) => x.show.id);
+        expect(ids(true)).toEqual([2, 1]);
+        expect(ids(false)).toEqual([1, 2]);
+    });
 });
 
 describe('compareShows', () => {
-    const sorted = (shows: Show[]) => [...shows].sort(compareShows).map((s) => s.id);
+    const sorted = (shows: Show[], onAirFirst = false) =>
+        [...shows].sort((x, y) => compareShows(x, y, onAirFirst)).map((s) => s.id);
 
     it('sorts by score, highest first', () => {
         expect(sorted([show({ id: 1, lwtv_score: 10 }), show({ id: 2, lwtv_score: 80 })])).toEqual([2, 1]);
@@ -265,5 +274,39 @@ describe('compareShows', () => {
         const x = show({ id: 9, title: 'Same', lwtv_score: 5 });
         const y = show({ id: 3, title: 'Same', lwtv_score: 5 });
         expect(sorted([x, y])).toEqual([3, 9]);
+    });
+
+    describe('with onAirFirst', () => {
+        // Off air: 1 (90), 2 (no score). On air: 3 (10), 4 (no score), 5 and 6 tie on 50.
+        const mixed = () => [
+            show({ id: 1, lwtv_score: 90 }),
+            show({ id: 2, lwtv_score: null }),
+            show({ id: 3, lwtv_score: 10, on_air: true }),
+            show({ id: 4, lwtv_score: null, on_air: true }),
+            show({ id: 5, title: 'B', lwtv_score: 50, on_air: true }),
+            show({ id: 6, title: 'A', lwtv_score: 50, on_air: true }),
+        ];
+
+        it('puts every on-air show first, keeping the usual order inside each group', () => {
+            expect(sorted(mixed(), true)).toEqual([6, 5, 3, 4, 1, 2]);
+        });
+
+        it('is the usual order when off', () => {
+            expect(sorted(mixed(), false)).toEqual([1, 6, 5, 3, 2, 4]);
+        });
+
+        it('is the usual order when every show is on air, or none is', () => {
+            const on = mixed().filter((s) => s.on_air);
+            const off = mixed().filter((s) => !s.on_air);
+            expect(sorted(on, true)).toEqual(sorted(on, false));
+            expect(sorted(off, true)).toEqual(sorted(off, false));
+        });
+
+        it('a lower-scored on-air show beats a higher-scored one off air, in both argument orders', () => {
+            const hi = show({ id: 1, lwtv_score: 99 });
+            const lo = show({ id: 2, lwtv_score: 1, on_air: true });
+            expect(compareShows(lo, hi, true)).toBeLessThan(0);
+            expect(compareShows(hi, lo, true)).toBeGreaterThan(0);
+        });
     });
 });

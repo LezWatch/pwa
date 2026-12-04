@@ -164,6 +164,8 @@ Two new tables, by migration:
 | `updated_at` | timestamp | |
 | | unique (`rating_key_id`, `show_id`) | one current vote |
 
+The phone shows `stars` as faces, not numbers: 1 Hate, 2 Dislike, 3 Meh, 4 Like, 5 Love. It shows the average as the nearest face, with .5 rounding up. The wire field keeps the name `stars`. See `docs/superpowers/specs/2026-12-04-rating-faces-design.md`.
+
 Nothing else is stored: no IP, user agent, enrolment address or history of past votes. The previous vote is overwritten, not versioned.
 
 ### Retention

@@ -78,6 +78,8 @@ class AdminAssetsTest extends TestCase
             $this->assertContains(asset('build/assets/admin-Adm1n.css'), $urls, "{$name} should load the admin styles.");
             $this->assertStringNotContainsString('main-M41n', $html, "{$name} loaded the PWA's bundle.");
             $this->assertStringContainsString('<link rel="icon" type="image/svg+xml" href="/icons/lwtv-toaster.svg">', $html, "{$name} should use the toaster favicon.");
+            $this->assertStringContainsString('<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">', $html, "{$name} should link the PNG favicon.");
+            $this->assertStringContainsString('<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png">', $html, "{$name} should link the small PNG favicon.");
 
             foreach ($urls as $url) {
                 $host = parse_url($url, PHP_URL_HOST);

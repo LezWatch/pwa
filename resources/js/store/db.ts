@@ -199,7 +199,16 @@ function wipedOr(error: unknown): unknown {
     return wiped && error instanceof DOMException ? new StoreWipedError() : error;
 }
 
-export type StoreMessage = { type: 'wipe' } | { type: 'replaced' };
+/**
+ * `ratings-delete` is ratings.ts telling the other tabs about deleteServerRatings() for a
+ * key: `started` before it signs the DELETE, then `failed` or `done`. A tab that opens
+ * sends `ratings-delete-query`, and a tab deleting answers with its keys' state.
+ */
+export type StoreMessage =
+    | { type: 'wipe' }
+    | { type: 'replaced' }
+    | { type: 'ratings-delete'; key: string; state: 'started' | 'failed' | 'done' }
+    | { type: 'ratings-delete-query' };
 
 let bc: BroadcastChannel | null = null;
 const replacedCallbacks = new Set<() => void>();

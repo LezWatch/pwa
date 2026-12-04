@@ -22,11 +22,13 @@ Two tables, and nothing else.
 |---|---|
 | `rating_key_id` | Which key voted |
 | `show_id` | Which show |
-| `stars` | 1 to 5 |
-| `signed_at` | The time the phone signed the vote, used to ignore older votes |
+| `stars` | 1 to 5, or empty for a vote the phone took back |
+| `signed_at` | The time the phone signed the vote or took it back, used to ignore older votes |
 | `updated_at` | When the server last saved it |
 
 A phone has one current vote per show. Voting again replaces the old vote. Past votes are not kept.
+
+When someone un-marks a rated show as watched, the phone takes its vote back. The row stays with its stars emptied and the time it was taken back, so an older copy of the vote can't be replayed to bring it back. It says only that this key had a say on this show and took it back; it isn't counted. Rating the show again later replaces it.
 
 ## What is not stored
 
@@ -56,7 +58,7 @@ Its error log is separate, and it can still name a path when an upstream request
 
 ### Rate-limit counters
 
-The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a count per address or per key. The row is named with a keyed HMAC of the address or key, not the value itself. The server's `APP_KEY` makes that hash, and whoever runs the server holds it, so they could test a guess against a counter ("did this address visit?"). They could not read an address out of one.
+The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a count per address or per key. An IPv4 address counts whole. An IPv6 address counts as its /64 network (the first half of the address), since one home or host usually holds a whole /64. The row is named with a keyed HMAC of that address, network or key, not the value itself. The server's `APP_KEY` makes that hash, and whoever runs the server holds it, so they could test a guess against a counter ("did this address visit?"). They could not read an address out of one.
 
 A counter stops counting an hour after its first hit. An hourly job deletes expired counters, so a row stays for two hours at most. When a phone deletes its data, the counter for its vote limit is cleared at once. A vote already under way when the delete runs can write that counter again just after; the hourly job then removes it as it expires, within about 2 hours.
 

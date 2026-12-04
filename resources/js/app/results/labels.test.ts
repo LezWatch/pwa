@@ -53,6 +53,11 @@ describe('chips', () => {
     it('is empty for defaults', () => {
         expect(chips(cat, base())).toEqual([]);
     });
+    it('does not count the on-air order, in either position, since it hides nothing', () => {
+        expect(chips(cat, base({ onAirFirst: true }))).toEqual([]);
+        expect(chips(cat, base({ onAirFirst: false }))).toEqual([]);
+        expect(filterSummary(cat, base({ hideQueerDeath: false, onAirFirst: false }))).toEqual({ include: [], hiding: [] });
+    });
     it('orders included, excluded (by name), then others, skipping unknown tropes', () => {
         const s = base({
             tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'include' },

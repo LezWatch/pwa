@@ -1,5 +1,5 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { deleteServerRatings, enroll, sendRating, RatingsApiError, __resetRatingsForTests } from './ratings';
+import { deleteServerRatings, enroll, sendRating, withdrawRating, RatingsApiError, __resetRatingsForTests } from './ratings';
 import { noteServerDate, serverNow } from './clock';
 import { solve } from './pow';
 import { fromBase64Url, toBase64Url } from './base64url';
@@ -670,4 +670,195 @@ test('two concurrent deletes for one key share one DELETE', async () => {
     answer.resolve(json(200, { deleted: true }));
     await Promise.all([a, b]);
     expect(sent).toEqual(['DELETE /api/ratings']);
+});
+
+test('withdrawRating signs the withdraw string and sends four fields', async () => {
+    fakeClock();
+    const calls = stubServer([{ status: 200, body: { withdrawn: true } }]);
+
+    expect(await withdrawRating(identity, 90001)).toBe('withdrawn');
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe('/api/ratings/withdraw');
+    expect(calls[0].init.method).toBe('POST');
+    const body = bodyOf(calls[0]);
+    expect(Object.keys(body).sort()).toEqual(['publicKey', 'showId', 'signature', 'timestamp']);
+    expect(await verifies(`lwtv-withdraw:v1:90001:${Math.floor(NOW / 1000)}`, body.signature)).toBe(true);
+});
+
+test('withdrawRating on unknown_key resolves without enrolling', async () => {
+    const calls = stubServer([error(401, 'unknown_key')]);
+    const onCheck = vi.fn();
+
+    expect(await withdrawRating(identity, 7)).toBe('withdrawn');
+    expect(calls).toHaveLength(1);
+    expect(onCheck).not.toHaveBeenCalled();
+});
+
+test('withdrawRating rejects a bad show id without sending', async () => {
+    const calls = stubServer([]);
+    await expect(withdrawRating(identity, 0)).rejects.toBeInstanceOf(RangeError);
+    expect(calls).toHaveLength(0);
+});
+
+test('a withdrawal queued after a vote for the same show is signed later', async () => {
+    fakeClock();
+    const calls = stubServer([saved, { status: 200, body: { withdrawn: true } }]);
+
+    const vote = sendRating(identity, 5, 3);
+    const withdraw = withdrawRating(identity, 5);
+    // The withdrawal waits for the next second, so it is strictly later than the vote.
+    await until(() => calls.length === 1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await Promise.all([vote, withdraw]);
+
+    expect(calls.map((c) => c.url)).toEqual(['/api/ratings', '/api/ratings/withdraw']);
+    expect(bodyOf(calls[1]).timestamp).toBeGreaterThan(bodyOf(calls[0]).timestamp);
+});
+
+test('sendRating calls onCheck once, as the enrollment starts', async () => {
+    const onCheck = vi.fn();
+    stubServer([error(401, 'unknown_key'), challenge, { status: 201, body: { enrolled: true } }, saved]);
+
+    expect(await sendRating(identity, 3, 5, { onCheck })).toBe('saved');
+    expect(onCheck).toHaveBeenCalledTimes(1);
+});
+
+test('sendRating does not call onCheck for an enrolled key', async () => {
+    const onCheck = vi.fn();
+    stubServer([saved]);
+
+    await sendRating(identity, 3, 5, { onCheck });
+    expect(onCheck).not.toHaveBeenCalled();
+});
+
+test('an aborted signal stops a vote after enrolling, before it is sent', async () => {
+    const controller = new AbortController();
+    const calls = stubServer([error(401, 'unknown_key'), challenge, { status: 201, body: { enrolled: true } }]);
+
+    const vote = sendRating(identity, 3, 5, { onCheck: () => controller.abort(), signal: controller.signal });
+    const e = await rejection(vote);
+
+    expect(e).toMatchObject({ code: 'cancelled', status: null, retryable: false });
+    expect(calls.map((c) => c.url)).toEqual(['/api/ratings', '/api/enroll/challenge', '/api/enroll']);
+});
+
+// Other tabs. Tab B is a second module instance, with its own state and channel, sharing
+// this file's fetch stub and identity.
+
+type Tab = typeof import('./ratings');
+const tabs: Tab[] = [];
+
+afterEach(() => {
+    for (const tab of tabs.splice(0)) tab.__resetRatingsForTests();
+});
+
+/** Opens tab B, and waits until tab A has answered the question it asks on opening. */
+async function openTab(): Promise<Tab> {
+    vi.resetModules();
+    const tab = await import('./ratings');
+    tabs.push(tab);
+    await settleChannel();
+    return tab;
+}
+
+/** Gives the store channel time to deliver to every tab. */
+const settleChannel = () => new Promise<void>((r) => setTimeout(r, 50));
+
+/** Resolves once a ratings-delete message with this state has been posted, then lets it land. */
+function heard(state: 'started' | 'failed' | 'done'): Promise<void> {
+    const observer = new BroadcastChannel('lwtv-store');
+    return new Promise<void>((resolve) => {
+        observer.onmessage = (event: MessageEvent) => {
+            if (event.data?.type === 'ratings-delete' && event.data.state === state) {
+                observer.close();
+                resolve();
+            }
+        };
+    }).then(settleChannel);
+}
+
+/** A stub that answers DELETE when told to, saves votes at once, and records each request. */
+function stubDeleteServer() {
+    const answer = deferred<Response>();
+    const sent: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            sent.push(`${init.method} ${url}`);
+            if (init.method === 'DELETE') return answer.promise;
+            if (url === '/api/enroll/challenge') return json(200, { token: TOKEN, difficulty: 8 });
+            return json(200, url === '/api/enroll' ? { enrolled: true } : { saved: true });
+        }),
+    );
+    return { answer, sent };
+}
+
+const codeOf = (promise: Promise<unknown>) => promise.then(() => 'resolved', (e: { code?: string }) => e.code);
+
+test('another tab refuses votes and enrollment during a delete, sends nothing, and votes again after it fails', async () => {
+    const b = await openTab();
+    const { answer, sent } = stubDeleteServer();
+
+    const started = heard('started');
+    const del = deleteServerRatings(identity);
+    await started;
+    expect(await codeOf(b.sendRating(identity, 5, 3))).toBe('deleting');
+    expect(await codeOf(b.withdrawRating(identity, 5))).toBe('deleting');
+    expect(await codeOf(b.enroll(identity))).toBe('deleting');
+    expect(sent).toEqual(['DELETE /api/ratings']);
+
+    const failed = heard('failed');
+    answer.resolve(json(503, { error: 'unavailable' }));
+    expect(await rejection(del)).toMatchObject({ status: 503 });
+    await failed;
+    expect(await b.sendRating(identity, 5, 3)).toBe('saved');
+    expect(sent).toEqual(['DELETE /api/ratings', 'POST /api/ratings']);
+});
+
+test('after a delete succeeds, another tab stays refused', async () => {
+    const b = await openTab();
+    const { answer, sent } = stubDeleteServer();
+
+    const done = heard('done');
+    const del = deleteServerRatings(identity);
+    answer.resolve(json(200, { deleted: true }));
+    await del;
+    await done;
+    expect(await codeOf(b.sendRating(identity, 5, 3))).toBe('deleting');
+    expect(await codeOf(b.enroll(identity))).toBe('deleting');
+    expect(sent).toEqual(['DELETE /api/ratings']);
+});
+
+test("another tab's enrollment still solving when a delete starts is aborted before its POST", async () => {
+    const b = await openTab();
+    const { answer, sent } = stubDeleteServer();
+    const solving = deferred<string>();
+    vi.mocked(solve).mockImplementation(() => solving.promise);
+
+    const enrolling = codeOf(b.enroll(identity));
+    await until(() => sent.length === 1);
+
+    const started = heard('started');
+    const del = deleteServerRatings(identity);
+    await started;
+    solving.resolve('7');
+    expect(await enrolling).toBe('deleting');
+
+    answer.resolve(json(200, { deleted: true }));
+    await del;
+    expect(sent).toEqual(['GET /api/enroll/challenge', 'DELETE /api/ratings']);
+});
+
+test('a tab opened during a delete asks, and refuses votes', async () => {
+    const { answer, sent } = stubDeleteServer();
+    const del = deleteServerRatings(identity);
+    await until(() => sent.length === 1);
+
+    const b = await openTab();
+    expect(await codeOf(b.sendRating(identity, 5, 3))).toBe('deleting');
+    expect(sent).toEqual(['DELETE /api/ratings']);
+
+    answer.resolve(json(200, { deleted: true }));
+    await del;
 });

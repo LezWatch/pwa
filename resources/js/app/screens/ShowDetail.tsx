@@ -1,9 +1,20 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
-import { isWatched, setWatched, type Settings } from '../../store';
+import {
+    getIdentity,
+    getRating,
+    isWatched,
+    RatingsApiError,
+    setWatched,
+    withdrawRating,
+    type RatingValue,
+    type Settings,
+} from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError } from '../data';
 import { Alert, Badge, ScoreMeter } from '../design';
 import { useReport } from '../errors';
+import { faceOf } from '../rating/faces';
+import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
 import { BackIcon, CheckIcon, SkullIcon, StarFillIcon } from '../results/icons';
@@ -17,13 +28,31 @@ type State =
     | { kind: 'missing' }
     | { kind: 'found'; title: string; score: number | null; text: CardText };
 
-/** C1: one show, its LWTV score, the viewer score, and Mark as watched. */
+/**
+ * Un-marks a show as watched. A rated show's vote comes back off the server first, so the
+ * score never counts a rating this device no longer holds. Only then does the device forget
+ * the watch and the rating. No key on this device means nothing was ever sent.
+ */
+async function unwatch(id: number, rated: boolean): Promise<void> {
+    if (rated) {
+        const identity = await getIdentity();
+        if (identity) await withdrawRating(identity, id);
+    }
+    await setWatched(id, false);
+}
+
+/** C1: one show, its LWTV score, the viewer score, Mark as watched, and the way into C2. */
 export function ShowDetail({ id, settings }: { id: number; settings: Settings }) {
     const report = useReport();
     const [state, setState] = useState<State>({ kind: 'loading' });
     // null until the device has answered, so the button never shows the wrong state first.
     const [watched, setWatchedState] = useState<boolean | null>(null);
+    const [rating, setRatingState] = useState<RatingValue | null>(null);
+    const [sheetOpen, setSheetOpen] = useState(false);
+    const [watchError, setWatchError] = useState<string | null>(null);
     const saving = useRef(false);
+    const page = useRef<HTMLElement>(null);
+    const rateButton = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         let live = true;
@@ -49,8 +78,12 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 else report(e);
             },
         );
-        isWatched(id).then(
-            (w) => live && setWatchedState(w),
+        Promise.all([isWatched(id), getRating(id)]).then(
+            ([w, r]) => {
+                if (!live) return;
+                setWatchedState(w);
+                setRatingState(r);
+            },
             (e) => live && report(e),
         );
         return () => {
@@ -62,12 +95,43 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         if (watched === null || saving.current) return;
         const next = !watched;
         saving.current = true;
-        setWatched(id, next)
-            .then(() => setWatchedState(next), report)
+        setWatchError(null);
+        (next ? setWatched(id, true) : unwatch(id, rating !== null))
+            .then(() => {
+                setWatchedState(next);
+                if (!next) setRatingState(null);
+            })
+            .catch((e) => {
+                // Still watched and still rated: nothing changed on the server or the device.
+                if (e instanceof RatingsApiError) {
+                    setWatchError(
+                        "We couldn't take back your rating, so this show is still marked as watched. Check your connection and try again.",
+                    );
+                } else report(e);
+            })
             .finally(() => {
                 saving.current = false;
             });
     };
+
+    const closeSheet = useCallback(() => setSheetOpen(false), []);
+
+    // Some screen readers ignore aria-modal, so the page behind the sheet is inert while it is open.
+    useLayoutEffect(() => {
+        page.current?.toggleAttribute('inert', sheetOpen);
+    }, [sheetOpen]);
+
+    // Focus goes back to Rate this show when the sheet closes, or to Mark as watched if that's gone.
+    const wasOpen = useRef(false);
+    useEffect(() => {
+        if (sheetOpen) {
+            wasOpen.current = true;
+            return;
+        }
+        if (!wasOpen.current) return;
+        wasOpen.current = false;
+        (rateButton.current ?? page.current?.querySelector<HTMLElement>('.lw-app-watch'))?.focus();
+    }, [sheetOpen]);
 
     const back = (e: MouseEvent) => {
         e.preventDefault();
@@ -80,107 +144,141 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     );
 
     return (
-        <main className="lw-app-show lw-app-has-nav">
-            <header className="lw-app-show__top">
-                {/* The offline and not-found states have their own, larger way back. */}
-                {state.kind === 'found' || state.kind === 'loading' ? backLink('lw-app-show__back', <BackIcon />) : null}
-                <img className="lw-app-home__logo" src={logo} alt="LezWatch.TV" />
-            </header>
+        <>
+            <main className="lw-app-show lw-app-has-nav" ref={page}>
+                <header className="lw-app-show__top">
+                    {/* The offline and not-found states have their own, larger way back. */}
+                    {state.kind === 'found' || state.kind === 'loading'
+                        ? backLink('lw-app-show__back', <BackIcon />)
+                        : null}
+                    <img className="lw-app-home__logo" src={logo} alt="LezWatch.TV" />
+                </header>
 
-            {state.kind === 'offline' ? (
-                <>
-                    <Alert tone="warning" label="Offline">
-                        You're offline, and the show list hasn't downloaded yet. Connect once to see this show.
-                    </Alert>
-                    {backLink('lw-btn lw-btn--outline lw-app-show__wide', 'Back to your shows')}
-                </>
-            ) : state.kind === 'missing' ? (
-                <section className="lw-app-show__missing">
-                    <h1 className="lw-app-show__title">We can't find that show</h1>
-                    <p>It isn't in the show list on this device. The link may be wrong, or the show was removed.</p>
-                    {backLink('lw-btn lw-btn--outline lw-app-show__wide', 'Back to your shows')}
-                </section>
-            ) : state.kind === 'found' ? (
-                <>
-                    <div className="lw-app-show__heading">
-                        <h1 className="lw-app-show__title">{state.title}</h1>
-                        {/* The icons sit beside the name, outside the heading, so its name stays the title. */}
-                        {state.text.star || state.text.death ? (
-                            <span className="lw-app-show__marks">
-                                {state.text.star ? (
-                                    <StarFillIcon
-                                        className={`lw-app-titlestar lw-app-titlestar--${state.text.star}`}
-                                        label={state.text.starLabel}
-                                    />
-                                ) : null}
-                                {state.text.death ? (
-                                    <SkullIcon className="lw-app-titledeath" label="A queer character dies" />
-                                ) : null}
-                            </span>
-                        ) : null}
-                    </div>
-                    <div className="lw-app-show__lines">
-                        {state.text.meta || state.text.onAir ? (
-                            <p className="lw-app-show__line">
-                                {state.text.meta}
-                                {state.text.onAir ? (
-                                    <>
-                                        {state.text.meta ? ' ' : null}
-                                        <Badge tone="success">on-air</Badge>
-                                    </>
-                                ) : null}
-                            </p>
-                        ) : null}
-                        {[state.text.trope, state.text.service, state.text.hasWarning ? state.text.warning : '']
-                            .filter((s) => s !== '')
-                            .map((s) => (
-                                <p key={s} className="lw-app-show__line">
-                                    {s}
-                                </p>
-                            ))}
-                    </div>
-
-                    <section className="lw-app-show__score" aria-label="LWTV score">
-                        <ScoreMeter score={state.score} label="LWTV score" />
+                {state.kind === 'offline' ? (
+                    <>
+                        <Alert tone="warning" label="Offline">
+                            You're offline, and the show list hasn't downloaded yet. Connect once to see this show.
+                        </Alert>
+                        {backLink('lw-btn lw-btn--outline lw-app-show__wide', 'Back to your shows')}
+                    </>
+                ) : state.kind === 'missing' ? (
+                    <section className="lw-app-show__missing">
+                        <h1 className="lw-app-show__title">We can't find that show</h1>
+                        <p>It isn't in the show list on this device. The link may be wrong, or the show was removed.</p>
+                        {backLink('lw-btn lw-btn--outline lw-app-show__wide', 'Back to your shows')}
                     </section>
-
-                    <ViewerScore score={null} />
-
-                    <div className="lw-app-show__actions">
-                        <button
-                            type="button"
-                            className="lw-app-watch"
-                            aria-pressed={watched === true}
-                            disabled={watched === null}
-                            onClick={toggle}
-                        >
-                            {watched ? <CheckIcon /> : null}
-                            Mark as watched
-                        </button>
-                        {watched === false ? (
-                            <p className="lw-app-show__hint">Mark this show as watched to rate it.</p>
-                        ) : null}
-                        {watched ? (
-                            <>
-                                {/* Inert until the rate sheet (#10): aria-disabled keeps it focusable, so the note is heard. */}
-                                <button
-                                    type="button"
-                                    className="lw-app-rate"
-                                    aria-disabled="true"
-                                    aria-describedby="rate-later-note"
-                                >
-                                    Rate this show
-                                </button>
-                                <p id="rate-later-note" className="lw-app-show__hint">
-                                    Rating comes in a later update.
+                ) : state.kind === 'found' ? (
+                    <>
+                        <div className="lw-app-show__heading">
+                            <h1 className="lw-app-show__title">{state.title}</h1>
+                            {/* The icons sit beside the name, outside the heading, so its name stays the title. */}
+                            {state.text.star || state.text.death ? (
+                                <span className="lw-app-show__marks">
+                                    {state.text.star ? (
+                                        <StarFillIcon
+                                            className={`lw-app-titlestar lw-app-titlestar--${state.text.star}`}
+                                            label={state.text.starLabel}
+                                        />
+                                    ) : null}
+                                    {state.text.death ? (
+                                        <SkullIcon className="lw-app-titledeath" label="A queer character dies" />
+                                    ) : null}
+                                </span>
+                            ) : null}
+                        </div>
+                        <div className="lw-app-show__lines">
+                            {state.text.meta || state.text.onAir ? (
+                                <p className="lw-app-show__line">
+                                    {state.text.meta}
+                                    {state.text.onAir ? (
+                                        <>
+                                            {state.text.meta ? ' ' : null}
+                                            <Badge tone="success">on-air</Badge>
+                                        </>
+                                    ) : null}
                                 </p>
-                            </>
-                        ) : null}
-                    </div>
-                </>
-            ) : null}
+                            ) : null}
+                            {[state.text.trope, state.text.service, state.text.hasWarning ? state.text.warning : '']
+                                .filter((s) => s !== '')
+                                .map((s) => (
+                                    <p key={s} className="lw-app-show__line">
+                                        {s}
+                                    </p>
+                                ))}
+                        </div>
 
-            <BottomNav current="show" />
-        </main>
+                        <section className="lw-app-show__score" aria-label="LWTV score">
+                            <ScoreMeter score={state.score} label="LWTV score" />
+                        </section>
+
+                        <ViewerScore score={null} />
+
+                        <div className="lw-app-show__actions">
+                            <button
+                                type="button"
+                                className="lw-app-watch"
+                                aria-pressed={watched === true}
+                                disabled={watched === null}
+                                onClick={toggle}
+                            >
+                                {watched ? <CheckIcon /> : null}
+                                Mark as watched
+                            </button>
+                            {watched === false ? (
+                                <p className="lw-app-show__hint">Mark this show as watched to rate it.</p>
+                            ) : null}
+                            {watchError ? (
+                                <Alert tone="danger" label="Not changed">
+                                    {watchError}
+                                </Alert>
+                            ) : null}
+                            {watched ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="lw-app-rate"
+                                        ref={rateButton}
+                                        onClick={() => setSheetOpen(true)}
+                                    >
+                                        {rating === null ? 'Rate this show' : 'Change your rating'}
+                                    </button>
+                                    {rating !== null ? (
+                                        <RatedLine title={state.title} value={rating} />
+                                    ) : null}
+                                </>
+                            ) : null}
+                        </div>
+                    </>
+                ) : null}
+
+                <BottomNav current="show" />
+            </main>
+            {sheetOpen && state.kind === 'found' ? (
+                <RateSheet
+                    showId={id}
+                    title={state.title}
+                    current={rating}
+                    onSaved={(v) => {
+                        setRatingState(v);
+                        setSheetOpen(false);
+                    }}
+                    onUnwatch={() => {
+                        setSheetOpen(false);
+                        toggle();
+                    }}
+                    onClose={closeSheet}
+                />
+            ) : null}
+        </>
+    );
+}
+
+/** "You rated The Lantern Years as Like", with the face. The face is hidden; the word carries it. */
+function RatedLine({ title, value }: { title: string; value: RatingValue }) {
+    const { word, Icon } = faceOf(value);
+    return (
+        <p className="lw-app-show__rated">
+            You rated {title} as <Icon /> {word}
+        </p>
     );
 }

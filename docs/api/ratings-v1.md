@@ -1,8 +1,8 @@
 # Ratings API v1
 
 The anonymous ratings service: a phone enrolls a key, then sends signed votes.
-This page is for whoever builds the rate sheet (#10) and the first-rating check
-(#11). The design is in
+It was written for the rate sheet (#10) and the first-rating check (#11), which
+are built on it in `resources/js/app/rating/RateSheet.tsx`. The design is in
 `docs/superpowers/specs/2026-12-04-ratings-service-design.md`. The client
 module is `resources/js/store/ratings.ts`.
 
@@ -53,6 +53,8 @@ no server issued it.
 | `stars` | integer, 1 to 5 |
 | `timestamp` | integer, 0 or more |
 
+The phone shows `stars` as faces, not numbers: 1 Hate, 2 Dislike, 3 Meh, 4 Like, 5 Love. It shows the average as the nearest face, with .5 rounding up. The wire field keeps the name `stars`. See `docs/superpowers/specs/2026-12-04-rating-faces-design.md`.
+
 ## 2. Canonical strings
 
 A signature covers one of these strings, as UTF-8 bytes. The prefix stops a
@@ -62,9 +64,10 @@ signature made for one purpose from being replayed as another.
 |---|---|
 | Enroll | `lwtv-enroll:v1:{token}:{publicKey}` |
 | Vote | `lwtv-rating:v1:{showId}:{stars}:{timestamp}` |
+| Withdraw | `lwtv-withdraw:v1:{showId}:{timestamp}` |
 | Delete | `lwtv-delete:v1:{publicKey}:{timestamp}` |
 
-The vote string has no key in it. The server checks it against the key the
+The vote and withdraw strings have no key in them. The server checks them against the key the
 request names, and that key must be enrolled.
 
 Tests check that a signature verifies. They never compare signature bytes,
@@ -137,15 +140,15 @@ The signature is over `lwtv-rating:v1:1:4:1796342400`. That timestamp is just
 an example. A real one has to be within the window of the server's clock.
 
 The server checks, in this order: the per-address limit, the shape, that the
-key is enrolled, the signature, the per-key limit, the timestamp window, and
-that the show exists. The per-key limit comes after the signature so nobody can
-use up another key's allowance with bad signatures. Then it compares the vote
+key is enrolled, the signature, the timestamp window, the per-key limit, and
+that the show exists. The per-key limit comes after the signature and the window
+so nobody can use up a key's allowance with bad signatures or replayed old votes. Then it compares the vote
 with the one stored for this key and show:
 
 | Stored vote | Result |
 |---|---|
 | none | saved: 200 `{"saved": true}` |
-| older timestamp | replaced: 200 `{"saved": true}` |
+| older timestamp (a vote or a withdrawal) | replaced: 200 `{"saved": true}` |
 | same timestamp, same stars | a resend: 200 `{"saved": true, "duplicate": true}` |
 | same timestamp, other stars | 409 `stale_timestamp` |
 | newer timestamp | 409 `stale_timestamp` |
@@ -154,6 +157,45 @@ Each key has one current vote per show. The old vote is overwritten, not
 kept. A show id that is not in the catalogue is `unknown_show`.
 
 The phone signs a vote when it sends it, not when the person taps a star.
+
+### `POST /api/ratings/withdraw`
+
+Takes back this key's vote for one show. The app calls it when someone un-marks
+a show they rated as watched.
+
+```json
+{
+  "showId": 1,
+  "timestamp": 1796342400,
+  "publicKey": "A6EHv_POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg",
+  "signature": "<86 characters of base64url>"
+}
+```
+
+The signature is over `lwtv-withdraw:v1:{showId}:{timestamp}`. The checks are a
+vote's, in the same order, without the show check: a show gone from the
+catalogue can still have a vote to take back. It counts against the same
+per-address and per-key vote limits.
+
+The server doesn't delete the row. It clears the stars and keeps the
+withdrawal's timestamp, so the newer-wins rule applies as it does to votes:
+
+| Stored row | Result |
+|---|---|
+| none | marked: 200 `{"withdrawn": true}` |
+| older timestamp | withdrawn: 200 `{"withdrawn": true}` |
+| same timestamp, already withdrawn | a resend: 200 `{"withdrawn": true, "duplicate": true}` |
+| same timestamp, a vote | 409 `stale_timestamp` |
+| newer timestamp | 409 `stale_timestamp` |
+
+Keeping the timestamp is what stops an older vote, replayed inside the window,
+from bringing the vote back. It gets `stale_timestamp`. A newer vote replaces
+the withdrawal as usual. A key with no vote for the show still gets the marker,
+which also beats a vote signed earlier that has yet to arrive. A withdrawn row
+counts as no vote. "Delete my data" removes these rows with the rest.
+
+Its errors are a vote's, less `unknown_show`. An `unknown_key` here means the
+key has no votes at all, so the client treats it as done and does not enroll.
 
 ### `DELETE /api/ratings`
 
@@ -216,7 +258,7 @@ or signature, because the limit is checked first.
 | 429 | `too_many_requests` | A rate limit | Does not retry on its own. `retryable` is true; wait `retryAfter` seconds |
 | 5xx | none | Server trouble | Does not retry on its own. `retryable` is true; back off |
 | none | none | No answer: a network error or a timeout | Does not retry on its own. `retryable` is true |
-| none | `deleting` | Not from the server. `deleteServerRatings` is running or has finished for this key | `sendRating` and `enroll` refuse to send. `retryable` is false |
+| none | `deleting` | Not from the server. `deleteServerRatings` is running or has finished for this key, in this tab or another | `sendRating` and `enroll` refuse to send. `retryable` is false |
 
 `deleting` is the client's own code. It has `status: null` and is never sent
 over the network. See [the client module](#9-the-client-module).
@@ -327,7 +369,21 @@ then. The time to solve is not part of any request's timeout.
 ## 8. Rate limits
 
 Every limit is per hour. The counters hold a keyed hash of the address or key,
-never the raw value. A counter stops counting an hour after its first hit.
+never the raw value.
+
+A per-address counter hashes the network, not the host:
+
+- An IPv4 address is hashed whole.
+- An IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is treated as the IPv4
+  address `a.b.c.d`, so it shares that address's counter.
+- An IPv6 address is cut to its /64, the first 64 bits, with the rest set
+  to zero. One /64 holds 2^64 addresses, so a client could otherwise rotate
+  through fresh addresses and never reach a ceiling. Every address in one
+  /64 shares a counter.
+- The address is written in canonical form first (`inet_pton`, then
+  `inet_ntop`), so `2001:DB8::1` and `2001:0db8:0:0:0:0:0:1` count as one.
+- A value that doesn't parse as an address (an empty one, say) is hashed as
+  it is. A counter stops counting an hour after its first hit.
 The hourly prune (`ratings:prune-limits`) removes expired rows, so a row can
 stay in the table for up to about two hours. An over-limit request
 gets 429 `too_many_requests` with `Retry-After`.
@@ -366,11 +422,12 @@ the deploy runbook ("Check the forwarding") tests a forged header.
 
 `resources/js/store/ratings.ts`. It is the only module besides `app/data.ts`
 that calls `fetch`, and only for these routes. Requests use `cache: 'no-store'`
-and a timeout each: 10 seconds for enroll and votes, 5 seconds for the delete.
+and a timeout each: 10 seconds for enroll, votes and withdrawals, 5 seconds for the delete.
 
 ```ts
 enroll(identity: Identity): Promise<void>
-sendRating(identity: Identity, showId: number, stars: 1 | 2 | 3 | 4 | 5): Promise<'saved'>
+sendRating(identity: Identity, showId: number, stars: 1 | 2 | 3 | 4 | 5, options?: SendOptions): Promise<'saved'>
+withdrawRating(identity: Identity, showId: number): Promise<'withdrawn'>
 deleteServerRatings(identity: Identity): Promise<void>
 ```
 
@@ -405,6 +462,26 @@ and a duplicate resend.
   signing when the delete began.
 * Anything else is thrown as a `RatingsApiError`.
 
+* `options.onCheck` is called once, as an enrollment starts after
+  `unknown_key`. The rate sheet shows the first-rating check (C3) from then on.
+* `options.signal` cancels a vote that hasn't been sent: it rejects with
+  `cancelled`. It's checked before signing and again just before sending. An
+  enrollment already under way finishes anyway, since an enrolled key does no
+  harm. The rate sheet aborts it on Cancel or close.
+
+### `withdrawRating`
+
+Signs and sends a withdrawal for one show. It shares that show's queue with
+`sendRating`, so a withdrawal sent after a vote is signed later than it.
+
+* A `showId` that is not a whole number of 1 or more rejects with a
+  `RangeError` and sends nothing.
+* `unknown_key` resolves with `'withdrawn'` and does not enroll: a key the
+  server doesn't know has no vote to take back.
+* The show screen calls it when a rated show is un-marked as watched, and only
+  forgets the rating on the device once it resolves. If it fails, the show stays
+  watched and rated.
+
 ### `deleteServerRatings`
 
 Signs and sends `DELETE /api/ratings` for this device's key. It resolves when
@@ -413,7 +490,7 @@ the server answers `{"deleted": true}`, and otherwise rejects with a
 
 * The timeout is 5 seconds, not 10.
 * On `clock_skew` it signs again once, with the corrected clock, as a vote does.
-* It sets the key's `deleting` state first. From then on `sendRating` and
+* It sets the key's `deleting` state first. From then on `sendRating`, `withdrawRating` and
   `enroll` reject with `deleting`. An enrollment whose POST has not been sent is
   aborted. Then it waits for the queued votes and any enrollment already in
   flight to finish, so none of them can meet `unknown_key` and enroll the key
@@ -424,16 +501,43 @@ the server answers `{"deleted": true}`, and otherwise rejects with a
   delete for the key succeeded: a deleted key stays refused.
 * Calls for the same key while one is under way share it, so one DELETE is sent.
 
+Other tabs with the same key are told on the store channel (`lwtv-store`, which
+the wipe also uses):
+
+* Before it signs the DELETE, it posts `started` for the key. A tab that hears
+  it refuses `sendRating`, `withdrawRating` and `enroll` with `deleting`, wakes
+  votes waiting for a later timestamp, and aborts an enrollment whose POST has
+  not been sent.
+* Requests that tab has already sent are left to finish. A vote that lands
+  after the DELETE meets `unknown_key` and can't enroll again. An enroll POST
+  that lands after it leaves the key enrolled with no votes.
+* On failure it posts `failed`, and the other tabs can vote again. On success
+  it posts `done`, and they stay refused until the wipe reloads them.
+* A tab that opens or reloads asks the others whether a delete is under way,
+  and a tab deleting answers. So a tab opened mid-delete refuses the key too,
+  once the answer arrives (a few milliseconds, well before anyone can tap a
+  star).
+
 The settings screen calls it through `deleteServerData()` in `app/data.ts`,
 which sends nothing when the device has no key. If the delete fails, the
-"Delete my data" dialog does not wipe the phone. It offers "Delete from this
-phone only" as well as another try.
+"Delete my data" dialog does not wipe the phone. What it says, and whether it
+offers another try, depends on the `RatingsApiError`:
+
+| Error | Message | Buttons |
+|---|---|---|
+| No answer (`status` null, `retryable` true): a timeout or a network error | "We're sorry, our robots aren't able to confirm your ratings were deleted from our server." ("your rating was" when this device holds exactly one rating; "your rating(s) were" if the count can't be read) | "Try again", "Delete from this phone only" |
+| A 429 or a 5xx | "Our robots were unable to delete your ratings right now. Please try again in a minute." | "Try again", "Delete from this phone only" |
+| `retryable` false, such as `invalid_signature` or a `clock_skew` that outlived the re-sign | "Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know." | "Delete from this phone only" |
+
+A timeout and a network error look the same to the client, and either may
+come after the DELETE reached the server. So the first message doesn't say
+nothing was deleted.
 
 ### `RatingsApiError`
 
 | Field | Meaning |
 |---|---|
-| `code` | The server's error code, `'deleting'` (the client's own), or `null` for a network error, a timeout, or a body with no code |
+| `code` | The server's error code, `'deleting'` or `'cancelled'` (the client's own), or `null` for a network error, a timeout, or a body with no code |
 | `status` | The HTTP status, or `null` when no answer came back |
 | `retryable` | `true` for a network error, a timeout, a 429 or any 5xx. `false` otherwise |
 | `retryAfter` | Seconds a 429 asked you to wait. Only set on a 429 with a readable `Retry-After` |

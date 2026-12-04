@@ -1,8 +1,9 @@
+import { vibeOf } from '../rating/faces';
 import { PopcornIcon } from './icons';
 
 /** What the aggregates endpoint (#18) gives per show, once there are enough ratings to show. */
 export interface ViewerScoreData {
-    /** Mean of the 1 to 5 ratings. */
+    /** Mean of the 1 to 5 ratings, shown as the nearest face. */
     average: number;
     count: number;
 }
@@ -26,7 +27,7 @@ export function ViewerScore({ score }: { score: ViewerScoreData | null }) {
                 </h2>
                 {score ? (
                     <p className="lw-app-viewer__line">
-                        <span className="lw-app-viewer__value">{score.average.toFixed(1)} / 5</span>
+                        <Vibe average={score.average} />
                         <span className="lw-app-viewer__count">
                             {' · '}
                             {num(score.count)} {score.count === 1 ? 'rating' : 'ratings'}
@@ -40,5 +41,15 @@ export function ViewerScore({ score }: { score: ViewerScoreData | null }) {
                 )}
             </div>
         </section>
+    );
+}
+
+function Vibe({ average }: { average: number }) {
+    const { word, Icon } = vibeOf(average);
+    return (
+        <span className="lw-app-viewer__value lw-app-viewer__vibe">
+            <Icon />
+            {word}
+        </span>
     );
 }

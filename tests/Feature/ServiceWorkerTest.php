@@ -32,6 +32,8 @@ class ServiceWorkerTest extends TestCase
             ->values()
             ->all();
         $this->assertContains('lwtv-toaster.svg', $this->icons);
+        $this->assertContains('favicon-16.png', $this->icons);
+        $this->assertContains('favicon-32.png', $this->icons);
         foreach ($this->icons as $icon) {
             File::put($this->public.'/icons/'.$icon, '');
         }

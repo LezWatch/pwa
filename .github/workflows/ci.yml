@@ -49,10 +49,8 @@ jobs:
       - name: Pint
         run: vendor/bin/pint --test
 
-      - run: cp .env.example .env
-
-      - run: php artisan key:generate
-
+      # No .env on purpose: phpunit.xml sets everything the suite needs, including a
+      # test-only APP_KEY, so this runs exactly like a fresh clone (issue #107).
       # phpunit.xml forces in-memory SQLite; HTTP calls are faked.
       - run: php artisan test
 
@@ -78,6 +76,10 @@ jobs:
       # Fails if the built output could make a request to anyone but this server.
       - name: Built URL check
         run: node scripts/check-built-urls.mjs
+
+      # Fails if the build drops the enrollment puzzle's worker, or the service worker stops precaching it.
+      - name: Worker chunk check
+        run: node scripts/check-worker-chunk.mjs
 
       # The gate's own logic: a regression here would otherwise merge with every check
       # green. These run the PR's own code, so they live in this job, which runs PR code
