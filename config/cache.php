@@ -47,6 +47,14 @@ return [
             'lock_table' => env('DB_CACHE_LOCK_TABLE'),
         ],
 
+        // Anonymous ratings rate limits: their own table, holding only hashed keys and counts.
+        // RateLimiter never takes a lock, so no lock table is configured.
+        'ratings_limits' => [
+            'driver' => 'database',
+            'connection' => env('DB_CACHE_CONNECTION'),
+            'table' => 'ratings_limits',
+        ],
+
         'file' => [
             'driver' => 'file',
             'path' => storage_path('framework/cache/data'),

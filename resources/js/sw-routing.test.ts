@@ -31,6 +31,13 @@ describe('route', () => {
         expect(route(at('/sw.js'), 'GET', null, origin)).toBe('network');
     });
 
+    it('never caches the ratings routes, so the challenge is always fresh and POSTs pass through', () => {
+        expect(route(at('/api/enroll/challenge'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/api/enroll'), 'POST', null, origin)).toBe('network');
+        expect(route(at('/api/ratings'), 'POST', null, origin)).toBe('network');
+        expect(route(at('/api/ratings'), 'DELETE', null, origin)).toBe('network');
+    });
+
     it('treats only the two bare data routes as data', () => {
         expect(route(at('/api/shows'), 'GET', null, origin)).toBe('data');
         expect(route(at('/api/availability'), 'GET', null, origin)).toBe('data');

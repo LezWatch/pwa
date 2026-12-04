@@ -1,0 +1,361 @@
+import { test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { enroll, sendRating, RatingsApiError, __resetRatingsForTests } from './ratings';
+import { noteServerDate, serverNow } from './clock';
+import { solve } from './pow';
+import { fromBase64Url, toBase64Url } from './base64url';
+import type { Identity } from './identity';
+
+vi.mock('./pow', () => ({ solve: vi.fn(async () => '7') }));
+
+type Reply = { status: number; body?: unknown; headers?: Record<string, string> } | Error | 'hang';
+type Call = { url: string; init: RequestInit };
+
+const NOW = 1_796_342_400_200; // 200 ms into a second
+const TOKEN = 'v1.1796343000.8.AAAAAAAAAAAAAAAAAAAAAA.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+
+let identity: Identity;
+
+beforeEach(async () => {
+    __resetRatingsForTests();
+    vi.mocked(solve).mockReset().mockImplementation(async () => '7');
+    const pair = (await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])) as CryptoKeyPair;
+    identity = {
+        alg: 'Ed25519',
+        privateKey: pair.privateKey,
+        publicKey: pair.publicKey,
+        publicKeyRaw: toBase64Url(await crypto.subtle.exportKey('raw', pair.publicKey)),
+        createdAt: 0,
+    };
+});
+
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
+
+/** Answers each request with the next reply, in order, and records what was sent. */
+function stubServer(replies: Reply[]): Call[] {
+    const calls: Call[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string, init: RequestInit) => {
+            calls.push({ url, init });
+            const reply = replies.shift();
+            if (reply === undefined) throw new Error(`Unexpected request to ${url}`);
+            if (reply instanceof Error) throw reply;
+            if (reply === 'hang') {
+                return new Promise<Response>((_, reject) => {
+                    init.signal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+                });
+            }
+            const body = reply.body === undefined ? null : typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body);
+            return new Response(body, { status: reply.status, headers: { 'Content-Type': 'application/json', ...reply.headers } });
+        }),
+    );
+    return calls;
+}
+
+const saved = { status: 200, body: { saved: true } };
+const challenge = { status: 200, body: { token: TOKEN, difficulty: 8 } };
+const error = (status: number, code: string, headers?: Record<string, string>) => ({ status, body: { error: code }, headers });
+const bodyOf = (call: Call) => JSON.parse(call.init.body as string);
+const httpDate = (ms: number) => new Date(ms).toUTCString();
+
+/** Real timers for flushing Web Crypto and promise work; only setTimeout and Date are faked. */
+function fakeClock(now = NOW) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now });
+}
+// Node's setImmediate, which fakeClock leaves real. Not in the DOM types this project uses.
+const { setImmediate } = globalThis as unknown as { setImmediate: (cb: () => void) => void };
+const flush = async () => {
+    for (let i = 0; i < 10; i++) await new Promise<void>((r) => setImmediate(r));
+};
+/**
+ * Waits, on real time, until `done()` is true. Web Crypto signs on Node's thread pool, so a fixed
+ * number of turns is not enough on a slow machine (CI). Fails after 5 s rather than hanging.
+ */
+const until = async (done: () => boolean, ms = 5_000) => {
+    const deadline = performance.now() + ms;
+    while (!done()) {
+        if (performance.now() > deadline) throw new Error('until(): condition not met in time');
+        await new Promise<void>((r) => setImmediate(r));
+    }
+};
+
+async function verifies(message: string, signature: string): Promise<boolean> {
+    return crypto.subtle.verify('Ed25519', identity.publicKey, fromBase64Url(signature), new TextEncoder().encode(message));
+}
+
+async function rejection(promise: Promise<unknown>): Promise<RatingsApiError> {
+    const e = await promise.then(
+        () => {
+            throw new Error('Expected a rejection.');
+        },
+        (err: unknown) => err,
+    );
+    expect(e).toBeInstanceOf(RatingsApiError);
+    return e as RatingsApiError;
+}
+
+test('sendRating signs the rating string at serverNow and sends exactly the five spec fields', async () => {
+    fakeClock();
+    const calls = stubServer([saved]);
+
+    expect(await sendRating(identity, 90001, 4)).toBe('saved');
+
+    expect(calls).toHaveLength(1);
+    const [{ url, init }] = calls;
+    expect(url).toBe('/api/ratings');
+    expect(init.method).toBe('POST');
+    expect(init.cache).toBe('no-store');
+    expect(init.credentials).toBeUndefined();
+    expect(new Headers(init.headers).get('Content-Type')).toBe('application/json');
+    const body = bodyOf(calls[0]);
+    expect(Object.keys(body).sort()).toEqual(['publicKey', 'showId', 'signature', 'stars', 'timestamp']);
+    expect(body).toMatchObject({ showId: 90001, stars: 4, timestamp: Math.floor(NOW / 1000), publicKey: identity.publicKeyRaw });
+    expect(await verifies(`lwtv-rating:v1:90001:4:${Math.floor(NOW / 1000)}`, body.signature)).toBe(true);
+});
+
+test('on 401 unknown_key it fetches a challenge, enrolls, then resends once', async () => {
+    const calls = stubServer([error(401, 'unknown_key'), challenge, { status: 201, body: { enrolled: true } }, saved]);
+
+    expect(await sendRating(identity, 7, 5)).toBe('saved');
+
+    expect(calls.map((c) => [c.init.method ?? 'GET', c.url])).toEqual([
+        ['POST', '/api/ratings'],
+        ['GET', '/api/enroll/challenge'],
+        ['POST', '/api/enroll'],
+        ['POST', '/api/ratings'],
+    ]);
+    expect(calls[1].init.cache).toBe('no-store');
+    expect(vi.mocked(solve)).toHaveBeenCalledWith(TOKEN, identity.publicKeyRaw, 8);
+
+    const enrollBody = bodyOf(calls[2]);
+    expect(Object.keys(enrollBody).sort()).toEqual(['counter', 'publicKey', 'signature', 'token']);
+    expect(enrollBody).toMatchObject({ publicKey: identity.publicKeyRaw, token: TOKEN, counter: '7' });
+    expect(new Headers(calls[2].init.headers).get('Content-Type')).toBe('application/json');
+    expect(await verifies(`lwtv-enroll:v1:${TOKEN}:${identity.publicKeyRaw}`, enrollBody.signature)).toBe(true);
+
+    const resent = bodyOf(calls[3]);
+    expect(await verifies(`lwtv-rating:v1:7:5:${resent.timestamp}`, resent.signature)).toBe(true);
+});
+
+test('a second unknown_key after enrolling rejects', async () => {
+    stubServer([error(401, 'unknown_key'), challenge, { status: 200, body: { enrolled: true } }, error(401, 'unknown_key')]);
+    const e = await rejection(sendRating(identity, 7, 5));
+    expect(e).toMatchObject({ code: 'unknown_key', status: 401, retryable: false });
+});
+
+test('two votes that both need enrolling share one enrollment', async () => {
+    let enrolled = false;
+    const urls: string[] = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) => {
+            urls.push(url);
+            const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+            if (url === '/api/enroll/challenge') return json(200, challenge.body);
+            if (url === '/api/enroll') {
+                enrolled = true;
+                return json(201, { enrolled: true });
+            }
+            return enrolled ? json(200, { saved: true }) : json(401, { error: 'unknown_key' });
+        }),
+    );
+    await expect(Promise.all([sendRating(identity, 1, 3), sendRating(identity, 2, 4)])).resolves.toEqual(['saved', 'saved']);
+    expect(urls.filter((u) => u === '/api/enroll/challenge')).toHaveLength(1);
+    expect(vi.mocked(solve)).toHaveBeenCalledTimes(1);
+});
+
+test('on 409 clock_skew with a Date an hour ahead it signs again once with the corrected time', async () => {
+    fakeClock();
+    const calls = stubServer([error(409, 'clock_skew', { Date: httpDate(NOW + 3_600_000) }), saved]);
+
+    expect(await sendRating(identity, 3, 2)).toBe('saved');
+
+    const [first, second] = calls.map(bodyOf);
+    expect(first.timestamp).toBe(Math.floor(NOW / 1000));
+    expect(second.timestamp).toBe(Math.floor(NOW / 1000) + 3600);
+    expect(await verifies(`lwtv-rating:v1:3:2:${second.timestamp}`, second.signature)).toBe(true);
+});
+
+test('a clock corrected backwards resends at once: the rejected timestamp does not count as sent', async () => {
+    fakeClock();
+    const calls = stubServer([error(409, 'clock_skew', { Date: httpDate(NOW - 3_600_000) }), saved]);
+    let result: string | undefined;
+    void sendRating(identity, 3, 2).then((r) => (result = r));
+    await until(() => result !== undefined);
+    expect(result).toBe('saved');
+    expect(bodyOf(calls[1]).timestamp).toBe(Math.floor(NOW / 1000) - 3600);
+});
+
+test('a second clock_skew rejects', async () => {
+    fakeClock();
+    stubServer([
+        error(409, 'clock_skew', { Date: httpDate(NOW + 3_600_000) }),
+        error(409, 'clock_skew', { Date: httpDate(NOW + 7_200_000) }),
+    ]);
+    const e = await rejection(sendRating(identity, 3, 2));
+    expect(e).toMatchObject({ code: 'clock_skew', status: 409, retryable: false });
+});
+
+test('clock offset ignores a missing Date header', async () => {
+    fakeClock();
+    const at = (date?: string) => new Response(null, { headers: date === undefined ? {} : { Date: date } });
+
+    noteServerDate(at(httpDate(NOW + 3_600_000)));
+    expect(serverNow()).toBe(Math.floor(NOW / 1000) + 3600);
+
+    noteServerDate(at());
+    expect(serverNow()).toBe(Math.floor(NOW / 1000) + 3600);
+    noteServerDate(at('not a date'));
+    expect(serverNow()).toBe(Math.floor(NOW / 1000) + 3600);
+
+    // Error responses count too.
+    stubServer([error(422, 'invalid_request', { Date: httpDate(NOW - 60_000) })]);
+    await rejection(sendRating(identity, 1, 1));
+    expect(serverNow()).toBe(Math.floor(NOW / 1000) - 60);
+});
+
+test('a second vote for one show in the same second waits for the next second', async () => {
+    fakeClock();
+    const calls = stubServer([saved, saved]);
+
+    const first = sendRating(identity, 5, 3);
+    const second = sendRating(identity, 5, 4);
+    expect(await first).toBe('saved');
+    await flush();
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(799);
+    await flush();
+    expect(calls).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await second).toBe('saved');
+    const [a, b] = calls.map(bodyOf);
+    expect(b.timestamp).toBeGreaterThan(a.timestamp);
+    expect(b.stars).toBe(4);
+});
+
+test('votes for different shows do not wait for each other', async () => {
+    fakeClock();
+    const calls = stubServer([saved, saved]);
+    await expect(Promise.all([sendRating(identity, 5, 3), sendRating(identity, 6, 3)])).resolves.toEqual(['saved', 'saved']);
+    expect(calls.map(bodyOf).map((b) => b.timestamp)).toEqual([Math.floor(NOW / 1000), Math.floor(NOW / 1000)]);
+});
+
+test('a far-future timestamp kept after a failure is dropped once the clock is corrected', async () => {
+    fakeClock();
+    // The first vote fails with a 503 whose Date says this device was an hour ahead.
+    const calls = stubServer([{ status: 503, headers: { Date: httpDate(NOW - 3_600_000) } }, saved]);
+    await rejection(sendRating(identity, 3, 2));
+
+    let result: string | undefined;
+    void sendRating(identity, 3, 3).then((r) => (result = r));
+    await until(() => result !== undefined);
+    expect(result).toBe('saved');
+    expect(bodyOf(calls[1]).timestamp).toBe(Math.floor(NOW / 1000) - 3600);
+});
+
+test('a failed vote does not block the next one for the same show', async () => {
+    const calls = stubServer([error(422, 'invalid_request'), saved]);
+    const first = sendRating(identity, 5, 3);
+    const second = sendRating(identity, 5, 4);
+    await rejection(first);
+    expect(await second).toBe('saved');
+    expect(calls).toHaveLength(2);
+});
+
+test('a network error is retryable, with no code or status', async () => {
+    stubServer([new TypeError('Failed to fetch')]);
+    const e = await rejection(sendRating(identity, 1, 1));
+    expect(e).toMatchObject({ code: null, status: null, retryable: true });
+});
+
+test('a vote times out after 10 seconds, retryable', async () => {
+    fakeClock();
+    const calls = stubServer(['hang']);
+    const pending = rejection(sendRating(identity, 1, 1));
+    await until(() => calls.length === 1);
+    expect(calls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(calls[0].init.signal!.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const e = await pending;
+    expect(calls[0].init.signal!.aborted).toBe(true);
+    expect(e).toMatchObject({ code: null, status: null, retryable: true });
+});
+
+test('429 is retryable and carries Retry-After', async () => {
+    stubServer([error(429, 'too_many_requests', { 'Retry-After': '30' })]);
+    const e = await rejection(sendRating(identity, 1, 1));
+    expect(e).toMatchObject({ code: 'too_many_requests', status: 429, retryable: true, retryAfter: 30 });
+});
+
+test('503 is retryable', async () => {
+    stubServer([{ status: 503, body: '<html>Bad gateway</html>' }]);
+    const e = await rejection(sendRating(identity, 1, 1));
+    expect(e).toMatchObject({ code: null, status: 503, retryable: true });
+});
+
+test('422 and 401 invalid_signature are not retryable, and invalid_signature does not enroll', async () => {
+    stubServer([error(422, 'unknown_show')]);
+    expect(await rejection(sendRating(identity, 1, 1))).toMatchObject({ code: 'unknown_show', status: 422, retryable: false });
+
+    const calls = stubServer([error(401, 'invalid_signature')]);
+    expect(await rejection(sendRating(identity, 1, 1))).toMatchObject({
+        code: 'invalid_signature',
+        status: 401,
+        retryable: false,
+    });
+    expect(calls.map((c) => c.url)).toEqual(['/api/ratings']);
+});
+
+test('a 200 duplicate resolves saved', async () => {
+    stubServer([{ status: 200, body: { saved: true, duplicate: true } }]);
+    expect(await sendRating(identity, 1, 1)).toBe('saved');
+});
+
+test('409 stale_timestamp rejects, not retryable', async () => {
+    stubServer([error(409, 'stale_timestamp')]);
+    const e = await rejection(sendRating(identity, 1, 1));
+    expect(e).toMatchObject({ code: 'stale_timestamp', status: 409, retryable: false });
+});
+
+test('enroll accepts 200 for a key that was already enrolled', async () => {
+    const calls = stubServer([challenge, { status: 200, body: { enrolled: true } }]);
+    await expect(enroll(identity)).resolves.toBeUndefined();
+    expect(calls).toHaveLength(2);
+});
+
+test('enroll solves a fresh challenge once after bad_challenge, then gives up', async () => {
+    const calls = stubServer([challenge, error(400, 'bad_challenge'), challenge, { status: 201, body: { enrolled: true } }]);
+    await enroll(identity);
+    expect(calls.map((c) => c.url)).toEqual(['/api/enroll/challenge', '/api/enroll', '/api/enroll/challenge', '/api/enroll']);
+
+    stubServer([challenge, error(400, 'bad_challenge'), challenge, error(400, 'bad_challenge')]);
+    expect(await rejection(enroll(identity))).toMatchObject({ code: 'bad_challenge', status: 400, retryable: false });
+});
+
+test("the enroll POST's 10-second timer starts after the puzzle is solved", async () => {
+    fakeClock();
+    let solving = false;
+    vi.mocked(solve).mockImplementation(() => {
+        solving = true;
+        return new Promise((resolve) => setTimeout(() => resolve('7'), 15_000));
+    });
+    const calls = stubServer([challenge, { status: 201, body: { enrolled: true } }]);
+
+    const pending = enroll(identity);
+    await until(() => solving);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await until(() => calls.length === 2);
+    expect(calls).toHaveLength(2);
+    await expect(pending).resolves.toBeUndefined();
+});
+
+test('enroll rejects a challenge response of the wrong shape', async () => {
+    stubServer([{ status: 200, body: { token: 5 } }]);
+    expect(await rejection(enroll(identity))).toMatchObject({ code: null, status: 200, retryable: false });
+});

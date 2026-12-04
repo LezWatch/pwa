@@ -5,7 +5,7 @@ export function toBase64Url(bytes: ArrayBuffer | Uint8Array): string {
     return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-export function fromBase64Url(s: string): Uint8Array {
+export function fromBase64Url(s: string): Uint8Array<ArrayBuffer> {
     if (!/^[A-Za-z0-9_-]*$/.test(s) || s.length % 4 === 1) {
         throw new Error('Invalid base64url.');
     }
