@@ -31,6 +31,16 @@ it('explains the filters reason', () => {
     expect(screen.getByText("No show on your services fits every filter you've set. Loosen one and your list will grow.")).toBeTruthy();
 });
 
+it('points to the death switch when only it hides the shows', () => {
+    setup({ reason: 'queer-death', suggestions: [] });
+    expect(
+        screen.getByText(
+            'Every show that fits your other filters has a queer character who dies. Turn off "Hide shows where a queer character dies" above to see them.',
+        ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Loosen one/)).toBeNull();
+});
+
 it('names the region when no shows are on the services', () => {
     setup({ reason: 'no-shows-on-services', suggestions: [] });
     expect(screen.getByText("We don't know of any shows on your services in Canada yet. Try adding another service.")).toBeTruthy();

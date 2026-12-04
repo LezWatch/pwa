@@ -265,6 +265,25 @@ it('a chip opens the sheet, and the back gesture closes it with focus back on th
     expect(document.activeElement).toBe(chip);
 });
 
+it('makes the page behind the sheet inert while it is open, and not after it closes', async () => {
+    render(<Home settings={base} />);
+    await loaded();
+    const header = screen.getByRole('heading', { name: 'Your Shows' });
+    const nav = screen.getByRole('navigation');
+    const chip = within(screen.getByRole('group', { name: 'Active filters' })).getByRole('button', { name: 'Filters' });
+    expect(document.querySelector('main [inert]')).toBeNull();
+
+    await userEvent.click(chip);
+    // Header, chips, list and nav sit in one inert container; the sheet is outside it.
+    for (const el of [header, chip, nav, screen.getByText(/^\d+ shows?$/)]) expect(el.closest('[inert]')).not.toBeNull();
+    expect(dialog()!.closest('[inert]')).toBeNull();
+
+    await userEvent.keyboard('{Escape}');
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(document.querySelector('main [inert]')).toBeNull();
+    expect(document.activeElement).toBe(chip);
+});
+
 it('closes after Back then Forward left a stale sheet entry', async () => {
     render(<Home settings={base} />);
     await loaded();
