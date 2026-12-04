@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On the Home cards, put the score number above a full-width bar, so "95 / 100" is no longer cut off on a phone. The show screen keeps the score on one row.
 - Back from a show returns to the list with the same number of shows loaded, the same scroll position, and focus on the card you opened.
 
+### Fixed
+
+- While the filter sheet is open, screen readers and the keyboard can't reach the page behind it. Closing the sheet still returns focus to the button that opened it.
+
 ## [0.0.10] - 2026-12-03
 
 ### Added
