@@ -8,6 +8,7 @@ Use this system for LezWatch.TV, a database and review site for lesbian, bisexua
 - Set body copy in `ink` on `surface` or `surface-subtle`. Set secondary text in `ink-muted`. Never use `grey-medium` for text; it is 2.9:1 on white.
 - Set links in `link`, hover and focus in `link-hover`. In the dark theme they become `pink-light` and `purple-light`, because `pink` is only 2.8:1 on the dark surface.
 - Status colors are `green`, `yellow-light`, `red` and `blue`. Always add a word or icon; never rely on hue alone.
+- Star tiers are `lwtv-gold`, `lwtv-silver` and `lwtv-bronze`, for the star icon on show cards only. They are far too pale to read as text, so give the icon an accessible name and a dark outline.
 - Pride-flag colors (`flag-bi-*`, `flag-trans-*`, `flag-pan-*`, `flag-aro-*`, `flag-ace-purple`, `flag-poly-*`, `flag-gq-*`) mark identity tags and badges only. Always show the label as text beside the color, and never set text in a flag color.
 
 ## Type

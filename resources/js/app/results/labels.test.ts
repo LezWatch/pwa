@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue, Show } from '../types';
-import { applyLabel, cardText, chips, countLabel, headerLine, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
+import { applyLabel, cardText, chips, countLabel, filterSummary, headerLine, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
 
 function show(overrides: Partial<Show> = {}): Show {
     return {
@@ -58,7 +58,7 @@ describe('chips', () => {
             tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'include' },
             triggers: 'hide-high', starsOnly: true, starTiers: ['bronze', 'gold'], showAnti: true,
         });
-        expect(chips(cat, s)).toEqual([
+        expect(chips(cat, s).map(({ remove, removeName, ...c }) => c)).toEqual([
             { key: 'trope-102', icon: '✓', text: 'Apple', name: 'Apple, included, open filters' },
             { key: 'trope-101', icon: '✓', text: 'Zebra', name: 'Zebra, included, open filters' },
             { key: 'trope-103', icon: '✕', text: 'Mango', name: 'Mango, excluded, open filters' },
@@ -83,7 +83,7 @@ describe('cardText', () => {
     const r = (o: Partial<Show>, services: string[]) => ({ show: show(o), services });
     it('builds every line', () => {
         expect(cardText(r({ year_start: 2019, formats: [7], star: 'gold', lwtv_score: 88, trigger: 'low' }, ['netflix', 'max']), cat, av, base())).toEqual({
-            meta: '2019 · TV Show', trope: '', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning',
+            meta: '2019 · TV Show', trope: '', onAir: false, death: false, service: 'Netflix +1', star: 'gold', starLabel: 'Gold star', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning', hasWarning: true,
         });
     });
     it('leaves out the service part when the show is on none of the picked services', () => {
@@ -91,17 +91,58 @@ describe('cardText', () => {
     });
     it('handles gaps', () => {
         expect(cardText(r({}, ['max']), cat, av, base())).toEqual({
-            meta: '', trope: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed',
+            meta: '', trope: '', onAir: false, death: false, service: 'Max', star: null, starLabel: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed', hasWarning: false,
         });
+        expect(cardText(r({ on_air: true }, ['max']), cat, av, base()).onAir).toBe(true);
+        expect(cardText(r({ queer_death: true }, ['max']), cat, av, base()).death).toBe(true);
         expect(cardText(r({ year_start: 2001, trigger: 'med', star: 'anti' }, ['max']), cat, av, base())).toMatchObject({
-            meta: '2001', serviceStar: 'Max · Black star', warning: 'Medium warning',
+            meta: '2001', service: 'Max', star: 'anti', starLabel: 'Black star', warning: 'Medium warning',
         });
         expect(cardText(r({ formats: [7], trigger: 'high', star: 'silver' }, ['max']), cat, av, base())).toMatchObject({
-            meta: 'TV Show', serviceStar: 'Max · Silver star', warning: 'High warning',
+            meta: 'TV Show', service: 'Max', star: 'silver', starLabel: 'Silver star', warning: 'High warning',
         });
         expect(cardText(r({ star: 'bronze', formats: [99] }, ['x']), cat, av, base())).toMatchObject({
-            meta: '', serviceStar: 'x · Bronze star',
+            meta: '', service: 'x', star: 'bronze', starLabel: 'Bronze star',
         });
+    });
+});
+
+describe('filterSummary', () => {
+    it('is empty for defaults', () => {
+        expect(filterSummary(cat, base({ hideQueerDeath: false }))).toEqual({ include: [], hiding: [] });
+        expect(filterSummary(cat, base()).hiding).toEqual(['Queer character deaths']);
+    });
+    it('lists included tropes, then what is hidden, by name', () => {
+        const s = base({
+            tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'exclude' },
+            hideQueerDeath: true, triggers: 'hide-med-high',
+        });
+        expect(filterSummary(cat, s)).toEqual({
+            include: ['Apple', 'Zebra'],
+            hiding: ['Mango', 'Queer character deaths', 'Medium and High warnings'],
+        });
+    });
+    it('words each trigger level', () => {
+        const hiding = (t: Settings['triggers']) => filterSummary(cat, base({ hideQueerDeath: false, triggers: t })).hiding;
+        expect(hiding('show-all')).toEqual([]);
+        expect(hiding('hide-high')).toEqual(['High warnings']);
+        expect(hiding('hide-any')).toEqual(['Any warning']);
+    });
+});
+
+describe('chip removal', () => {
+    it('each chip carries the change that removes it', () => {
+        const s = base({
+            tropes: { 101: 'include', 103: 'exclude' },
+            triggers: 'hide-any', starsOnly: true, showAnti: true,
+        });
+        const remove = Object.fromEntries(chips(cat, s).map((c) => [c.key, c.remove]));
+        expect(remove['trope-101']).toEqual({ tropes: { 103: 'exclude' } });
+        expect(remove['trope-103']).toEqual({ tropes: { 101: 'include' } });
+        expect(remove.triggers).toEqual({ triggers: 'show-all' });
+        expect(remove.stars).toEqual({ starsOnly: false });
+        expect(remove.anti).toEqual({ showAnti: false });
+        expect(chips(cat, s)[0].removeName).toBe('Remove Zebra');
     });
 });
 

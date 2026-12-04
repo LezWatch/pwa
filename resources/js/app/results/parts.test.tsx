@@ -5,20 +5,29 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SHOW_FROM_LIST } from '../router';
 import { BottomNav } from './BottomNav';
 import { ChipRow } from './ChipRow';
+import { FilterSummary } from './FilterSummary';
 import { ShowCard } from './ShowCard';
 import type { CardText, Chip } from './labels';
 
 beforeEach(() => history.replaceState(null, '', '/'));
 afterEach(cleanup);
 
-const cardOf = (title: string) => screen.getByText(title).closest('article') as HTMLElement;
+// The title is split so the star stays with its last word, and the heading's name ends with the star's.
+const cardOf = (title: string) =>
+    screen.getByRole('heading', { name: new RegExp(`^${title}`) }).closest('article') as HTMLElement;
 
 const text = (score: number | null): CardText => ({
     meta: '2021 · Drama',
     trope: 'Period drama',
+    onAir: false,
+    death: false,
+    service: 'Netflix',
+    star: 'gold',
+    starLabel: 'Gold star',
     serviceStar: 'Netflix · Gold star',
     score,
     warning: 'Low warning',
+    hasWarning: true,
 });
 
 it('shows the score out of 100', () => {
@@ -27,6 +36,12 @@ it('shows the score out of 100', () => {
     expect(card.textContent).toContain('84 / 100');
     expect(card.textContent).toContain('Low warning');
     expect(card.textContent).toContain('Period drama');
+    expect(card.textContent).toContain('Netflix');
+    // The tier is the icon alone: its name is for screen readers, and no word is written out.
+    expect(within(card).getByRole('img', { name: 'Gold star' }).classList.contains('lw-app-titlestar--gold')).toBe(true);
+    // The star sits in the header by the name, not in the body.
+    expect(card.querySelector('header')?.contains(within(card).getByRole('img', { name: 'Gold star' }))).toBe(true);
+    expect(card.querySelector('.lw-card__body')?.querySelector('svg')).toBeNull();
     const meter = within(card).getByRole('meter');
     expect(meter.getAttribute('aria-valuenow')).toBe('84');
 });
@@ -40,7 +55,7 @@ it('shows N/A when there is no score', () => {
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard id={90001} title="Untitled" text={{ meta: '', trope: '', serviceStar: '', score: 84, warning: '' }} />);
+    render(<ShowCard id={90001} title="Untitled" text={{ meta: '', trope: '', onAir: false, death: false, service: '', star: null, starLabel: '', serviceStar: '', score: 84, warning: '', hasWarning: false }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
     expect(lines).toHaveLength(0);
@@ -75,13 +90,13 @@ it('leaves a modified click to the browser', () => {
 });
 
 const chips: Chip[] = [
-    { key: 'a', icon: '✓', text: 'Law enforcement', name: 'Law enforcement, included, open filters' },
-    { key: 'b', icon: null, text: 'Hiding High', name: 'Hiding High, open filters' },
+    { key: 'a', icon: '✓', text: 'Law enforcement', name: 'Law enforcement, included, open filters', removeName: 'Remove Law enforcement', remove: { tropes: {} } },
+    { key: 'b', icon: null, text: 'Hiding High', name: 'Hiding High, open filters', removeName: 'Remove Hiding High', remove: { triggers: 'show-all' } },
 ];
 
 it('names chips accessibly and reports the clicked button', async () => {
     const onOpen = vi.fn();
-    render(<ChipRow chips={chips} onOpen={onOpen} />);
+    render(<ChipRow chips={chips} onOpen={onOpen} onRemove={vi.fn()} />);
     const group = screen.getByRole('group', { name: 'Active filters' });
     const chip = within(group).getByRole('button', { name: 'Law enforcement, included, open filters' });
     await userEvent.click(chip);
@@ -157,4 +172,59 @@ it('on Shows, Settings goes to /settings', async () => {
     render(<BottomNav current="shows" onFilters={() => {}} />);
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
     expect(location.pathname).toBe('/settings');
+});
+
+it('shows only the summary lines that have something in them', () => {
+    const { rerender } = render(<FilterSummary summary={{ include: ['A', 'B'], hiding: [] }} />);
+    const box = screen.getByRole('region', { name: 'Filter summary' });
+    expect(box.textContent).toBe('Has at least one of: A, B');
+    rerender(<FilterSummary summary={{ include: [], hiding: ['C'] }} />);
+    expect(box.textContent).toBe('Hiding: C');
+    rerender(<FilterSummary summary={{ include: [], hiding: [] }} />);
+    expect(screen.queryByRole('region')).toBeNull();
+});
+
+it('a chip has a separate remove button that reports its change', async () => {
+    const onOpen = vi.fn();
+    const onRemove = vi.fn();
+    render(<ChipRow chips={chips} onOpen={onOpen} onRemove={onRemove} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Hiding High' }));
+    expect(onRemove).toHaveBeenCalledWith({ triggers: 'show-all' });
+    expect(onOpen).not.toHaveBeenCalled();
+});
+
+it('shows no star for a show without a star', () => {
+    render(<ShowCard id={90001} title="Plain" text={{ ...text(50), star: null, starLabel: '', serviceStar: 'Netflix · No star' }} />);
+    const card = cardOf('Plain');
+    expect(within(card).queryByRole('img')).toBeNull();
+    expect(card.textContent).toContain('Netflix');
+    expect(card.textContent).not.toContain('No star');
+});
+
+it('shows a green on-air badge only for a show on the air', () => {
+    const { rerender } = render(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: true }} />);
+    const badge = within(cardOf('Live')).getByText('on-air');
+    expect(badge.classList.contains('lw-badge--success')).toBe(true);
+    rerender(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: false }} />);
+    expect(screen.queryByText('on-air')).toBeNull();
+});
+
+it('writes nothing when there is no warning', () => {
+    render(<ShowCard id={90001} title="Quiet" text={{ ...text(50), warning: 'No warning listed', hasWarning: false }} />);
+    expect(cardOf('Quiet').textContent).not.toContain('No warning listed');
+});
+
+it('puts the on-air badge on the same line as the year and type', () => {
+    render(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: true }} />);
+    const badge = within(cardOf('Live')).getByText('on-air');
+    expect(badge.closest('p')?.textContent).toBe('2021 · Drama on-air');
+});
+
+it('marks a death with a named skull in the header', () => {
+    const { rerender } = render(<ShowCard id={90001} title="Grim" text={{ ...text(50), death: true }} />);
+    const card = cardOf('Grim');
+    const skull = within(card).getByRole('img', { name: 'A queer character dies' });
+    expect(card.querySelector('header')?.contains(skull)).toBe(true);
+    rerender(<ShowCard id={90001} title="Grim" text={{ ...text(50), death: false }} />);
+    expect(screen.queryByRole('img', { name: 'A queer character dies' })).toBeNull();
 });

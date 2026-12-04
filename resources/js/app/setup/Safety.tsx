@@ -72,7 +72,7 @@ export function Safety() {
                 ))}
             </fieldset>
             <Alert tone="info" label="Unrated shows always appear">
-                Not every show has a warning. Those are marked "No warning listed", which doesn't mean no triggers.
+                Not every show has a warning. Those show no warning at all, which doesn't mean no triggers.
             </Alert>
         </SetupLayout>
     );
