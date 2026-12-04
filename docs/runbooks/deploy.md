@@ -302,6 +302,66 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    The DNS for `pwa.lezwatchtv.com` must already point at the server, or certbot can't
    verify it. Until the first deploy, the site answers 502. That's expected.
 
+   **Check the forwarding.** The ratings limits depend on it. Do these once the first
+   deploy is up, and again after any change to the host nginx.
+
+   a. Look at what the host nginx sends:
+
+   ```bash
+   sudo nginx -T | grep -n X-Forwarded-For
+   ```
+
+   Every line must say `$proxy_add_x_forwarded_for` or `$remote_addr`. If one says
+   `$http_x_forwarded_for`, a client's own header is passed straight through. Fix it
+   before going on.
+
+   b. Confirm that a forged header changes nothing. Check (a) is the one that decides;
+   this confirms it. Run the burst from another machine, such as a laptop on a
+   different network, not from the server. It sends 35 `DELETE` requests to the
+   ratings API, each with a different forged `X-Forwarded-For` from the documentation
+   ranges:
+
+   ```bash
+   for i in $(seq 1 35); do curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H 'Content-Type: application/json' -H "X-Forwarded-For: 192.0.2.$i" -d '{}' https://pwa.lezwatchtv.com/api/ratings; done | sort | uniq -c
+   ```
+
+   Expect 30 answers of `422` and 5 of `429`. The body is empty on purpose, so every
+   request fails on shape, and nothing is deleted. The per-address limit is checked
+   first, so these still count. 30 is `RATINGS_DELETE_PER_IP`. If you changed it in
+   `.env`, use that number plus 5.
+
+   If all 35 are `422`, check (a) first. Then run the burst again from another machine
+   before you decide the forwarding is wrong.
+
+   Run from the server, the burst proves nothing unless the host nginx sees a public
+   source address. Laravel trusts loopback and private addresses as proxies, so if the
+   request arrives from one (`/etc/hosts` resolving the name locally, a hairpin NAT, or
+   another private proxy), it skips that hop and uses the forged value. Then 35 x `422`
+   from the server is inconclusive.
+
+   The burst uses up the delete allowance for that machine's public address for the
+   hour, and a real delete from the same address gets `429` until the hour ends. Run it
+   once, and wait an hour before running it again.
+
+   Use only `192.0.2.x` and `203.0.113.x` as forged values. They are reserved for
+   documentation and belong to nobody.
+
+   c. Check that the app's own nginx doesn't log the ratings paths. Make one request:
+
+   ```bash
+   curl -s -o /dev/null https://pwa.lezwatchtv.com/api/enroll/challenge
+   ```
+
+   Then read the app nginx's log:
+
+   ```bash
+   cd /path/to/pwa && docker compose -f compose.yaml logs --tail 20 web
+   ```
+
+   There must be no line for `/api/enroll` or `/api/ratings`, including the burst
+   from (b). Other requests, like the page itself, do show. The log has no addresses in it.
+   Paths with a `%` or a `#`, or under `/index.php/`, aren't logged either.
+
 9. **Keep Docker's firewall rules through DreamHost's nightly reset.** Every night at
    04:00, DreamHost's own cron (`/etc/cron.d/ndn-iptables`, managed by their Ansible,
    so don't edit it) reloads the firewall from `/var/lib/iptables/base.rules` and

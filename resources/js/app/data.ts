@@ -1,3 +1,4 @@
+import { deleteServerRatings, getIdentity } from '../store';
 import type { Availability, Catalogue } from './types';
 
 type DataRoute = '/api/shows' | '/api/availability';
@@ -10,7 +11,8 @@ export class OfflineError extends Error {
     }
 }
 
-// The app's only requests. Bare GETs: nothing is added to the URL, headers or body.
+// The app's data requests; the ratings service has its own, in store/ratings.ts.
+// Bare GETs: nothing is added to the URL, headers or body.
 async function load<T>(route: DataRoute): Promise<{ data: T; fromCache: boolean }> {
     let res: Response;
     try {
@@ -40,9 +42,14 @@ export function onDataUpdated(cb: (route: DataRoute) => void): () => void {
 }
 
 /**
- * Asks the server to delete this device's ratings, before "Delete my data"
- * wipes the device. #19 fills this in, with a short timeout; until then
- * nothing of the device's is on the server, so it resolves at once and sends
- * nothing. When it does, put the server back in the delete dialog's wording.
+ * Asks the server to delete this device's ratings and key, before "Delete my data"
+ * wipes the device. With no key on this device there is nothing on the server, so
+ * it resolves at once and sends nothing. Otherwise it sends the signed DELETE
+ * (5-second timeout) and rejects with its RatingsApiError on failure, in which case
+ * the device must not be wiped unless the person chooses that.
  */
-export async function deleteServerData(): Promise<void> {}
+export async function deleteServerData(): Promise<void> {
+    const identity = await getIdentity();
+    if (!identity) return;
+    await deleteServerRatings(identity);
+}

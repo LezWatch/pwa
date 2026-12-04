@@ -166,9 +166,35 @@ db_backup() {
     in_app php -r '
         [$db, $dir, $sha, $keep] = array_slice($argv, 1);
         is_dir($dir) || mkdir($dir, 0775, true);
+        // Temporary copies left by any earlier deploy killed partway, with their -journal,
+        // -wal and -shm side files: they may still hold the counters.
+        foreach (glob("$dir/pre-*.sqlite.tmp*") ?: [] as $stale) {
+            @unlink($stale);
+        }
         $file = "$dir/pre-$sha.sqlite";
+        $tmp = "$file.tmp";
         @unlink($file);
-        (new PDO("sqlite:$db"))->exec("VACUUM INTO " . "\x27" . $file . "\x27");
+        // The rate-limit counters (hashed addresses) stay out of backups. The copy is
+        // cleaned under a temporary name and renamed when clean, so pre-*.sqlite only
+        // ever holds a clean copy, even if php is killed partway.
+        try {
+            (new PDO("sqlite:$db"))->exec("VACUUM INTO " . "\x27" . $tmp . "\x27");
+            $copy = new PDO("sqlite:$tmp");
+            $copy->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            if ($copy->query("SELECT 1 FROM sqlite_master WHERE type = \x27table\x27 AND name = \x27ratings_limits\x27")->fetchColumn()) {
+                $copy->exec("DELETE FROM ratings_limits");
+                $copy->exec("VACUUM");
+            }
+            $copy = null;
+            if (! rename($tmp, $file)) {
+                throw new RuntimeException("could not rename the cleaned backup");
+            }
+        } catch (Throwable $e) {
+            $copy = null;
+            @unlink($tmp);
+            fwrite(STDERR, $e->getMessage() . PHP_EOL);
+            exit(1);
+        }
         $all = glob("$dir/pre-*.sqlite");
         usort($all, fn ($a, $b) => filemtime($b) <=> filemtime($a));
         foreach (array_slice($all, (int) $keep) as $old) {

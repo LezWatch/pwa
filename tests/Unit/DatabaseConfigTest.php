@@ -51,4 +51,14 @@ class DatabaseConfigTest extends TestCase
         $this->assertSame('wal', $sqlite['journal_mode']);
         $this->assertSame(5000, $sqlite['busy_timeout']);
     }
+
+    public function test_every_connection_masks_bindings_in_exception_messages(): void
+    {
+        $this->sqlite();
+        $config = require __DIR__.'/../../config/database.php';
+
+        foreach ($config['connections'] as $name => $connection) {
+            $this->assertTrue($connection['mask_bindings_in_exception_messages'] ?? false, $name);
+        }
+    }
 }

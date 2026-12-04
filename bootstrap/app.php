@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ContentSecurityPolicy;
 use App\Http\Middleware\UseAdminSession;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -30,6 +31,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->group('public', [SubstituteBindings::class]);
         $middleware->group('admin', [UseAdminSession::class, 'web']);
         $middleware->prependToPriorityList(before: StartSession::class, prepend: UseAdminSession::class);
+
+        // Every response, including the API, /sw.js and the admin.
+        $middleware->append(ContentSecurityPolicy::class);
 
         // Which proxies to trust is in config/trustedproxy.php. Only believe
         // the client IP, scheme and port: the host comes from APP_URL, so a
