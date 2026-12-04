@@ -89,18 +89,20 @@ class RatingController extends Controller
             throw new RatingsException('clock_skew', 409);
         }
 
+        // The first statement is a write, never a read: in a DEFERRED WAL transaction a read
+        // opens a snapshot, and a commit by another connection before the first write makes
+        // SQLite refuse the upgrade at once (busy_timeout doesn't wait it out).
+        // The votes go explicitly, not by the cascade: foreign keys can be off (DB_FOREIGN_KEYS).
         DB::transaction(function () use ($publicKey) {
-            $keyId = RatingKey::query()->where('public_key', $publicKey)->value('id');
-            if ($keyId === null) {
-                return;
-            }
-
-            // Explicit, not left to the cascade: foreign keys can be switched off (DB_FOREIGN_KEYS).
-            Rating::query()->where('rating_key_id', $keyId)->delete();
-            RatingKey::query()->whereKey($keyId)->delete();
+            Rating::query()
+                ->whereIn('rating_key_id', RatingKey::query()->select('id')->where('public_key', $publicKey))
+                ->delete();
+            RatingKey::query()->where('public_key', $publicKey)->delete();
         });
 
         // The counter is keyed by a hash the server could recompute from the key, so it goes too.
+        // A vote that looked the key up before this commit may still write that counter
+        // afterwards; the hourly prune removes it within about 2 h.
         $this->limits->clear('votes_per_key', $publicKey);
 
         return response()->json(['deleted' => true]);
