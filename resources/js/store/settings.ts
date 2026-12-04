@@ -11,6 +11,8 @@ export interface Settings {
     starsOnly: boolean;
     starTiers: Array<'gold' | 'silver' | 'bronze'>;
     showAnti: boolean;
+    /** List order only: on-air shows first. Hides nothing, so it is not a filter. */
+    onAirFirst: boolean;
 }
 
 export class SettingsError extends Error {
@@ -36,6 +38,7 @@ export function defaultSettings(): Settings {
         starsOnly: false,
         starTiers: ['gold', 'silver', 'bronze'],
         showAnti: false,
+        onAirFirst: true,
     };
 }
 
@@ -100,6 +103,8 @@ export function validateSettings(value: unknown): Settings {
         starsOnly: bool(v.starsOnly, 'starsOnly'),
         starTiers: [...(tiers as Settings['starTiers'])],
         showAnti: bool(v.showAnti, 'showAnti'),
+        // Added in 0.3.0. Records and backups from before it have no key and come back on.
+        onAirFirst: v.onAirFirst === undefined ? true : bool(v.onAirFirst, 'onAirFirst'),
     };
 }
 
@@ -129,7 +134,7 @@ export function saveSettings(patch: Partial<Settings>): Promise<Settings> {
     return update(() => patch);
 }
 
-/** Filters back to defaults. Region, services and setupComplete are kept. */
+/** Filters and list order back to defaults. Region, services and setupComplete are kept. */
 export function resetFilters(): Promise<Settings> {
     return update((current) => ({
         ...defaultSettings(),

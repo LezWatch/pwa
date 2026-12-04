@@ -37,6 +37,7 @@ test('getSettings on an empty database returns the defaults', async () => {
         starsOnly: false,
         starTiers: ['gold', 'silver', 'bronze'],
         showAnti: false,
+        onAirFirst: true,
     });
 });
 
@@ -80,13 +81,27 @@ test('a partial stored record is filled with defaults (RF4)', async () => {
     expect(await getSettings()).toEqual({ ...defaultSettings(), region: 'US' });
 });
 
+test('a record saved before onAirFirst existed comes back with it on', async () => {
+    const db = await getDb();
+    const { onAirFirst: _, ...old } = { ...defaultSettings(), region: 'US', setupComplete: true };
+    await db.put('settings', old as never, 'current');
+    expect((await getSettings()).onAirFirst).toBe(true);
+});
+
+test('onAirFirst saves off, and a non-boolean is refused', async () => {
+    await saveSettings({ onAirFirst: false });
+    expect((await getSettings()).onAirFirst).toBe(false);
+    await expect(saveSettings({ onAirFirst: 'no' as never })).rejects.toBeInstanceOf(SettingsError);
+    expect((await getSettings()).onAirFirst).toBe(false);
+});
+
 test('an invalid stored record makes getSettings throw SettingsError', async () => {
     const db = await getDb();
     await db.put('settings', { schema: 1, region: 'nope' } as never, 'current');
     await expect(getSettings()).rejects.toBeInstanceOf(SettingsError);
 });
 
-test('resetFilters keeps region, services and setupComplete only', async () => {
+test('resetFilters keeps region, services and setupComplete only, and turns onAirFirst back on', async () => {
     await saveSettings({
         region: 'GB',
         services: ['netflix'],
@@ -97,6 +112,7 @@ test('resetFilters keeps region, services and setupComplete only', async () => {
         starsOnly: true,
         starTiers: ['gold'],
         showAnti: true,
+        onAirFirst: false,
     });
     const s = await resetFilters();
     expect(s).toEqual({
@@ -105,6 +121,7 @@ test('resetFilters keeps region, services and setupComplete only', async () => {
         services: ['netflix'],
         setupComplete: true,
     });
+    expect(s.onAirFirst).toBe(true);
     expect(await getSettings()).toEqual(s);
 });
 
@@ -121,6 +138,7 @@ test('validateSettings checks each rule and drops unknown keys', () => {
         { ...ok, hideQueerDeath: 1 },
         { ...ok, starsOnly: null },
         { ...ok, showAnti: 'no' },
+        { ...ok, onAirFirst: 'no' },
         { ...ok, region: 'us' },
         { ...ok, region: 'USA' },
         { ...ok, services: 'some' },
