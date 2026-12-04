@@ -2,7 +2,16 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getSettings, isDeletePending, RatingsApiError, saveSettings, wipeEverything } from '../../store';
+import {
+    getSettings,
+    isDeletePending,
+    listRatings,
+    RatingsApiError,
+    saveSettings,
+    setRating,
+    setWatched,
+    wipeEverything,
+} from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { deleteServerData } from '../data';
 import { ReportContext } from '../errors';
@@ -27,6 +36,7 @@ vi.mock('../../store', async (orig) => {
             return real.wipeEverything();
         }),
         isDeletePending: vi.fn(() => hold.finish !== null || real.isDeletePending()),
+        listRatings: vi.fn(real.listRatings),
         whenWipeFinishes: vi.fn(() =>
             hold.finish === null ? real.whenWipeFinishes() : new Promise<void>((r) => (hold.finish = r)),
         ),
@@ -36,8 +46,16 @@ vi.mock('../../store', async (orig) => {
 const TITLE = 'Delete everything?';
 const BODY =
     'This removes your filters, watched list and ratings from this device, and deletes your ratings from our server. This cannot be undone.';
-const FAILED = "We couldn't reach our server, so nothing has been deleted yet.";
+const FAILED = "We're sorry, our robots aren't able to confirm your ratings were deleted from our server.";
+const BUSY = 'Our robots were unable to delete your ratings right now. Please try again in a minute.';
+const REFUSED =
+    'Our robots were totally unable to delete your ratings. You can delete everything on your phone, and your rating data is totally anonymized so no one will know.';
 const offline = () => new RatingsApiError('/api/ratings timed out.', null, null, true);
+const unreachable = () => new RatingsApiError('/api/ratings could not reach the server.', null, null, true);
+const limited = () => new RatingsApiError('/api/ratings answered 429.', null, 429, true, 30);
+const down = () => new RatingsApiError('/api/ratings answered 503.', null, 503, true);
+const badSignature = () => new RatingsApiError('/api/ratings answered 401 invalid_signature.', 'invalid_signature', 401, false);
+const skewed = () => new RatingsApiError('/api/ratings answered 401 clock_skew.', 'clock_skew', 401, false);
 
 beforeEach(async () => {
     closeDb();
@@ -204,6 +222,89 @@ it('a second failure shows the message again and keeps both choices', async () =
     await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(FAILED));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Try again' }));
     expect(wipeEverything).not.toHaveBeenCalled();
+});
+
+it.each([
+    ['a timeout', offline],
+    ['a network error', unreachable],
+])('after %s, it says the delete may not have landed and offers both choices', async (_, error) => {
+    vi.mocked(deleteServerData).mockRejectedValueOnce(error());
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(FAILED);
+    expect(screen.getByRole('button', { name: 'Delete from this phone only' })).toBeTruthy();
+});
+
+it.each([
+    [1, "We're sorry, our robots aren't able to confirm your rating was deleted from our server."],
+    [2, "We're sorry, our robots aren't able to confirm your ratings were deleted from our server."],
+])('with %i rating(s) on this device, the no-answer message uses the right plural', async (count, text) => {
+    for (let showId = 1; showId <= count; showId++) {
+        await setWatched(showId, true);
+        await setRating(showId, 4);
+    }
+    vi.mocked(deleteServerData).mockRejectedValueOnce(offline());
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByRole('status').textContent).toBe(text);
+});
+
+it('if the ratings cannot be counted, the no-answer message says rating(s)', async () => {
+    vi.mocked(listRatings).mockRejectedValueOnce(new Error('IndexedDB broke'));
+    vi.mocked(deleteServerData).mockRejectedValueOnce(offline());
+    const { report } = open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByRole('status').textContent).toBe(
+        "We're sorry, our robots aren't able to confirm your rating(s) were deleted from our server.",
+    );
+    expect(report).not.toHaveBeenCalled();
+});
+
+it.each([
+    ['a 429', limited],
+    ['a 5xx', down],
+])('after %s, it says to try again in a minute and offers both choices', async (_, error) => {
+    vi.mocked(deleteServerData).mockRejectedValueOnce(error());
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.getByRole('status').textContent).toBe(BUSY);
+    expect(screen.getByRole('button', { name: 'Delete from this phone only' })).toBeTruthy();
+    expect(document.activeElement).toBe(tryAgain);
+});
+
+it.each([
+    ['invalid_signature', badSignature],
+    ['a clock_skew that outlived the re-sign', skewed],
+])('after %s, retrying cannot help: no Try again, only Delete from this phone only', async (_, error) => {
+    vi.mocked(deleteServerData).mockRejectedValueOnce(error());
+    const { report } = open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    const phoneOnly = await screen.findByRole('button', { name: 'Delete from this phone only' });
+    expect(screen.getByRole('status').textContent).toBe(REFUSED);
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete everything' })).toBeNull();
+    expect(document.activeElement).toBe(phoneOnly);
+    expect(wipeEverything).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+
+    await userEvent.click(phoneOnly);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(deleteServerData).toHaveBeenCalledTimes(1);
+    expect(calls).toEqual(['wipe']);
+});
+
+it('a retry that is refused drops Try again and moves focus to Delete from this phone only', async () => {
+    vi.mocked(deleteServerData).mockRejectedValueOnce(down()).mockRejectedValueOnce(badSignature());
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe(REFUSED));
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete from this phone only' }));
 });
 
 it('Delete from this phone only wipes without asking the server, and reloads to /', async () => {
