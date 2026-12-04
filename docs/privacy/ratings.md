@@ -48,4 +48,24 @@ Laravel writes nothing per request for ratings. The host nginx access log on the
 
 The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.
 
-<!-- Task 12 extends this section: the app's nginx, rate-limit keys and the host log. -->
+### The app
+
+Laravel writes nothing per request for ratings. A ratings error, such as a bad signature or a rate limit, is returned to the phone and is never reported or logged (`ShouldntReport`). If something unexpected fails, such as a database error, Laravel logs it as it would for any route. Database connections mask query values in those messages, so a key or a vote is not written into one.
+
+### The app's nginx
+
+The nginx inside the Docker stack does not write an access line for `/api/enroll*` or `/api/ratings*`. It skips them through a map in `docker/nginx/default.conf`. The map fails closed: a path with a `%` or a `#` in it, or one under `/index.php/`, is not logged either, because Laravel would decode those into a ratings path. Its access log leaves out client addresses for everything else.
+
+Its error log is separate, and it can still name a path when an upstream request fails, for example if the app container is down. It holds no vote and no key, because those are in the request body.
+
+### Rate-limit counters
+
+The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a count per address or per key. The row is named with a keyed HMAC of the address or key, not the value itself. The server's `APP_KEY` makes that hash, and whoever runs the server holds it, so they could test a guess against a counter ("did this address visit?"). They could not read an address out of one.
+
+A counter stops counting an hour after its first hit. An hourly job deletes expired counters, so a row stays for two hours at most. When a phone deletes its data, the counter for its vote limit is cleared at once.
+
+Database backups made by the deploy leave these counters out. Backups made before this release still hold theirs until they rotate out. The deploy keeps the last 5.
+
+### The host nginx
+
+The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. See the paragraph above.
