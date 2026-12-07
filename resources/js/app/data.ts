@@ -1,5 +1,5 @@
 import { deleteServerRatings, getIdentity } from '../store';
-import type { Availability, Catalogue } from './types';
+import type { Availability, Catalogue, Show } from './types';
 
 type DataRoute = '/api/shows' | '/api/availability';
 
@@ -24,7 +24,27 @@ async function load<T>(route: DataRoute): Promise<{ data: T; fromCache: boolean 
     return { data: (await res.json()) as T, fromCache: res.headers.get('X-LWTV-Cache') === 'hit' };
 }
 
-export const loadCatalogue = () => load<Catalogue>('/api/shows');
+/**
+ * Fills in show fields an older catalogue lacks: one cached on the phone before the
+ * server had them, or synced before WordPress sent them (lwtv-underscores#792).
+ * A missing `we_love` is false and a missing `seasons` is null, as is a value
+ * that isn't a bool or a positive whole number.
+ */
+export function withShowDefaults(catalogue: Catalogue): Catalogue {
+    if (!Array.isArray(catalogue?.shows)) return catalogue;
+    const shows = catalogue.shows.map((show: Show) => {
+        const seasons: unknown = show.seasons;
+        return {
+            ...show,
+            we_love: show.we_love === true,
+            seasons: typeof seasons === 'number' && Number.isInteger(seasons) && seasons > 0 ? seasons : null,
+        };
+    });
+    return { ...catalogue, shows };
+}
+
+export const loadCatalogue = () =>
+    load<Catalogue>('/api/shows').then((r) => ({ ...r, data: withShowDefaults(r.data) }));
 export const loadAvailability = () => load<Availability>('/api/availability');
 
 /** Calls back when the service worker has fetched a newer copy of a route. Returns an unsubscribe. */

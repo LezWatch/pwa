@@ -85,7 +85,7 @@ const watchButton = () => screen.getByRole('button', { name: 'Mark as watched' }
 it('shows the title, the card text and the LWTV score meter', async () => {
     await open();
     expect(await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' })).toBeTruthy();
-    expect(screen.getByText('2019 · Series')).toBeTruthy();
+    expect(screen.getByText('2019 · 3 seasons · Series')).toBeTruthy();
     // The same one trope the card shows.
     expect(screen.getByText('Period drama')).toBeTruthy();
     expect(screen.getByText('Max')).toBeTruthy();
@@ -392,9 +392,40 @@ it('puts the on-air badge on the year line, and a skull by the name for a death'
     c.shows[0] = { ...c.shows[0], on_air: true, queer_death: true };
     await open();
     const title = await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
-    expect(screen.getByText('on-air').closest('p')?.textContent).toBe('2019 · Series on-air');
+    expect(screen.getByText('on-air').closest('p')?.textContent).toBe('2019 · 3 seasons · Series on-air');
     const skull = screen.getByRole('img', { name: 'A queer character dies' });
     expect(title.parentElement?.contains(skull)).toBe(true);
+});
+
+it('puts a named heart by the name for a Show We Love', async () => {
+    await open();
+    const title = await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const heart = screen.getByRole('img', { name: 'A show we love' });
+    expect(title.parentElement?.contains(heart)).toBe(true);
+    // Beside the heading, so the heading's name stays the title.
+    expect(title.contains(heart)).toBe(false);
+});
+
+it('shows no heart and no season count for a show without them', async () => {
+    // Harbor Street: seasons unknown, not a Show We Love.
+    await open(90004);
+    await screen.findByRole('heading', { level: 1, name: 'Harbor Street' });
+    expect(screen.queryByRole('img', { name: 'A show we love' })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/season/);
+});
+
+it('reads a catalogue without we_love and seasons as not loved and unknown', async () => {
+    const { withShowDefaults } = await import('../data');
+    const c = data.catalogue as Catalogue;
+    for (const s of c.shows) {
+        delete (s as Partial<typeof s>).we_love;
+        delete (s as Partial<typeof s>).seasons;
+    }
+    data.catalogue = withShowDefaults(c);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    expect(screen.getByText('2019 · Series')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'A show we love' })).toBeNull();
 });
 
 it('has no emoji', async () => {

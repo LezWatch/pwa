@@ -21,6 +21,7 @@ const text = (score: number | null): CardText => ({
     trope: 'Period drama',
     onAir: false,
     death: false,
+    weLove: false,
     service: 'Netflix',
     star: 'gold',
     starLabel: 'Gold star',
@@ -55,7 +56,7 @@ it('shows N/A when there is no score', () => {
 });
 
 it('renders no empty lines', () => {
-    render(<ShowCard id={90001} title="Untitled" text={{ meta: '', trope: '', onAir: false, death: false, service: '', star: null, starLabel: '', serviceStar: '', score: 84, warning: '', hasWarning: false }} />);
+    render(<ShowCard id={90001} title="Untitled" text={{ meta: '', trope: '', onAir: false, death: false, weLove: false, service: '', star: null, starLabel: '', serviceStar: '', score: 84, warning: '', hasWarning: false }} />);
     const card = cardOf('Untitled');
     const lines = Array.from(card.querySelectorAll('p'));
     expect(lines).toHaveLength(0);
@@ -227,6 +228,18 @@ it('puts the on-air badge on the same line as the year and type', () => {
     render(<ShowCard id={90001} title="Live" text={{ ...text(50), onAir: true }} />);
     const badge = within(cardOf('Live')).getByText('on-air');
     expect(badge.closest('p')?.textContent).toBe('2021 · Drama on-air');
+});
+
+it('marks a Show We Love with a named heart in the header, after the star', () => {
+    const { rerender } = render(<ShowCard id={90001} title="Beloved" text={{ ...text(50), weLove: true }} />);
+    const card = cardOf('Beloved');
+    const heart = within(card).getByRole('img', { name: 'A show we love' });
+    expect(card.querySelector('header')?.contains(heart)).toBe(true);
+    expect(heart.classList.contains('lw-app-titlelove')).toBe(true);
+    const star = within(card).getByRole('img', { name: 'Gold star' });
+    expect(star.compareDocumentPosition(heart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rerender(<ShowCard id={90001} title="Beloved" text={{ ...text(50), weLove: false }} />);
+    expect(screen.queryByRole('img', { name: 'A show we love' })).toBeNull();
 });
 
 it('marks a death with a named skull in the header', () => {

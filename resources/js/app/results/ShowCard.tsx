@@ -1,8 +1,8 @@
 import type { MouseEvent } from 'react';
 import { Badge, ScoreMeter } from '../design';
 import { navigate, routePath, SHOW_FROM_LIST } from '../router';
-import { SkullIcon, StarFillIcon } from './icons';
-import type { CardText } from './labels';
+import { LoveIcon, SkullIcon, StarFillIcon } from './icons';
+import { WE_LOVE_LABEL, type CardText } from './labels';
 
 /**
  * The card's markup is the design system's own card classes rather than its `Card`, whose title is
@@ -45,6 +45,7 @@ export function ShowCard({
                             {text.star ? (
                                 <StarFillIcon className={`lw-app-titlestar lw-app-titlestar--${text.star}`} label={text.starLabel} />
                             ) : null}
+                            {text.weLove ? <LoveIcon className="lw-app-titlelove" label={WE_LOVE_LABEL} /> : null}
                             {text.death ? <SkullIcon className="lw-app-titledeath" label="A queer character dies" /> : null}
                         </span>
                     </h3>

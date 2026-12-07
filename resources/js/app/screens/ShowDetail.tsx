@@ -17,8 +17,8 @@ import { faceOf } from '../rating/faces';
 import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
-import { BackIcon, CheckIcon, SkullIcon, StarFillIcon } from '../results/icons';
-import { cardText, type CardText } from '../results/labels';
+import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon } from '../results/icons';
+import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
 import { ViewerScore } from '../results/ViewerScore';
 import { backToList } from '../router';
 
@@ -172,7 +172,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                         <div className="lw-app-show__heading">
                             <h1 className="lw-app-show__title">{state.title}</h1>
                             {/* The icons sit beside the name, outside the heading, so its name stays the title. */}
-                            {state.text.star || state.text.death ? (
+                            {state.text.star || state.text.weLove || state.text.death ? (
                                 <span className="lw-app-show__marks">
                                     {state.text.star ? (
                                         <StarFillIcon
@@ -180,6 +180,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                             label={state.text.starLabel}
                                         />
                                     ) : null}
+                                    {state.text.weLove ? <LoveIcon className="lw-app-titlelove" label={WE_LOVE_LABEL} /> : null}
                                     {state.text.death ? (
                                         <SkullIcon className="lw-app-titledeath" label="A queer character dies" />
                                     ) : null}

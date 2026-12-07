@@ -15,9 +15,9 @@ import {
 
 function show(overrides: Partial<Show> = {}): Show {
     return {
-        id: 1, slug: 's', title: 'S', url: '', year_start: null, year_end: null, on_air: false,
+        id: 1, slug: 's', title: 'S', url: '', year_start: null, year_end: null, seasons: null, on_air: false,
         formats: [], countries: [], stations: [], genres: [], tropes: [], queer_death: false,
-        trigger: null, star: null, lwtv_score: null, viewer_score: null, viewer_votes: null,
+        trigger: null, star: null, we_love: false, lwtv_score: null, viewer_score: null, viewer_votes: null,
         tmdb_id: null, similar: [], ...overrides,
     };
 }
@@ -99,18 +99,27 @@ describe('cardText', () => {
     const r = (o: Partial<Show>, services: string[]) => ({ show: show(o), services });
     it('builds every line', () => {
         expect(cardText(r({ year_start: 2019, formats: [7], star: 'gold', lwtv_score: 88, trigger: 'low' }, ['netflix', 'max']), cat, av, base())).toEqual({
-            meta: '2019 · TV Show', trope: '', onAir: false, death: false, service: 'Netflix +1', star: 'gold', starLabel: 'Gold star', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning', hasWarning: true,
+            meta: '2019 · TV Show', trope: '', onAir: false, death: false, weLove: false, service: 'Netflix +1', star: 'gold', starLabel: 'Gold star', serviceStar: 'Netflix +1 · Gold star', score: 88, warning: 'Low warning', hasWarning: true,
         });
+    });
+    it('puts the season count between the year and the format', () => {
+        const meta = (o: Partial<Show>) => cardText(r(o, ['max']), cat, av, base()).meta;
+        expect(meta({ year_start: 2019, seasons: 3, formats: [7] })).toBe('2019 · 3 seasons · TV Show');
+        expect(meta({ year_start: 2019, seasons: 1, formats: [7] })).toBe('2019 · 1 season · TV Show');
+        expect(meta({ seasons: 2 })).toBe('2 seasons');
+        expect(meta({ year_start: 2019, seasons: null, formats: [7] })).toBe('2019 · TV Show');
+        expect(meta({ seasons: 1200, formats: [7] })).toBe('1,200 seasons · TV Show');
     });
     it('leaves out the service part when the show is on none of the picked services', () => {
         expect(cardText(r({ star: 'gold' }, []), cat, av, base()).serviceStar).toBe('Gold star');
     });
     it('handles gaps', () => {
         expect(cardText(r({}, ['max']), cat, av, base())).toEqual({
-            meta: '', trope: '', onAir: false, death: false, service: 'Max', star: null, starLabel: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed', hasWarning: false,
+            meta: '', trope: '', onAir: false, death: false, weLove: false, service: 'Max', star: null, starLabel: '', serviceStar: 'Max · No star', score: null, warning: 'No warning listed', hasWarning: false,
         });
         expect(cardText(r({ on_air: true }, ['max']), cat, av, base()).onAir).toBe(true);
         expect(cardText(r({ queer_death: true }, ['max']), cat, av, base()).death).toBe(true);
+        expect(cardText(r({ we_love: true }, ['max']), cat, av, base()).weLove).toBe(true);
         expect(cardText(r({ year_start: 2001, trigger: 'med', star: 'anti' }, ['max']), cat, av, base())).toMatchObject({
             meta: '2001', service: 'Max', star: 'anti', starLabel: 'Black star', warning: 'Medium warning',
         });
