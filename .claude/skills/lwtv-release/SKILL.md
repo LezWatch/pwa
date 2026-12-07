@@ -45,7 +45,7 @@ cd "$(git rev-parse --show-toplevel)"
 vendor/bin/pint --test
 php artisan test
 python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-source ~/.nvm/nvm.sh && nvm use 22
+source ~/.nvm/nvm.sh && nvm use 26
 npm run typecheck
 npm test
 npm run build:assets
