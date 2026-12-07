@@ -16,6 +16,8 @@ export interface Show {
     url: string;
     year_start: number | null;
     year_end: number | null;
+    /** A positive count, or null when unknown. Missing from older catalogues: see `loadCatalogue`. */
+    seasons: number | null;
     on_air: boolean;
     formats: number[];
     countries: number[];
@@ -25,6 +27,8 @@ export interface Show {
     queer_death: boolean;
     trigger: Trigger | null;
     star: Star | null;
+    /** A Show We Love. Missing from older catalogues: see `loadCatalogue`. */
+    we_love: boolean;
     lwtv_score: number | null;
     viewer_score: number | null;
     viewer_votes: number | null;

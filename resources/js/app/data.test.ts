@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getOrCreateIdentity, RatingsApiError } from '../store';
 import { __resetForTests, closeDb } from '../store/db';
 import { __resetRatingsForTests } from '../store/ratings';
-import { deleteServerData, loadAvailability, loadCatalogue, OfflineError } from './data';
+import { deleteServerData, loadAvailability, loadCatalogue, OfflineError, withShowDefaults } from './data';
+import type { Catalogue } from './types';
 
 beforeEach(() => {
     closeDb();
@@ -23,6 +24,31 @@ function stub(res: Response | Error) {
 it('reports fromCache when the worker marks the answer', async () => {
     stub(new Response('{"shows":[]}', { headers: { 'X-LWTV-Cache': 'hit' } }));
     expect(await loadCatalogue()).toEqual({ data: { shows: [] }, fromCache: true });
+});
+
+it('reads a show cached before we_love and seasons existed as not loved and unknown', async () => {
+    stub(new Response('{"shows":[{"id":1},{"id":2,"we_love":true,"seasons":4}]}', { headers: { 'X-LWTV-Cache': 'hit' } }));
+    const { data } = await loadCatalogue();
+    expect(data.shows[0]).toEqual({ id: 1, we_love: false, seasons: null });
+    expect(data.shows[1]).toEqual({ id: 2, we_love: true, seasons: 4 });
+});
+
+it('withShowDefaults turns values outside the contract into false and null', () => {
+    const shows = [
+        { id: 1, we_love: 'yes', seasons: 0 },
+        { id: 2, we_love: 1, seasons: -1 },
+        { id: 3, we_love: null, seasons: 2.5 },
+        { id: 4, we_love: false, seasons: '3' },
+    ];
+    const out = withShowDefaults({ shows } as unknown as Catalogue);
+    expect(out.shows.map((s) => [s.we_love, s.seasons])).toEqual([
+        [false, null], [false, null], [false, null], [false, null],
+    ]);
+});
+
+it('withShowDefaults leaves a catalogue without a shows list alone', () => {
+    const odd = { data_version: 'x' } as unknown as Catalogue;
+    expect(withShowDefaults(odd)).toBe(odd);
 });
 
 it('reports fromCache false without the header', async () => {

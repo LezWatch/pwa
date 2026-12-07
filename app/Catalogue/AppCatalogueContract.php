@@ -16,12 +16,21 @@ final class AppCatalogueContract
 
     public const TERM_FIELDS = ['tropes', 'genres', 'formats', 'countries', 'stations'];
 
+    /** Every show field, in the doc's order (the order WordPress builds them). */
     public const SHOW_FIELDS = [
-        'id', 'slug', 'title', 'url', 'year_start', 'year_end', 'on_air',
+        'id', 'slug', 'title', 'url', 'year_start', 'year_end', 'seasons', 'on_air',
         'formats', 'countries', 'stations', 'genres', 'tropes', 'queer_death',
-        'trigger', 'star', 'lwtv_score', 'viewer_score', 'viewer_votes',
+        'trigger', 'star', 'we_love', 'lwtv_score', 'viewer_score', 'viewer_votes',
         'tmdb_id', 'similar',
     ];
+
+    /**
+     * Fields WordPress doesn't send yet (lwtv-underscores#792), with the value a
+     * missing one stands for. Checked when present; allowed to be missing until
+     * then, so the live sync keeps working. Phones may also hold an older cached
+     * catalogue without them.
+     */
+    public const PENDING_SHOW_FIELDS = ['seasons' => null, 'we_love' => false];
 
     public const TRIGGERS = ['low', 'med', 'high'];
 
@@ -167,7 +176,7 @@ final class AppCatalogueContract
         }
 
         foreach (self::SHOW_FIELDS as $field) {
-            if (! array_key_exists($field, $show)) {
+            if (! array_key_exists($field, $show) && ! array_key_exists($field, self::PENDING_SHOW_FIELDS)) {
                 $this->fail("{$path}.{$field}", 'missing (missing values are null, but the field is always present)');
             }
         }
@@ -193,10 +202,18 @@ final class AppCatalogueContract
             $this->fail("{$path}.year_end", 'is before year_start');
         }
 
+        $seasons = $show['seasons'] ?? null;
+        if ($seasons !== null && (! is_int($seasons) || $seasons < 1)) {
+            $this->fail("{$path}.seasons", 'must be a positive integer, or null (never 0)');
+        }
+
         foreach (['on_air', 'queer_death'] as $field) {
             if (! is_bool($show[$field] ?? null)) {
                 $this->fail("{$path}.{$field}", 'must be true or false');
             }
+        }
+        if (array_key_exists('we_love', $show) && ! is_bool($show['we_love'])) {
+            $this->fail("{$path}.we_love", 'must be true or false');
         }
 
         foreach (self::TERM_FIELDS as $field) {

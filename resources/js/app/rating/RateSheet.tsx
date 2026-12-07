@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     getOrCreateIdentity,
     KeyUnsupportedError,
@@ -64,8 +64,10 @@ export function RateSheet({ showId, title, current, onSaved, onUnwatch, onClose 
 
     useEffect(() => () => inFlight.current?.abort(), []);
 
-    // Each view's heading takes focus, so a screen reader hears where it is.
-    useEffect(() => {
+    // Each view's heading takes focus, so a screen reader hears where it is. A layout
+    // effect, so focus moves in the same commit as the new view: React 19 can run a
+    // passive effect after the view is already on screen.
+    useLayoutEffect(() => {
         if (phase !== 'sending') heading.current?.focus();
     }, [phase]);
 

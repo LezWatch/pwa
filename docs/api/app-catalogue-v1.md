@@ -44,7 +44,7 @@ TMDB on its own schedule, and it's the bigger file.
   has moved. (That one parameter is about the client build, not the user.)
 - **Ids:** WordPress post and term ids, as integers. Object keys are those ids as strings,
   because JSON keys always are.
-- **Missing values** are `null`, never `""`, `0` or `false`. A field is always present.
+- **Missing values** are `null`, never `""`, `0` or `false`. A field is always present (for now, `seasons` and `we_love` are the exception: see Show fields).
 - **Text** is plain UTF-8 with entities already decoded (`’` not `&#8217;`), and no HTML.
 - **Order:** `shows` is sorted by `id`. The client sorts for display.
 
@@ -70,6 +70,7 @@ TMDB on its own schedule, and it's the bigger file.
       "url": "https://lezwatchtv.com/show/the-lantern-years/",
       "year_start": 2019,
       "year_end": 2023,
+      "seasons": 3,
       "on_air": false,
       "formats": [401],
       "countries": [501],
@@ -79,6 +80,7 @@ TMDB on its own schedule, and it's the bigger file.
       "queer_death": false,
       "trigger": "low",
       "star": "gold",
+      "we_love": true,
       "lwtv_score": 84,
       "viewer_score": null,
       "viewer_votes": null,
@@ -97,16 +99,28 @@ TMDB on its own schedule, and it's the bigger file.
 | `slug`, `title`, `url` | string | post | `url` is the show's page on lezwatchtv.com. |
 | `year_start` | int or null | `Airdates` start | Card meta line ("2019 · Series · Max"). |
 | `year_end` | int or null | `Airdates` finish | `null` while on air or unknown. |
+| `seasons` | positive int or null | `lezshows_seasons` | `null` when unknown, never `0`. Card meta line ("2019 · 3 seasons · Series"). |
 | `on_air` | bool | `lezshows_on_air` | |
 | `formats`, `countries`, `stations`, `genres`, `tropes` | int[] | `lez_formats`, `lez_country`, `lez_stations`, `lez_genres`, `lez_tropes` | Term ids into `terms`. Empty array when none. |
 | `queer_death` | bool | `dead-queers` trope | Drives "Hide shows where a queer character dies". |
 | `trigger` | `"low"`, `"med"`, `"high"` or null | `lez_triggers` slug, else `lezshows_triggerwarning` meta, run through `Trigger_Warning::normalize()` | The same lookup the show page uses (`Content_Warning`), so legacy `on` and `medium` arrive as `high` and `med`. normalize()'s `"none"` is sent as `null`. `null` means **no warning listed**, which is not the same as "safe". The trigger filter never hides a `null` show. |
 | `star` | `"gold"`, `"silver"`, `"bronze"`, `"anti"` or null | `lez_stars` slug | `anti` is the app's Black star: hidden unless the user turns it on. |
+| `we_love` | bool | `lezshows_worthit_show_we_love` | `true` when the show is a Show We Love. A heart beside the title. |
 | `lwtv_score` | int 0–100 or null | `lezshows_the_score`, rounded | `null` shows as "N/A". |
 | `viewer_score` | number 1–5 or null | viewer score meta (lwtv-underscores#757) | `null` until that exists, and below the minimum vote count. |
 | `viewer_votes` | int or null | same | |
 | `tmdb_id` | int or null | `lezshows_tmdb_id` | Links availability to TMDB's watch pages. |
 | `similar` | int[] | `lezshows_similar_shows` | Curated similar shows, by show id. Ids not in this catalogue are dropped. |
+
+Fields are listed in the order WordPress builds them.
+
+`seasons` and `we_love` were added in PWA 0.4.1 ([LezWatch/pwa#150](https://github.com/LezWatch/pwa/issues/150),
+WordPress side [LezWatch/lwtv-underscores#792](https://github.com/LezWatch/lwtv-underscores/issues/792)).
+Adding them is not a breaking change, so this stays schema 1. Until WordPress sends them, they
+are the one exception to "a field is always present": the sync accepts a show without them, and
+the server and the app read a missing `we_love` as `false` and a missing `seasons` as `null`.
+Phones can also hold an older cached catalogue without them, so the app keeps that fallback.
+When present, they are checked like any other field.
 
 The `dead-queers` trope also appears in `tropes`, so the trope list stays honest; `queer_death`
 is a shortcut, so the client doesn't need to know that slug.
@@ -167,7 +181,7 @@ The per-region TMDB link isn't stored: it is `https://www.themoviedb.org/tv/{tmd
 | A2 Tropes | `catalogue.terms.tropes`, `shows[].tropes` |
 | A3 Safety filters | `queer_death`, `trigger` |
 | A4 Show stars | `star`. The Black-star switch is greyed out when no show has `"anti"`. |
-| A5, B1 List and home | `title`, `year_start`, `formats`, the user's matching service, `tropes`, `star`, `trigger`, `lwtv_score` |
+| A5, B1 List and home | `title`, `year_start`, `seasons`, `formats`, the user's matching service, `tropes`, `star`, `we_love`, `trigger`, `lwtv_score` |
 | B2, B3 Filter sheet, empty state | All of the above, counted on the phone |
 | C1 Show detail | the above, plus `viewer_score` and `viewer_votes` |
 
