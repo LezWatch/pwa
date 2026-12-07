@@ -12,11 +12,15 @@ export const SHEET_DRAG_CLOSE = 80;
  * Spread the returned `grip` props on the handle strip. The gesture starts only there, so it
  * never fights the body's scrolling; keyboard and screen reader users have Escape and the
  * close button instead.
+ *
+ * `onEscape` is for a sheet with pages: Escape on a sub-page goes back a page, while the
+ * handle still closes the whole sheet. It defaults to `onClose`.
  */
 export function useSheet(
     panel: RefObject<HTMLElement | null>,
     heading: RefObject<HTMLElement | null>,
     onClose: () => void,
+    onEscape: () => void = onClose,
 ) {
     /** Where the handle drag started, or null when there is none. */
     const dragFrom = useRef<number | null>(null);
@@ -24,7 +28,7 @@ export function useSheet(
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                onClose();
+                onEscape();
                 return;
             }
             if (e.key !== 'Tab' || !panel.current) return;
@@ -43,7 +47,7 @@ export function useSheet(
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [onClose, panel, heading]);
+    }, [onEscape, panel, heading]);
 
     const dragged = (y: number) => Math.max(0, y - (dragFrom.current ?? y));
     const endDrag = (close: boolean) => {
