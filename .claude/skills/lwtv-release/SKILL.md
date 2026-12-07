@@ -56,7 +56,7 @@ npm run build:assets
   `tests/TestCase.php` guard against that now, but don't lean on the guard.
 - **Use `build:assets`, not `npm run build`.** Here `build` rebuilds and restarts the Docker
   stack. A release check doesn't want that, and CI's `Docker build` job covers the image.
-- Node 22 matches CI. There's no `.nvmrc` yet, so name the version.
+- Node 26 matches CI. There's no `.nvmrc` yet, so name the version.
 
 If any check fails, stop and report the output. Don't ship, and don't try to fix it here:
 the fix is its own PR into the release branch.
