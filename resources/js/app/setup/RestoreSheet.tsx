@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BackupError, importBackup } from '../../store';
 import { Alert, Button, Field } from '../design';
 import { useReport } from '../errors';
@@ -41,7 +41,9 @@ export function RestoreSheet({ onClose, afterSetup = false }: { onClose(): void;
     }, []);
 
     // The Restore button that had focus is replaced by the question; focus its answer.
-    useEffect(() => {
+    // A layout effect, so focus moves in the same commit that shows the question: React 19
+    // can run a passive effect after the new button is already on screen.
+    useLayoutEffect(() => {
         if (askKey) replaceKey.current?.querySelector('button')?.focus();
     }, [askKey]);
 
