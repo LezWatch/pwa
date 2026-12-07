@@ -121,3 +121,16 @@ it('shows the offline alert when nothing is cached', async () => {
     );
     expect(alert).toBeTruthy();
 });
+
+it('lists saved picks first: included, then excluded, then the rest', async () => {
+    await saveSettings({ tropes: { 107: 'exclude', 103: 'include' } });
+    render(<Tropes />);
+    await screen.findByRole('radiogroup', { name: 'Law enforcement' });
+    expect(rows().map((r) => r.getAttribute('aria-label'))).toEqual([
+        'Sex workers',
+        'Queers died',
+        'Coming out stories',
+        'Law enforcement',
+        'Period drama',
+    ]);
+});

@@ -1,23 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getSettings, saveSettings, type Settings } from '../../store';
 import { loadCatalogue, OfflineError } from '../data';
-import { Alert, Field } from '../design';
+import { Alert } from '../design';
 import { useReport } from '../errors';
 import { navigate } from '../router';
 import type { Catalogue } from '../types';
-import { TriState, type TriValue } from '../ui/TriState';
-import { cleanTerms, matchesSearch, termList } from './logic';
+import { TermList } from '../ui/TermList';
+import { cleanTerms } from './logic';
 import { SetupLayout } from './SetupLayout';
-
-const FIRST = 8;
 
 export function Tropes() {
     const report = useReport();
     const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
     const [offline, setOffline] = useState(false);
     const [choices, setChoices] = useState<Settings['tropes']>({});
-    const [query, setQuery] = useState('');
-    const [showAll, setShowAll] = useState(false);
 
     useEffect(() => {
         let live = true;
@@ -37,8 +33,6 @@ export function Tropes() {
         };
     }, [report]);
 
-    const all = useMemo(() => (catalogue ? termList(catalogue.terms.tropes) : []), [catalogue]);
-
     const layout = { step: 2 as const, title: 'Choose your tropes' };
     if (offline) {
         return (
@@ -51,20 +45,9 @@ export function Tropes() {
     }
     if (!catalogue) return null;
 
-    const searching = query.trim() !== '';
-    const matches = searching ? all.filter((t) => matchesSearch(t.name, query)) : all;
-    const visible = searching || showAll ? matches : matches.slice(0, FIRST);
     const values = Object.values(choices);
     const included = values.filter((v) => v === 'include').length;
     const excluded = values.filter((v) => v === 'exclude').length;
-
-    const choose = (id: number, value: TriValue) =>
-        setChoices((c) => {
-            const next = { ...c };
-            if (value === 'any') delete next[id];
-            else next[id] = value;
-            return next;
-        });
 
     const save = () => {
         saveSettings({ tropes: cleanTerms(choices, catalogue.terms.tropes) })
@@ -84,32 +67,12 @@ export function Tropes() {
             footer={`${included} included · ${excluded} excluded`}
             onContinue={save}
         >
-            <Field
-                id="trope-search"
-                label="Search tropes"
-                kind="search"
-                placeholder="Search tropes"
-                value={query}
-                onChange={(e) => setQuery(e.target.value as string)}
+            <TermList
+                dictionary={catalogue.terms.tropes}
+                choices={choices}
+                noun="tropes"
+                onChange={setChoices}
             />
-            <div className="lw-app-rows">
-                {visible.map((t) => (
-                    <div className="lw-app-row" key={t.id}>
-                        <span className="lw-app-row__name">{t.name}</span>
-                        <TriState
-                            name={`trope-${t.id}`}
-                            label={t.name}
-                            value={choices[t.id] ?? 'any'}
-                            onChange={(v) => choose(t.id, v)}
-                        />
-                    </div>
-                ))}
-            </div>
-            {!searching && !showAll && matches.length > FIRST ? (
-                <button type="button" className="lw-app-linkbtn" onClick={() => setShowAll(true)}>
-                    Show all tropes
-                </button>
-            ) : null}
         </SetupLayout>
     );
 }
