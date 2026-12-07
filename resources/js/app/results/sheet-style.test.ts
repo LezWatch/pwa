@@ -28,3 +28,31 @@ it('lets only the handle strip take a drag, so the body still scrolls', () => {
 it('dims the rating faces while a vote is sending', () => {
     expect(rule('.lw-app-ratesheet__value:has(input:disabled)')).toMatch(/opacity:\s*0?\.5/);
 });
+
+// Each page of the sheet holds the scrolling body, so it must shrink like the body does.
+it('lets a sheet page shrink so its body still scrolls', () => {
+    expect(rule('.lw-app-filters__page')).toMatch(/min-height:\s*0/);
+    expect(rule('.lw-app-filters__page')).toMatch(/flex-direction:\s*column/);
+});
+
+it('slides between pages, and not at all with reduced motion', () => {
+    expect(rule(".lw-app-filters__page[data-enter='forward']")).toMatch(/animation:\s*lw-app-page-forward/);
+    expect(rule(".lw-app-filters__page[data-enter='back']")).toMatch(/animation:\s*lw-app-page-back/);
+    const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.lw-app-filters__page\[data-enter\]\s*\{\s*animation:\s*none;/;
+    expect(css).toMatch(reduced);
+});
+
+it('makes the Genres and Tropes buttons full width and well over 44px tall', () => {
+    expect(rule('.lw-app-pagebtn')).toMatch(/(?:^|[;\s])width:\s*100%/);
+    expect(rule('.lw-app-pagebtn')).toMatch(/min-height:\s*3\.5rem/);
+    expect(rule('.lw-app-filters__back')).toMatch(/min-height:\s*2\.75rem/);
+});
+
+it('drops the old trope chip styles', () => {
+    expect(css).not.toMatch(/\.lw-app-trope\b/);
+});
+
+// Otherwise the sheet's top drops when a short sub-page replaces the taller main page.
+it('keeps a sub-page at the sheet’s full height', () => {
+    expect(rule('.lw-app-filters--sub')).toMatch(/height:\s*90dvh/);
+});
