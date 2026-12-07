@@ -34,6 +34,28 @@ class CatalogueSchemaTest extends TestCase
         $this->assertNull($show->star);
     }
 
+    public function test_show_defaults_we_love_to_false_and_seasons_to_null(): void
+    {
+        Show::create([
+            'id' => 90001,
+            'title' => 'The Lantern Years',
+            'slug' => 'the-lantern-years',
+            'url' => 'https://lezwatchtv.com/show/the-lantern-years/',
+            'on_air' => false,
+        ]);
+
+        $show = Show::find(90001);
+
+        $this->assertFalse($show->we_love);
+        $this->assertNull($show->seasons);
+
+        $show->update(['we_love' => 1, 'seasons' => '3']);
+        $show->refresh();
+
+        $this->assertTrue($show->we_love);
+        $this->assertSame(3, $show->seasons);
+    }
+
     public function test_snapshot_round_trips_by_kind(): void
     {
         CatalogueSnapshot::create([

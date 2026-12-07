@@ -21,6 +21,8 @@ export interface CardText {
     onAir: boolean;
     /** A queer character dies. */
     death: boolean;
+    /** A Show We Love, shown as a heart by the title. */
+    weLove: boolean;
     /** The first service and how many more, like "Netflix +1". */
     service: string;
     /** The star tier, shown as an icon. `starLabel` is its accessible name, empty with no star. */
@@ -34,6 +36,9 @@ export interface CardText {
     /** False when the show has no warning: the list card then says nothing, the show screen still does. */
     hasWarning: boolean;
 }
+
+/** The heart's accessible name, on the card and the show screen. */
+export const WE_LOVE_LABEL = 'A show we love';
 
 const num = (n: number) => n.toLocaleString('en-US');
 
@@ -141,7 +146,8 @@ function cardTrope(show: Result['show'], c: Catalogue, s: Settings): string {
 export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings): CardText {
     const { show, services } = r;
     const format = show.formats.length > 0 ? c.terms.formats[show.formats[0]]?.name : undefined;
-    const meta = [show.year_start === null ? null : String(show.year_start), format ?? null]
+    const seasons = show.seasons === null ? null : `${num(show.seasons)} ${show.seasons === 1 ? 'season' : 'seasons'}`;
+    const meta = [show.year_start === null ? null : String(show.year_start), seasons, format ?? null]
         .filter((p): p is string => p !== null)
         .join(' · ');
 
@@ -154,6 +160,7 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
         trope: cardTrope(show, c, s),
         onAir: show.on_air,
         death: show.queer_death,
+        weLove: show.we_love,
         service: `${first}${more}`,
         star: show.star,
         starLabel: show.star ? STAR_TEXT[show.star] : '',

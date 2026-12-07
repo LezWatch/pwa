@@ -86,6 +86,14 @@ export const StarFillIcon = ({ className, label }: { className?: string; label: 
     </svg>
 );
 
+/** Bootstrap Icons "heart-fill" (MIT, https://icons.getbootstrap.com/icons/heart-fill/): a Show We Love. */
+export const LoveIcon = ({ className, label }: { className?: string; label: string }) => (
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label={label} className={className}>
+        <title>{label}</title>
+        <path fillRule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314" />
+    </svg>
+);
+
 /** Lucide "skull" (ISC, https://lucide.dev/icons/skull), with an accessible name. */
 export const SkullIcon = ({ className, label }: { className?: string; label: string }) => (
     <svg

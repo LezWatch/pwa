@@ -16,7 +16,7 @@ class Show extends Model
 
     protected $fillable = [
         'id', 'title', 'slug', 'url', 'on_air',
-        'year_start', 'year_end', 'queer_death', 'trigger', 'star',
+        'year_start', 'year_end', 'seasons', 'queer_death', 'trigger', 'star', 'we_love',
         'lwtv_score', 'viewer_score', 'viewer_votes', 'tmdb_id',
         'formats', 'countries', 'stations', 'genres', 'tropes', 'similar',
     ];
@@ -26,6 +26,8 @@ class Show extends Model
         return [
             'on_air' => 'boolean',
             'queer_death' => 'boolean',
+            'we_love' => 'boolean',
+            'seasons' => 'integer',
             'year_start' => 'integer',
             'year_end' => 'integer',
             'lwtv_score' => 'integer',

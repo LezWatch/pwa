@@ -11,8 +11,8 @@ final class ShowRows
 {
     /** Columns copied as they are. */
     public const SCALARS = [
-        'title', 'slug', 'url', 'on_air', 'year_start', 'year_end', 'queer_death',
-        'trigger', 'star', 'lwtv_score', 'viewer_score', 'viewer_votes', 'tmdb_id',
+        'title', 'slug', 'url', 'on_air', 'year_start', 'year_end', 'seasons', 'queer_death',
+        'trigger', 'star', 'we_love', 'lwtv_score', 'viewer_score', 'viewer_votes', 'tmdb_id',
     ];
 
     /** List columns, stored as JSON. */
@@ -22,7 +22,7 @@ final class ShowRows
     public const UPDATE = [...self::SCALARS, ...self::LISTS, 'updated_at'];
 
     /**
-     * @param  array<string, mixed>  $show  a show that passed the contract
+     * @param  array<string, mixed>  $show  a show that passed the contract, with its pending fields filled in
      * @return array<string, mixed>
      */
     public static function fromContract(array $show, CarbonInterface $now): array
