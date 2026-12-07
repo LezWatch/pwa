@@ -72,6 +72,15 @@ export function termList(dictionary: Record<string, Term>): Array<{ id: number; 
         .sort(byName);
 }
 
+/** `termList`, with included terms first, then excluded, then the rest, each by name. */
+export function picksFirst(
+    dictionary: Record<string, Term>,
+    choices: Record<number, 'include' | 'exclude'>,
+): Array<{ id: number; name: string }> {
+    const rank = (id: number) => (choices[id] === 'include' ? 0 : choices[id] === 'exclude' ? 1 : 2);
+    return termList(dictionary).sort((a, b) => rank(a.id) - rank(b.id) || byName(a, b));
+}
+
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function matchesSearch(name: string, query: string): boolean {

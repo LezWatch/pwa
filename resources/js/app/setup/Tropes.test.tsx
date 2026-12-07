@@ -34,7 +34,7 @@ beforeEach(() => {
     closeDb();
     __resetForTests();
     cat.value = structuredClone(catalogueFixture);
-    history.replaceState(null, '', '/setup/2');
+    history.replaceState(null, '', '/setup/3');
 });
 afterEach(cleanup);
 
@@ -98,7 +98,7 @@ it('saves the choices, drops Any, and goes to step 3', async () => {
     await userEvent.click(radio('Include', 'Period drama'));
     await userEvent.click(radio('Any', 'Period drama'));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/setup/3'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/4'));
     expect((await getSettings()).tropes).toEqual({ 101: 'include', 103: 'exclude' });
 });
 
@@ -109,7 +109,7 @@ it('starts from the saved choices, ignoring ids the catalogue lacks', async () =
     expect(radio('Exclude', 'Law enforcement').checked).toBe(true);
     expect(screen.getByText('0 included · 1 excluded')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/setup/3'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/4'));
     expect((await getSettings()).tropes).toEqual({ 101: 'exclude' });
 });
 
@@ -120,4 +120,24 @@ it('shows the offline alert when nothing is cached', async () => {
         "You're offline, and the show list hasn't downloaded yet. Connect once to finish setup.",
     );
     expect(alert).toBeTruthy();
+});
+
+it('lists saved picks first: included, then excluded, then the rest', async () => {
+    await saveSettings({ tropes: { 107: 'exclude', 103: 'include' } });
+    render(<Tropes />);
+    await screen.findByRole('radiogroup', { name: 'Law enforcement' });
+    expect(rows().map((r) => r.getAttribute('aria-label'))).toEqual([
+        'Sex workers',
+        'Queers died',
+        'Coming out stories',
+        'Law enforcement',
+        'Period drama',
+    ]);
+});
+
+it('is step 3 of 5', async () => {
+    render(<Tropes />);
+    await screen.findByRole('radiogroup', { name: 'Law enforcement' });
+    expect(screen.getByText('Step 3 of 5')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Choose your tropes' })).toBeTruthy();
 });

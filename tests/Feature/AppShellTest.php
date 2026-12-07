@@ -22,6 +22,7 @@ class AppShellTest extends TestCase
             'step 2' => ['/setup/2'],
             'step 3' => ['/setup/3'],
             'step 4' => ['/setup/4'],
+            'step 5' => ['/setup/5'],
             'settings' => ['/settings'],
             'show' => ['/show/90001'],
         ];
@@ -47,7 +48,7 @@ class AppShellTest extends TestCase
 
     public function test_unknown_setup_steps_are_not_found(): void
     {
-        $this->get('/setup/5')->assertNotFound();
+        $this->get('/setup/6')->assertNotFound();
         $this->get('/setup/0')->assertNotFound();
     }
 

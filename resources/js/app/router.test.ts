@@ -14,6 +14,16 @@ it('sends a later step to setup 1 when no region is chosen', () => {
     expect(resolveRoute({ name: 'setup', step: 3 }, fresh)).toEqual({ name: 'setup', step: 1 });
 });
 
+it('sends step 5 to setup 1 when no region is chosen, and keeps it once one is', () => {
+    expect(resolveRoute({ name: 'setup', step: 5 }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'setup', step: 5 }, { ...fresh, region: 'US' })).toEqual({ name: 'setup', step: 5 });
+});
+
+it('leaves people who finished setup where they are', () => {
+    expect(resolveRoute({ name: 'settings' }, done)).toEqual({ name: 'settings' });
+    expect(resolveRoute({ name: 'show', id: 5 }, done)).toEqual({ name: 'show', id: 5 });
+});
+
 it('keeps step 2 once a region is set', () => {
     const s = { ...fresh, region: 'US' };
     expect(resolveRoute({ name: 'setup', step: 2 }, s)).toEqual({ name: 'setup', step: 2 });
@@ -26,6 +36,8 @@ it('keeps home when setup is complete', () => {
 it('parses known paths and rejects unknown ones', () => {
     expect(parseRoute('/')).toEqual({ name: 'home' });
     expect(parseRoute('/setup/4')).toEqual({ name: 'setup', step: 4 });
+    expect(parseRoute('/setup/5')).toEqual({ name: 'setup', step: 5 });
+    expect(parseRoute('/setup/6')).toBeNull();
     expect(parseRoute('/setup/9')).toBeNull();
     expect(parseRoute('/settings')).toEqual({ name: 'settings' });
     expect(parseRoute('/settings/')).toBeNull();
