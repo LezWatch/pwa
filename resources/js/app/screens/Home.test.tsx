@@ -444,7 +444,8 @@ it('Reset all filters resets and shows the list', async () => {
     await saveSettings(strict);
     render(<Home settings={strict} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Reset all filters' }));
-    expect((await loaded()).textContent).toBe('2 shows');
+    // The "0 shows" line is already on screen; wait for the reset to re-render it.
+    await vi.waitFor(async () => expect((await loaded()).textContent).toBe('2 shows'));
     expect((await getSettings()).tropes).toEqual({});
 });
 
