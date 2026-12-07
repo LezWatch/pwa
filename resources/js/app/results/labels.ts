@@ -1,5 +1,5 @@
 import type { Settings } from '../../store';
-import type { Availability, Catalogue, Star } from '../types';
+import type { Availability, Catalogue, Star, Term } from '../types';
 import { byName, orderServices, type Result } from './filter';
 
 export interface Chip {
@@ -166,6 +166,27 @@ export function cardText(r: Result, c: Catalogue, a: Availability, s: Settings):
 
 export function countLabel(n: number): string {
     return `${num(n)} ${n === 1 ? 'show' : 'shows'}`;
+}
+
+/**
+ * The line under the filter sheet's Genres or Tropes button: "Any", "2 included",
+ * "2 included · 1 excluded" or "1 excluded". `spoken` is the same with a comma, for the
+ * button's accessible name. Ids the dictionary no longer has don't count, as they don't filter.
+ */
+export function termSummary(
+    choices: Record<number, 'include' | 'exclude'>,
+    dictionary: Record<string, Term>,
+): { text: string; spoken: string } {
+    let included = 0;
+    let excluded = 0;
+    for (const [id, choice] of Object.entries(choices)) {
+        if (!(id in dictionary)) continue;
+        if (choice === 'include') included++;
+        else excluded++;
+    }
+    const parts = [included ? `${num(included)} included` : '', excluded ? `${num(excluded)} excluded` : ''].filter(Boolean);
+    if (parts.length === 0) return { text: 'Any', spoken: 'Any' };
+    return { text: parts.join(' · '), spoken: parts.join(', ') };
 }
 
 export function applyLabel(n: number): string {

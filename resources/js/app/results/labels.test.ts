@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue, Show } from '../types';
-import { applyLabel, cardText, chips, countLabel, filterSummary, headerLine, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
+import {
+    applyLabel,
+    cardText,
+    chips,
+    countLabel,
+    filterSummary,
+    headerLine,
+    termSummary,
+    TRIGGER_HELP,
+    TRIGGER_SEGMENTS,
+} from './labels';
 
 function show(overrides: Partial<Show> = {}): Show {
     return {
@@ -219,5 +229,21 @@ describe('counts and triggers', () => {
         expect(TRIGGER_HELP['show-all']).toBe('Showing every show, whatever its warning.');
         expect(TRIGGER_HELP['hide-high']).toBe('Hiding shows with High warnings. Unrated shows always appear.');
         expect(TRIGGER_HELP['hide-med-high']).toBe('Hiding shows with Medium or High warnings. Unrated shows always appear.');
+    });
+});
+
+describe('termSummary', () => {
+    const dict = { 1: { slug: 'a', name: 'A' }, 2: { slug: 'b', name: 'B' }, 3: { slug: 'c', name: 'C' } };
+    it.each([
+        [{}, 'Any', 'Any'],
+        [{ 1: 'include', 2: 'include' }, '2 included', '2 included'],
+        [{ 1: 'include', 2: 'include', 3: 'exclude' }, '2 included · 1 excluded', '2 included, 1 excluded'],
+        [{ 3: 'exclude' }, '1 excluded', '1 excluded'],
+    ] as Array<[Record<number, 'include' | 'exclude'>, string, string]>)('%j reads "%s"', (choices, text, spoken) => {
+        expect(termSummary(choices, dict)).toEqual({ text, spoken });
+    });
+
+    it('ignores ids the dictionary no longer has', () => {
+        expect(termSummary({ 9: 'include', 3: 'exclude' }, dict)).toEqual({ text: '1 excluded', spoken: '1 excluded' });
     });
 });
