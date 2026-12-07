@@ -15,6 +15,7 @@ const settings: BackupPlaintext['settings'] = {
     region: 'GB',
     services: ['netflix'],
     tropes: { 12: 'exclude' },
+    genres: { 301: 'include' },
     hideQueerDeath: false,
     triggers: 'hide-high',
     starsOnly: true,
@@ -156,6 +157,13 @@ test('carries onAirFirst off, and a backup from before it restores with it on', 
     delete (old.settings as Partial<BackupPlaintext['settings']>).onAirFirst;
     await importBackup(await fileOf(old), PASS);
     expect(await getSettings()).toEqual({ ...settings, onAirFirst: true });
+});
+
+test('a backup made before genres existed still imports, with none chosen', async () => {
+    const old = base();
+    delete (old.settings as Partial<BackupPlaintext['settings']>).genres;
+    await importBackup(await fileOf(old), PASS);
+    expect(await getSettings()).toEqual({ ...settings, genres: {} });
 });
 
 test('a key-less device imports a key-less backup without any option', async () => {

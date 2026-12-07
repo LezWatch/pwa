@@ -6,6 +6,7 @@ export interface Settings {
     region: string | null; // ISO 3166-1 alpha-2, e.g. "US"
     services: string[] | 'all'; // availability `services` slugs
     tropes: Record<number, 'include' | 'exclude'>; // term id -> choice; absent = Any
+    genres: Record<number, 'include' | 'exclude'>; // same shape as tropes
     hideQueerDeath: boolean;
     triggers: 'show-all' | 'hide-high' | 'hide-med-high' | 'hide-any';
     starsOnly: boolean;
@@ -33,6 +34,7 @@ export function defaultSettings(): Settings {
         region: null,
         services: 'all',
         tropes: {},
+        genres: {},
         hideQueerDeath: true,
         triggers: 'show-all',
         starsOnly: false,
@@ -48,6 +50,17 @@ function fail(field: string): never {
 
 function bool(v: unknown, field: string): boolean {
     return typeof v === 'boolean' ? v : fail(field);
+}
+
+/** A term id -> include/exclude map, as tropes and genres are saved. */
+function termChoices(value: unknown, field: string): Record<number, 'include' | 'exclude'> {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) fail(field);
+    const out: Record<number, 'include' | 'exclude'> = {};
+    for (const [id, choice] of Object.entries(value as Record<string, unknown>)) {
+        if (!/^[1-9]\d*$/.test(id) || (choice !== 'include' && choice !== 'exclude')) fail(field);
+        out[Number(id)] = choice;
+    }
+    return out;
 }
 
 /** Checks every field and returns a fresh object. Unknown keys are dropped. */
@@ -74,12 +87,9 @@ export function validateSettings(value: unknown): Settings {
         fail('services');
     }
 
-    const tropes: Settings['tropes'] = {};
-    if (typeof v.tropes !== 'object' || v.tropes === null || Array.isArray(v.tropes)) fail('tropes');
-    for (const [id, choice] of Object.entries(v.tropes as Record<string, unknown>)) {
-        if (!/^[1-9]\d*$/.test(id) || (choice !== 'include' && choice !== 'exclude')) fail('tropes');
-        tropes[Number(id)] = choice;
-    }
+    const tropes = termChoices(v.tropes, 'tropes');
+    // Added in 0.4.0. Records and backups from before it have no key and come back as Any.
+    const genres = v.genres === undefined ? {} : termChoices(v.genres, 'genres');
 
     if (!(TRIGGERS as readonly unknown[]).includes(v.triggers)) fail('triggers');
 
@@ -98,6 +108,7 @@ export function validateSettings(value: unknown): Settings {
         region: region as string | null,
         services,
         tropes,
+        genres,
         hideQueerDeath: bool(v.hideQueerDeath, 'hideQueerDeath'),
         triggers: v.triggers as Settings['triggers'],
         starsOnly: bool(v.starsOnly, 'starsOnly'),
