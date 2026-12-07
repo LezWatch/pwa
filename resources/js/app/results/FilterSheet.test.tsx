@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue } from '../types';
-import { FilterSheet, nextTrope } from './FilterSheet';
+import { FilterSheet, type FilterSheetProps, type SheetPage } from './FilterSheet';
 
 afterEach(cleanup);
 
@@ -14,50 +15,51 @@ const catalogue = catalogueFixture as unknown as Catalogue;
 const availability = availabilityFixture as unknown as Availability;
 const base: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
 
+type Props = Omit<FilterSheetProps, 'page' | 'onPage' | 'onBack'> & {
+    onPage?: FilterSheetProps['onPage'];
+    onBack?: FilterSheetProps['onBack'];
+};
+
+/** Holds the page the way Home does, without the history entries. */
+function Sheet({ onPage, onBack, ...props }: Props) {
+    const [page, setPage] = useState<SheetPage>('main');
+    return (
+        <FilterSheet
+            {...props}
+            page={page}
+            onPage={(p) => {
+                onPage?.(p);
+                setPage(p);
+            }}
+            onBack={() => {
+                onBack?.();
+                setPage('main');
+            }}
+        />
+    );
+}
+
 function setup(settings: Settings = base, onApply: (d: Settings) => Promise<void> = async () => {}) {
     const apply = vi.fn(onApply);
     const close = vi.fn();
+    const page = vi.fn();
+    const back = vi.fn();
     render(
-        <FilterSheet catalogue={catalogue} availability={availability} settings={settings} onApply={apply} onClose={close} />,
+        <Sheet catalogue={catalogue} availability={availability} settings={settings} onApply={apply} onClose={close} onPage={page} onBack={back} />,
     );
-    return { apply, close };
+    return { apply, close, page, back };
 }
 const applyBtn = () => screen.getByRole('button', { name: /^Show \d+ Shows?$/ }) as HTMLButtonElement;
-const trope = (re: RegExp) => screen.getByRole('button', { name: re });
-
-it('cycles any -> include -> exclude -> any', () => {
-    expect(nextTrope(undefined)).toBe('include');
-    expect(nextTrope('include')).toBe('exclude');
-    expect(nextTrope('exclude')).toBeUndefined();
-});
+const genresBtn = () => screen.getByRole('button', { name: /^Genres, / });
+const tropesBtn = () => screen.getByRole('button', { name: /^Tropes, / });
+const backBtn = () => screen.getByRole('button', { name: 'Filters' });
+const radio = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement;
 
 it('counts live in the apply label', async () => {
     setup();
     expect(applyBtn().textContent).toBe('Show 2 Shows');
     await userEvent.click(screen.getByRole('switch', { name: /queer character dies/ }));
     expect(applyBtn().textContent).toBe('Show 3 Shows');
-});
-
-it('cycles a trope chip and keeps the order', async () => {
-    setup();
-    const order = () => screen.getAllByRole('button', { name: /, (any|included|excluded)$/ }).map((b) => b.textContent);
-    const before = order();
-    const chip = () => trope(/^Sex workers, /);
-    expect(trope(/^Sex workers, any$/)).toBeTruthy();
-    await userEvent.click(chip());
-    expect(trope(/^Sex workers, included$/)).toBeTruthy();
-    await userEvent.click(chip());
-    expect(trope(/^Sex workers, excluded$/)).toBeTruthy();
-    await userEvent.click(chip());
-    expect(trope(/^Sex workers, any$/)).toBeTruthy();
-    expect(order().map((t) => t?.replace(/^[✓✕]/, ''))).toEqual(before.map((t) => t?.replace(/^[✓✕]/, '')));
-});
-
-it('puts included and excluded tropes first, once', () => {
-    setup({ ...base, tropes: { 107: 'include', 102: 'exclude' } });
-    const names = screen.getAllByRole('button', { name: /, (any|included|excluded)$/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent);
-    expect(names[0]).toMatch(/^Queers died, included/);
-    expect(names[1]).toMatch(/^Period drama, excluded/);
 });
 
 it('disables the tier chips while only-starred is off, and enables them when on', async () => {
@@ -80,11 +82,18 @@ it('disables apply with a hint when no tier is picked', async () => {
 });
 
 it('resets to defaults but keeps region and services, calling neither callback', async () => {
-    const { apply, close } = setup({ ...base, hideQueerDeath: false, triggers: 'hide-any', tropes: { 101: 'include' } });
+    const { apply, close } = setup({
+        ...base,
+        hideQueerDeath: false,
+        triggers: 'hide-any',
+        tropes: { 101: 'include' },
+        genres: { 301: 'exclude' },
+    });
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(applyBtn().textContent).toBe('Show 2 Shows');
     expect((screen.getByRole('radio', { name: 'Show all warnings' }) as HTMLInputElement).checked).toBe(true);
-    expect(trope(/^Law enforcement, any$/)).toBeTruthy();
+    expect(tropesBtn().getAttribute('aria-label')).toBe('Tropes, Any');
+    expect(genresBtn().getAttribute('aria-label')).toBe('Genres, Any');
     expect(apply).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
 });
@@ -128,7 +137,7 @@ it('saves the Black-star switch off when the catalogue has no Black-star shows',
     const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
     const apply = vi.fn(async () => {});
     render(
-        <FilterSheet catalogue={none} availability={availability} settings={{ ...base, showAnti: true }} onApply={apply} onClose={() => {}} />,
+        <Sheet catalogue={none} availability={availability} settings={{ ...base, showAnti: true }} onApply={apply} onClose={() => {}} />,
     );
     await userEvent.click(applyBtn());
     expect(apply).toHaveBeenCalledWith({ ...base, showAnti: false });
@@ -155,7 +164,7 @@ it('describes the Black-star switch only when none exist', () => {
     expect(screen.queryByText('None right now')).toBeNull();
     cleanup();
     const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
-    render(<FilterSheet catalogue={none} availability={availability} settings={base} onApply={async () => {}} onClose={() => {}} />);
+    render(<Sheet catalogue={none} availability={availability} settings={base} onApply={async () => {}} onClose={() => {}} />);
     expect(screen.getByText('None right now')).toBeTruthy();
 });
 
@@ -284,4 +293,224 @@ it('Reset turns the on-air switch back on', async () => {
     expect(sw.getAttribute('aria-checked')).toBe('false');
     await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(sw.getAttribute('aria-checked')).toBe('true');
+});
+
+describe('main page', () => {
+    it('puts large Genres and Tropes buttons first, then the switches, with no trope chips', () => {
+        setup();
+        const body = screen.getByRole('dialog').querySelector('.lw-app-filters__body')!;
+        const order = [
+            genresBtn(),
+            tropesBtn(),
+            screen.getByRole('group', { name: 'List order' }),
+            screen.getByRole('switch', { name: /queer character dies/ }),
+            screen.getByRole('group', { name: 'Trigger warnings' }),
+            screen.getByRole('group', { name: 'Stars' }),
+        ];
+        for (const el of order) expect(body.contains(el)).toBe(true);
+        for (let i = 1; i < order.length; i++) {
+            expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        }
+        expect(genresBtn().className).toBe('lw-app-pagebtn');
+        expect(genresBtn().querySelector('svg')).not.toBeNull();
+        // The old chip cloud is gone: no "Name, any" buttons and no trope radios on the main page.
+        expect(screen.queryAllByRole('button', { name: /, (any|included|excluded)$/ })).toEqual([]);
+        expect(screen.queryByRole('radio', { name: /^Include / })).toBeNull();
+    });
+
+    it.each([
+        [{}, 'Any', 'Any'],
+        [{ 101: 'include', 102: 'include' }, '2 included', '2 included'],
+        [{ 101: 'include', 102: 'include', 103: 'exclude' }, '2 included · 1 excluded', '2 included, 1 excluded'],
+        [{ 103: 'exclude' }, '1 excluded', '1 excluded'],
+        // An id the catalogue no longer has doesn't filter, so it doesn't count.
+        [{ 99999: 'include' }, 'Any', 'Any'],
+    ] as Array<[Settings['tropes'], string, string]>)('summarises tropes %j as "%s"', (tropes, text, spoken) => {
+        setup({ ...base, tropes });
+        expect(tropesBtn().getAttribute('aria-label')).toBe(`Tropes, ${spoken}`);
+        expect(tropesBtn().querySelector('.lw-app-pagebtn__summary')!.textContent).toBe(text);
+        expect(tropesBtn().querySelector('.lw-app-pagebtn__name')!.textContent).toBe('Tropes');
+    });
+
+    it('summarises genres the same way', () => {
+        setup({ ...base, genres: { 301: 'exclude' } });
+        expect(genresBtn().getAttribute('aria-label')).toBe('Genres, 1 excluded');
+        expect(genresBtn().textContent).toContain('1 excluded');
+    });
+
+    it('opens no page on first open, so nothing slides', () => {
+        setup();
+        expect(screen.getByRole('dialog').querySelector('.lw-app-filters__page')!.hasAttribute('data-enter')).toBe(false);
+    });
+});
+
+describe('sub-pages', () => {
+    it.each([
+        ['Genres', 'genres', 'Search genres'],
+        ['Tropes', 'tropes', 'Search tropes'],
+    ] as const)('opens %s with a Filters back button, the title, Clear, the term list and the count', async (title, page, search) => {
+        const { page: onPage } = setup();
+        await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}, `) }));
+        expect(onPage).toHaveBeenCalledWith(page);
+        const top = screen.getByRole('dialog').querySelector('.lw-app-filters__top')!;
+        const back = within(top as HTMLElement).getByRole('button', { name: 'Filters' });
+        expect(back.querySelector('svg')).not.toBeNull();
+        const heading = screen.getByRole('heading', { name: title });
+        expect(top.contains(heading)).toBe(true);
+        expect(within(top as HTMLElement).getByRole('button', { name: `Clear ${page}` }).textContent).toBe('Clear');
+        expect(within(top as HTMLElement).getByRole('button', { name: 'Close filters' })).toBeTruthy();
+        expect(screen.getByRole('searchbox', { name: search })).toBeTruthy();
+        expect(applyBtn().textContent).toBe('Show 2 Shows');
+        // The main page's controls are gone while a sub-page shows.
+        expect(screen.queryByRole('group', { name: 'List order' })).toBeNull();
+    });
+
+    it('moves focus to the sub-page title, and names the dialog after it', async () => {
+        setup();
+        expect(screen.getByRole('dialog', { name: 'Filters' })).toBeTruthy();
+        await userEvent.click(genresBtn());
+        const heading = screen.getByRole('heading', { name: 'Genres' });
+        expect(document.activeElement).toBe(heading);
+        expect(screen.getByRole('dialog').getAttribute('aria-labelledby')).toBe(heading.id);
+        expect(screen.getByRole('dialog', { name: 'Genres' })).toBeTruthy();
+        await userEvent.click(backBtn());
+        expect(screen.getByRole('dialog', { name: 'Filters' })).toBeTruthy();
+    });
+
+    it('updates the count live as terms are picked', async () => {
+        setup();
+        await userEvent.click(genresBtn());
+        await userEvent.click(radio('Exclude Drama'));
+        expect(applyBtn().textContent).toBe('Show 0 Shows');
+        await userEvent.click(radio('Any Drama'));
+        expect(applyBtn().textContent).toBe('Show 2 Shows');
+    });
+
+    it('keeps the draft going back with the Filters button, and focuses the button that opened it', async () => {
+        const { back, close } = setup();
+        await userEvent.click(tropesBtn());
+        await userEvent.click(radio('Include Law enforcement'));
+        await userEvent.click(radio('Exclude Sex workers'));
+        await userEvent.click(backBtn());
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(close).not.toHaveBeenCalled();
+        expect(tropesBtn().getAttribute('aria-label')).toBe('Tropes, 1 included, 1 excluded');
+        expect(document.activeElement).toBe(tropesBtn());
+        // The main page's own choices survive a sub-page too.
+        await userEvent.click(screen.getByRole('switch', { name: /queer character dies/ }));
+        await userEvent.click(genresBtn());
+        await userEvent.click(backBtn());
+        expect(document.activeElement).toBe(genresBtn());
+        expect(screen.getByRole('switch', { name: /queer character dies/ }).getAttribute('aria-checked')).toBe('false');
+        expect(tropesBtn().getAttribute('aria-label')).toBe('Tropes, 1 included, 1 excluded');
+    });
+
+    it('Escape on a sub-page goes back a page; on the main page it closes', async () => {
+        const { back, close } = setup();
+        await userEvent.click(genresBtn());
+        await userEvent.keyboard('{Escape}');
+        expect(back).toHaveBeenCalledTimes(1);
+        expect(close).not.toHaveBeenCalled();
+        expect(screen.getByRole('heading', { name: 'Filters' })).toBeTruthy();
+        expect(document.activeElement).toBe(genresBtn());
+        await userEvent.keyboard('{Escape}');
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(back).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes from a sub-page with the close button, a tap outside, or the handle, never going back', async () => {
+        const { back, close, apply } = setup();
+        await userEvent.click(genresBtn());
+        await userEvent.click(screen.getByRole('button', { name: 'Close filters' }));
+        expect(close).toHaveBeenCalledTimes(1);
+        await userEvent.click(screen.getByRole('dialog'));
+        expect(close).toHaveBeenCalledTimes(2);
+        const grip = screen.getByRole('dialog').querySelector<HTMLElement>('.lw-app-filters__grip')!;
+        fireEvent.pointerDown(grip, { pointerId: 1, clientY: 100, isPrimary: true });
+        fireEvent.pointerMove(grip, { pointerId: 1, clientY: 220 });
+        fireEvent.pointerUp(grip, { pointerId: 1, clientY: 220 });
+        expect(close).toHaveBeenCalledTimes(3);
+        expect(back).not.toHaveBeenCalled();
+        expect(apply).not.toHaveBeenCalled();
+    });
+
+    it('applies the whole draft from a sub-page', async () => {
+        const { apply } = setup();
+        await userEvent.click(screen.getByRole('switch', { name: /queer character dies/ }));
+        await userEvent.click(tropesBtn());
+        await userEvent.click(radio('Include Law enforcement'));
+        await userEvent.click(applyBtn());
+        expect(apply).toHaveBeenCalledWith({ ...base, hideQueerDeath: false, tropes: { 101: 'include' } });
+    });
+
+    it('Clear sets only that list back to Any, in the draft', async () => {
+        const { apply } = setup({ ...base, genres: { 301: 'exclude' }, tropes: { 101: 'include' }, hideQueerDeath: false });
+        await userEvent.click(genresBtn());
+        expect(radio('Exclude Drama').checked).toBe(true);
+        await userEvent.click(screen.getByRole('button', { name: 'Clear genres' }));
+        expect(radio('Any Drama').checked).toBe(true);
+        await userEvent.click(backBtn());
+        expect(genresBtn().getAttribute('aria-label')).toBe('Genres, Any');
+        expect(tropesBtn().getAttribute('aria-label')).toBe('Tropes, 1 included');
+
+        await userEvent.click(tropesBtn());
+        await userEvent.click(screen.getByRole('button', { name: 'Clear tropes' }));
+        await userEvent.click(applyBtn());
+        expect(apply).toHaveBeenCalledWith({ ...base, hideQueerDeath: false, genres: {}, tropes: {} });
+    });
+
+    it('puts picks first each time a sub-page opens, and keeps rows still while it is open', async () => {
+        setup({ ...base, tropes: { 107: 'include', 102: 'exclude' } });
+        const names = () => screen.getAllByRole('radiogroup').map((g) => g.getAttribute('aria-label'));
+        await userEvent.click(tropesBtn());
+        expect(names().slice(0, 2)).toEqual(['Queers died', 'Period drama']);
+        await userEvent.click(radio('Include Sex workers'));
+        const before = names();
+        expect(before.indexOf('Sex workers')).toBeGreaterThan(1);
+        await userEvent.click(backBtn());
+        await userEvent.click(tropesBtn());
+        expect(names().slice(0, 3)).toEqual(['Queers died', 'Sex workers', 'Period drama']);
+    });
+
+    it('slides forward into a sub-page and back to the main page', async () => {
+        setup();
+        const pageEl = () => screen.getByRole('dialog').querySelector('.lw-app-filters__page')!;
+        await userEvent.click(genresBtn());
+        expect(pageEl().getAttribute('data-enter')).toBe('forward');
+        await userEvent.click(backBtn());
+        expect(pageEl().getAttribute('data-enter')).toBe('back');
+    });
+
+    it('keeps the main page where it was scrolled', async () => {
+        setup();
+        const body = () => screen.getByRole('dialog').querySelector<HTMLElement>('.lw-app-filters__body')!;
+        body().scrollTop = 120;
+        fireEvent.scroll(body());
+        await userEvent.click(tropesBtn());
+        // The sub-page has its own body, starting at the top.
+        expect(body().scrollTop).toBe(0);
+        await userEvent.click(backBtn());
+        expect(body().scrollTop).toBe(120);
+    });
+
+    it('wraps Tab inside the panel on a sub-page too', async () => {
+        setup();
+        await userEvent.click(genresBtn());
+        applyBtn().focus();
+        await userEvent.tab();
+        expect(document.activeElement).toBe(backBtn());
+        await userEvent.tab({ shift: true });
+        expect(document.activeElement).toBe(applyBtn());
+    });
+
+    it('Reset on the main page clears genres picked on a sub-page', async () => {
+        const { apply } = setup();
+        await userEvent.click(genresBtn());
+        await userEvent.click(radio('Exclude Drama'));
+        await userEvent.click(backBtn());
+        await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+        expect(genresBtn().getAttribute('aria-label')).toBe('Genres, Any');
+        await userEvent.click(applyBtn());
+        expect(apply).toHaveBeenCalledWith(expect.objectContaining({ genres: {} }));
+    });
 });

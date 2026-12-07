@@ -600,6 +600,99 @@ h2 {
     font-size: 1.25rem;
     cursor: pointer;
 }
+/* A sub-page takes the sheet's full height, so its top doesn't drop when the list is short. */
+.lw-app-filters--sub {
+    height: 90dvh;
+}
+/* One page of the sheet: the main page or a sub-page, each with its own top bar and body. */
+.lw-app-filters__page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+/* A short slide as a page changes: in from the right going in, from the left coming back. */
+.lw-app-filters__page[data-enter='forward'] {
+    animation: lw-app-page-forward 0.2s ease-out;
+}
+.lw-app-filters__page[data-enter='back'] {
+    animation: lw-app-page-back 0.2s ease-out;
+}
+@keyframes lw-app-page-forward {
+    from {
+        opacity: 0;
+        transform: translateX(1.5rem);
+    }
+}
+@keyframes lw-app-page-back {
+    from {
+        opacity: 0;
+        transform: translateX(-1.5rem);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lw-app-filters__page[data-enter] {
+        animation: none;
+    }
+}
+.lw-app-filters__back {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    margin-left: -0.5rem;
+    padding: 0 0.5rem 0 0.25rem;
+    border: 0;
+    background: none;
+    color: var(--pink-deep);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lw-app-filters__back svg {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+/* Genres and Tropes at the top of the main page: large, full width, each opening its sub-page. */
+.lw-app-filters__pages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.5rem 0 0;
+}
+.lw-app-pagebtn {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.75rem 0.5rem 1rem;
+    border: 2px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.lw-app-pagebtn__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.lw-app-pagebtn__name {
+    font-weight: 700;
+}
+.lw-app-pagebtn__summary {
+    color: var(--ink-muted);
+    font: var(--text-small);
+}
+.lw-app-pagebtn svg {
+    flex: none;
+    color: var(--ink-muted);
+}
 .lw-app-filters__body {
     flex: 1;
     min-height: 0;
@@ -680,15 +773,13 @@ h2 {
     outline: 2px solid var(--lw-focus);
     outline-offset: 2px;
 }
-.lw-app-tiers,
-.lw-app-tropes {
+.lw-app-tiers {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
     margin: 0.5rem 0;
 }
-.lw-app-tier,
-.lw-app-trope {
+.lw-app-tier {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -709,16 +800,9 @@ h2 {
     opacity: 0.65;
     cursor: not-allowed;
 }
-.lw-app-trope--include {
-    border-color: var(--pink);
-    background: var(--pink-light);
-}
-.lw-app-trope--exclude {
-    border-color: var(--red);
-    background: var(--red-light);
-}
 .lw-app-tier:focus-visible,
-.lw-app-trope:focus-visible,
+.lw-app-pagebtn:focus-visible,
+.lw-app-filters__back:focus-visible,
 .lw-app-filters__close:focus-visible {
     outline: 2px solid var(--lw-focus);
     outline-offset: 2px;

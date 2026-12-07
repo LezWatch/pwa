@@ -6,7 +6,7 @@ import { Alert, Button } from '../design';
 import { useReport } from '../errors';
 import { BottomNav } from '../results/BottomNav';
 import { ChipRow } from '../results/ChipRow';
-import { FilterSheet } from '../results/FilterSheet';
+import { FilterSheet, type SheetPage, type TermPage } from '../results/FilterSheet';
 import { filterShows, regionKnown } from '../results/filter';
 import { FilterSummary } from '../results/FilterSummary';
 import { cardText, chips, countLabel, filterSummary, headerLine } from '../results/labels';
@@ -32,7 +32,13 @@ interface Data {
     availabilityCached: boolean;
 }
 
+/** The sheet's entry, on its main page or a sub-page. */
 const sheetEntry = () => (history.state as { sheet?: string } | null)?.sheet === 'filters';
+/** A sub-page's entry, `{ sheet: 'filters', page: 'genres' | 'tropes' }`, pushed over the sheet's own. */
+const pageEntry = () => {
+    const page = (history.state as { page?: unknown } | null)?.page;
+    return sheetEntry() && (page === 'genres' || page === 'tropes');
+};
 /** Filters tapped on another screen: open the sheet once the list is here. */
 const filtersAsked = () => (history.state as { openFilters?: boolean } | null)?.openFilters === true;
 
@@ -61,6 +67,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const [data, setData] = useState<Data | null>(null);
     const [offline, setOffline] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
+    const [sheetPage, setSheetPage] = useState<SheetPage>('main');
     /** Read once: coming Back from a show puts the list where it was. */
     const place = useRef<Place | null | undefined>(undefined);
     if (place.current === undefined) place.current = savedPlace();
@@ -71,6 +78,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const sheetOpenRef = useRef(false);
     const applying = useRef(false);
     const goingBack = useRef(false);
+    /** A sub-page is showing, over the entry it pushed. */
+    const onSubPage = useRef(false);
     const opener = useRef<HTMLElement | null>(null);
     const main = useRef<HTMLElement>(null);
     /** Everything on Home but the sheet. */
@@ -130,7 +139,10 @@ export function Home({ settings: initial }: { settings: Settings }) {
         // A reload with the sheet open leaves its entry behind; drop it. So is the ask from
         // another screen, so Back from the sheet doesn't land on it and open the sheet again.
         // A saved place is spent once read, so a reload starts at the top.
-        if (sheetEntry() || filtersAsked() || place.current) history.replaceState(null, '', location.pathname);
+        // A reload on a sub-page has the sheet's entry behind it too: step back onto that one,
+        // which the popstate handler below then clears, so neither is left to land on.
+        if (pageEntry()) history.back();
+        else if (sheetEntry() || filtersAsked() || place.current) history.replaceState(null, '', location.pathname);
         loadAll();
         return () => {
             live.current = false;
@@ -151,7 +163,9 @@ export function Home({ settings: initial }: { settings: Settings }) {
         if (!sheetOpenRef.current) return;
         sheetOpenRef.current = false;
         goingBack.current = false;
+        onSubPage.current = false;
         setSheetOpen(false);
+        setSheetPage('main');
         const routes = [...pending.current];
         pending.current.clear();
         routes.forEach(reload);
@@ -159,8 +173,19 @@ export function Home({ settings: initial }: { settings: Settings }) {
 
     useEffect(() => {
         const onPop = () => {
-            // Our own back() may land on a stale sheet entry (left by Back then Forward): close anyway.
-            if (sheetOpenRef.current && (goingBack.current || !sheetEntry())) finishClose();
+            if (sheetOpenRef.current) {
+                // Our own back() may land on a stale sheet entry (left by Back then Forward): close anyway.
+                if (goingBack.current || !sheetEntry()) finishClose();
+                // Forward onto a sub-page entry left from before isn't a way in: step back off it.
+                else if (pageEntry()) {
+                    if (!onSubPage.current) history.back();
+                }
+                // Back from a sub-page lands on the sheet's own entry: the main page, draft kept.
+                else {
+                    onSubPage.current = false;
+                    setSheetPage('main');
+                }
+            }
             // With the sheet closed, a sheet entry is stale; clear it so the next back() can't land on it.
             if (!sheetOpenRef.current && sheetEntry()) history.replaceState(null, '', location.pathname);
         };
@@ -229,7 +254,25 @@ export function Home({ settings: initial }: { settings: Settings }) {
         opener.current = from;
         history.pushState({ sheet: 'filters' }, '', location.pathname);
         sheetOpenRef.current = true;
+        onSubPage.current = false;
+        setSheetPage('main');
         setSheetOpen(true);
+    };
+
+    const openPage = (p: TermPage) => {
+        if (!sheetOpenRef.current || onSubPage.current || goingBack.current) return;
+        history.pushState({ sheet: 'filters', page: p }, '', location.pathname);
+        onSubPage.current = true;
+        setSheetPage(p);
+    };
+
+    /** "Filters" or Escape on a sub-page: the same as Back. */
+    const backToMain = () => {
+        if (!onSubPage.current || goingBack.current) return;
+        // Shown at once; the popstate that follows finds the main page already there.
+        onSubPage.current = false;
+        setSheetPage('main');
+        if (pageEntry()) history.back();
     };
 
     useEffect(() => {
@@ -240,12 +283,15 @@ export function Home({ settings: initial }: { settings: Settings }) {
         // Runs on the first data only: openSheet reads refs, and the ask is cleared above.
     }, [data]);
 
-    // Drop the sheet's own entry when it is there; otherwise history.back() would leave Home.
+    // Drop the sheet's own entries when they are there; otherwise going back would leave Home.
+    // From a sub-page that is two entries, so Back afterwards doesn't reopen the sheet.
     const closeSheet = () => {
         if (goingBack.current) return;
         if (sheetEntry()) {
             goingBack.current = true;
-            history.back();
+            // Not when "Filters" was just tapped: its back() is still on the way.
+            if (onSubPage.current && pageEntry()) history.go(-2);
+            else history.back();
         } else {
             finishClose();
         }
@@ -384,10 +430,15 @@ export function Home({ settings: initial }: { settings: Settings }) {
                     catalogue={data.catalogue}
                     availability={data.availability}
                     settings={settings}
+                    page={sheetPage}
                     onApply={onApply}
                     onClose={() => {
                         // A close during the save could trigger a second history.back() and leave Home.
                         if (!applying.current) closeSheet();
+                    }}
+                    onPage={openPage}
+                    onBack={() => {
+                        if (!applying.current) backToMain();
                     }}
                 />
             ) : null}
