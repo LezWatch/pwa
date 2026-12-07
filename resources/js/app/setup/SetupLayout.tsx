@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import { Button } from '../design';
+import type { SetupStep } from '../router';
 import { Progress } from '../ui/Progress';
 
 export interface SetupLayoutProps {
-    step: 1 | 2 | 3 | 4;
+    step: SetupStep;
     title: string;
     intro?: ReactNode;
     children: ReactNode;
