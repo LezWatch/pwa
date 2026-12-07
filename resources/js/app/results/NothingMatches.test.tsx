@@ -17,13 +17,21 @@ function setup(empty: Empty) {
     return { onSuggestion, onReset };
 }
 
-it('explains the tropes reason', () => {
-    setup({ reason: 'tropes', suggestions: [] });
+it('explains the included reason for tropes', () => {
+    setup({ reason: 'included', included: 'tropes', suggestions: [] });
     expect(screen.getByRole('heading', { level: 2, name: 'No shows match yet' })).toBeTruthy();
     expect(
         screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === 'A show needs at least one of your included tropes, and every other filter has to fit too. Loosen one and your list will grow.'),
     ).toBeTruthy();
     expect(screen.getByText('at least one').tagName).toBe('STRONG');
+});
+
+it.each([
+    ['genres', 'A show needs at least one of your included genres, and every other filter has to fit too. Loosen one and your list will grow.'],
+    ['both', 'A show needs at least one of your included genres and one of your included tropes, and every other filter has to fit too. Loosen one and your list will grow.'],
+] as const)('names the lists with includes: %s', (included, text) => {
+    setup({ reason: 'included', included, suggestions: [] });
+    expect(screen.getByText((_, el) => el?.tagName === 'P' && el.textContent === text)).toBeTruthy();
 });
 
 it('explains the filters reason', () => {

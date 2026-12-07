@@ -1,5 +1,11 @@
 import { SearchIcon } from './icons';
-import type { Empty, Suggestion } from './suggest';
+import type { Empty, IncludedLists, Suggestion } from './suggest';
+
+const INCLUDED_TEXT: Record<IncludedLists, string> = {
+    genres: 'your included genres',
+    tropes: 'your included tropes',
+    both: 'your included genres and one of your included tropes',
+};
 
 export function NothingMatches({
     empty,
@@ -18,9 +24,10 @@ export function NothingMatches({
                 <SearchIcon />
             </span>
             <h2>No shows match yet</h2>
-            {empty.reason === 'tropes' && (
+            {empty.reason === 'included' && (
                 <p>
-                    A show needs <strong>at least one</strong> of your included tropes, and every other filter has to fit too. Loosen one and your list will grow.
+                    A show needs <strong>at least one</strong> of {INCLUDED_TEXT[empty.included ?? 'tropes']}, and every other filter has to fit
+                    too. Loosen one and your list will grow.
                 </p>
             )}
             {empty.reason === 'filters' && <p>No show on your services fits every filter you've set. Loosen one and your list will grow.</p>}
