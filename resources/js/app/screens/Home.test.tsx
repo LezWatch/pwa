@@ -653,7 +653,7 @@ describe('filter sheet sub-pages and history', () => {
     it('Show N Shows on a sub-page saves the whole draft, closes and pops both entries', async () => {
         await onGenres();
         await userEvent.click(screen.getByRole('radio', { name: 'Exclude Drama' }));
-        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Show 0 Shows' }));
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Show 1 Show' }));
         await vi.waitFor(() => expect(dialog()).toBeNull());
         expect(history.state).toEqual(before);
         expect((await getSettings()).genres).toEqual({ 301: 'exclude' });
