@@ -16,7 +16,8 @@ const cat: Catalogue = {
     schema_version: 1, generated_at: '', data_version: '',
     terms: {
         tropes: { 101: { slug: 'a', name: 'Zebra' }, 102: { slug: 'b', name: 'Apple' }, 103: { slug: 'c', name: 'Mango' } },
-        genres: {}, formats: { 7: { slug: 'tv', name: 'TV Show' } }, countries: {}, stations: {},
+        genres: { 201: { slug: 'drama', name: 'Drama' }, 202: { slug: 'comedy', name: 'Comedy' }, 203: { slug: 'horror', name: 'Horror' } },
+        formats: { 7: { slug: 'tv', name: 'TV Show' } }, countries: {}, stations: {},
     },
     shows: [],
 };
@@ -56,7 +57,7 @@ describe('chips', () => {
     it('does not count the on-air order, in either position, since it hides nothing', () => {
         expect(chips(cat, base({ onAirFirst: true }))).toEqual([]);
         expect(chips(cat, base({ onAirFirst: false }))).toEqual([]);
-        expect(filterSummary(cat, base({ hideQueerDeath: false, onAirFirst: false }))).toEqual({ include: [], hiding: [] });
+        expect(filterSummary(cat, base({ hideQueerDeath: false, onAirFirst: false }))).toEqual({ genres: [], include: [], hiding: [] });
     });
     it('orders included, excluded (by name), then others, skipping unknown tropes', () => {
         const s = base({
@@ -114,7 +115,7 @@ describe('cardText', () => {
 
 describe('filterSummary', () => {
     it('is empty for defaults', () => {
-        expect(filterSummary(cat, base({ hideQueerDeath: false }))).toEqual({ include: [], hiding: [] });
+        expect(filterSummary(cat, base({ hideQueerDeath: false }))).toEqual({ genres: [], include: [], hiding: [] });
         expect(filterSummary(cat, base()).hiding).toEqual(['Queer character deaths']);
     });
     it('lists included tropes, then what is hidden, by name', () => {
@@ -123,6 +124,7 @@ describe('filterSummary', () => {
             hideQueerDeath: true, triggers: 'hide-med-high',
         });
         expect(filterSummary(cat, s)).toEqual({
+            genres: [],
             include: ['Apple', 'Zebra'],
             hiding: ['Mango', 'Queer character deaths', 'Medium and High warnings'],
         });
@@ -132,6 +134,37 @@ describe('filterSummary', () => {
         expect(hiding('show-all')).toEqual([]);
         expect(hiding('hide-high')).toEqual(['High warnings']);
         expect(hiding('hide-any')).toEqual(['Any warning']);
+    });
+});
+
+describe('genres', () => {
+    const s = base({
+        genres: { 201: 'include', 202: 'include', 203: 'exclude', 999: 'include' },
+        tropes: { 102: 'include', 103: 'exclude' },
+        triggers: 'hide-high',
+    });
+    it('puts genre chips before trope chips, included then excluded, by name', () => {
+        expect(chips(cat, s).map(({ remove, removeName, ...c }) => c)).toEqual([
+            { key: 'genre-202', icon: '✓', text: 'Comedy', name: 'Comedy, included, open filters' },
+            { key: 'genre-201', icon: '✓', text: 'Drama', name: 'Drama, included, open filters' },
+            { key: 'genre-203', icon: '✕', text: 'Horror', name: 'Horror, excluded, open filters' },
+            { key: 'trope-102', icon: '✓', text: 'Apple', name: 'Apple, included, open filters' },
+            { key: 'trope-103', icon: '✕', text: 'Mango', name: 'Mango, excluded, open filters' },
+            { key: 'triggers', icon: null, text: 'Hiding High', name: 'Hiding High, open filters' },
+        ]);
+    });
+    it('a genre chip removes only that genre', () => {
+        const remove = Object.fromEntries(chips(cat, s).map((c) => [c.key, c]));
+        expect(remove['genre-201'].remove).toEqual({ genres: { 202: 'include', 203: 'exclude', 999: 'include' } });
+        expect(remove['genre-203'].remove).toEqual({ genres: { 201: 'include', 202: 'include', 999: 'include' } });
+        expect(remove['genre-201'].removeName).toBe('Remove Drama');
+    });
+    it('gives included genres their own summary line and adds excluded ones to hiding, genres first', () => {
+        expect(filterSummary(cat, s)).toEqual({
+            genres: ['Comedy', 'Drama'],
+            include: ['Apple'],
+            hiding: ['Horror', 'Mango', 'Queer character deaths', 'High warnings'],
+        });
     });
 });
 
