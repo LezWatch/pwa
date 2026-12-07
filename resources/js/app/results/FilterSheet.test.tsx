@@ -381,9 +381,11 @@ describe('sub-pages', () => {
         setup();
         await userEvent.click(genresBtn());
         await userEvent.click(radio('Exclude Drama'));
-        expect(applyBtn().textContent).toBe('Show 0 Shows');
+        expect(applyBtn().textContent).toBe('Show 1 Show');
         await userEvent.click(radio('Any Drama'));
         expect(applyBtn().textContent).toBe('Show 2 Shows');
+        await userEvent.click(radio('Include Comedy'));
+        expect(applyBtn().textContent).toBe('Show 1 Show');
     });
 
     it('keeps the draft going back with the Filters button, and focuses the button that opened it', async () => {
