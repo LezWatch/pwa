@@ -78,6 +78,7 @@
       "url": "https://lezwatchtv.com/show/the-lantern-years/",
       "year_start": 2019,
       "year_end": 2023,
+      "seasons": 3,
       "on_air": false,
       "formats": [
         401
@@ -97,6 +98,7 @@
       "queer_death": false,
       "trigger": "low",
       "star": "gold",
+      "we_love": true,
       "lwtv_score": 84,
       "viewer_score": 4.2,
       "viewer_votes": 312,
@@ -112,6 +114,7 @@
       "url": "https://lezwatchtv.com/show/diamond-girls/",
       "year_start": 2022,
       "year_end": null,
+      "seasons": 2,
       "on_air": true,
       "formats": [
         401
@@ -132,6 +135,7 @@
       "queer_death": false,
       "trigger": null,
       "star": "silver",
+      "we_love": false,
       "lwtv_score": 71,
       "viewer_score": null,
       "viewer_votes": null,
@@ -147,6 +151,7 @@
       "url": "https://lezwatchtv.com/show/precinct-nine/",
       "year_start": 2021,
       "year_end": null,
+      "seasons": 5,
       "on_air": true,
       "formats": [
         401
@@ -167,6 +172,7 @@
       "queer_death": false,
       "trigger": "med",
       "star": "bronze",
+      "we_love": false,
       "lwtv_score": 63,
       "viewer_score": null,
       "viewer_votes": null,
@@ -180,6 +186,7 @@
       "url": "https://lezwatchtv.com/show/harbor-street/",
       "year_start": 2020,
       "year_end": 2021,
+      "seasons": null,
       "on_air": false,
       "formats": [
         401
@@ -200,6 +207,7 @@
       "queer_death": false,
       "trigger": null,
       "star": null,
+      "we_love": false,
       "lwtv_score": null,
       "viewer_score": null,
       "viewer_votes": null,
@@ -213,6 +221,7 @@
       "url": "https://lezwatchtv.com/show/quiet-coast/",
       "year_start": 2018,
       "year_end": 2020,
+      "seasons": 1,
       "on_air": false,
       "formats": [
         401
@@ -233,6 +242,7 @@
       "queer_death": true,
       "trigger": null,
       "star": "gold",
+      "we_love": true,
       "lwtv_score": 77,
       "viewer_score": null,
       "viewer_votes": null,
@@ -246,6 +256,7 @@
       "url": "https://lezwatchtv.com/show/velvet-hours/",
       "year_start": 2017,
       "year_end": 2019,
+      "seasons": 4,
       "on_air": false,
       "formats": [
         401
@@ -266,6 +277,7 @@
       "queer_death": false,
       "trigger": "low",
       "star": "silver",
+      "we_love": false,
       "lwtv_score": 68,
       "viewer_score": null,
       "viewer_votes": null,
@@ -279,6 +291,7 @@
       "url": "https://lezwatchtv.com/show/northbound/",
       "year_start": 2020,
       "year_end": null,
+      "seasons": 2,
       "on_air": true,
       "formats": [
         401
@@ -299,6 +312,7 @@
       "queer_death": false,
       "trigger": "high",
       "star": "bronze",
+      "we_love": false,
       "lwtv_score": 59,
       "viewer_score": null,
       "viewer_votes": null,
@@ -312,6 +326,7 @@
       "url": "https://lezwatchtv.com/show/second-chances/",
       "year_start": 2021,
       "year_end": null,
+      "seasons": null,
       "on_air": true,
       "formats": [
         401
@@ -332,6 +347,7 @@
       "queer_death": false,
       "trigger": null,
       "star": "gold",
+      "we_love": true,
       "lwtv_score": 80,
       "viewer_score": null,
       "viewer_votes": null,
@@ -345,6 +361,7 @@
       "url": "https://lezwatchtv.com/show/cross-fade/",
       "year_start": 2023,
       "year_end": null,
+      "seasons": 1,
       "on_air": true,
       "formats": [
         401
@@ -364,6 +381,7 @@
       "queer_death": false,
       "trigger": null,
       "star": "anti",
+      "we_love": false,
       "lwtv_score": 41,
       "viewer_score": null,
       "viewer_votes": null,

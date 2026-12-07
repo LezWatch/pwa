@@ -75,7 +75,41 @@ class AppCatalogueContractTest extends TestCase
                 return $d;
             }, 'terms.genres.399: no show uses it'],
             'html in text' => [fn ($d) => self::setShow($d, 'title', '<em>Lantern</em>'), 'has HTML'],
+            'we_love as a number' => [fn ($d) => self::setShow($d, 'we_love', 1), 'shows[0].we_love: must be true or false'],
+            'we_love null' => [fn ($d) => self::setShow($d, 'we_love', null), 'shows[0].we_love: must be true or false'],
+            'zero seasons' => [fn ($d) => self::setShow($d, 'seasons', 0), 'shows[0].seasons: must be a positive integer'],
+            'negative seasons' => [fn ($d) => self::setShow($d, 'seasons', -2), 'shows[0].seasons'],
+            'seasons as a string' => [fn ($d) => self::setShow($d, 'seasons', '3'), 'shows[0].seasons'],
+            'fractional seasons' => [fn ($d) => self::setShow($d, 'seasons', 2.5), 'shows[0].seasons'],
         ];
+    }
+
+    /**
+     * WordPress doesn't send these yet (lwtv-underscores#792), so a catalogue
+     * without them must still sync.
+     */
+    public function test_catalogue_without_the_pending_fields_follows_the_contract(): void
+    {
+        $catalogue = self::sample('catalogue');
+        foreach ($catalogue['shows'] as $i => $show) {
+            unset($catalogue['shows'][$i]['we_love'], $catalogue['shows'][$i]['seasons']);
+        }
+
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
+    }
+
+    public function test_seasons_may_be_null_and_we_love_false(): void
+    {
+        $catalogue = self::setShow(self::setShow(self::sample('catalogue'), 'seasons', null), 'we_love', false);
+
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
+    }
+
+    public function test_every_pending_field_is_a_show_field(): void
+    {
+        foreach (array_keys(AppCatalogueContract::PENDING_SHOW_FIELDS) as $field) {
+            $this->assertContains($field, AppCatalogueContract::SHOW_FIELDS);
+        }
     }
 
     /** @param Closure(array<string, mixed>): array<string, mixed> $break */
