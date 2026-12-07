@@ -57,11 +57,39 @@ class CatalogueV2SyncTest extends TestCase
         $this->assertSame([102], $show->tropes);
         $this->assertSame([90002], $show->similar);
         $this->assertSame(84, $show->lwtv_score);
+        $this->assertSame(3, $show->seasons);
+        $this->assertTrue($show->we_love);
+        $this->assertNull(Show::find(90004)->seasons);
+        $this->assertFalse(Show::find(90002)->we_love);
 
         $catalogue = $this->stored(CatalogueSnapshot::CATALOGUE);
         $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
         $this->assertSame([], AppCatalogueContract::availabilityViolations($this->stored(CatalogueSnapshot::AVAILABILITY), $catalogue));
         $this->assertSame('sample-catalogue-1', CatalogueSnapshot::of(CatalogueSnapshot::AVAILABILITY)->catalogue_version);
+    }
+
+    /** WordPress doesn't send `seasons` or `we_love` yet (lwtv-underscores#792). */
+    public function test_catalogue_without_pending_fields_syncs_with_defaults(): void
+    {
+        $catalogue = $this->catalogueFixture();
+        foreach ($catalogue['shows'] as $i => $show) {
+            unset($catalogue['shows'][$i]['seasons'], $catalogue['shows'][$i]['we_love']);
+        }
+        $this->fakeSource($catalogue);
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $this->assertSame(9, Show::count());
+        $this->assertNull(Show::find(90001)->seasons);
+        $this->assertFalse(Show::find(90001)->we_love);
+
+        // Phones get both fields even though WordPress left them out.
+        foreach ($this->stored(CatalogueSnapshot::CATALOGUE)['shows'] as $show) {
+            $this->assertArrayHasKey('seasons', $show);
+            $this->assertNull($show['seasons']);
+            $this->assertFalse($show['we_love']);
+        }
     }
 
     public function test_same_versions_skip_both(): void
