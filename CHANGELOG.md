@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-07
+
+### Added
+
+- Show how many seasons a show has on the card and show screen meta line, for example "2019 · 3 seasons · Series". Shows with one season say "1 season", and shows with no season count leave it out.
+- Mark a Show We Love with a pink heart by its title, after the star, on the card and the show screen.
+- Add the `seasons` and `we_love` show fields to the app catalogue contract. It stays on schema 1. Catalogues without them, including ones the app cached before this release, read as no season count and not loved.
+
+### Changed
+
+- Build the app's assets on Node 26, in the Docker image and in CI.
+- Update actions/setup-node to 7.2.0.
+- Add 0.3.0 to the roadmap and move every shipped release to Done.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
