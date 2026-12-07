@@ -6,7 +6,7 @@ import { useReport } from '../errors';
 import { navigate } from '../router';
 import type { Catalogue } from '../types';
 import { TriState, type TriValue } from '../ui/TriState';
-import { cleanTropes, matchesSearch, tropeList } from './logic';
+import { cleanTerms, matchesSearch, termList } from './logic';
 import { SetupLayout } from './SetupLayout';
 
 const FIRST = 8;
@@ -26,7 +26,7 @@ export function Tropes() {
             const { data } = await loadCatalogue();
             if (!live) return;
             setCatalogue(data);
-            setChoices(cleanTropes(settings.tropes, data));
+            setChoices(cleanTerms(settings.tropes, data.terms.tropes));
         })().catch((e) => {
             if (!live) return;
             if (e instanceof OfflineError) setOffline(true);
@@ -37,7 +37,7 @@ export function Tropes() {
         };
     }, [report]);
 
-    const all = useMemo(() => (catalogue ? tropeList(catalogue) : []), [catalogue]);
+    const all = useMemo(() => (catalogue ? termList(catalogue.terms.tropes) : []), [catalogue]);
 
     const layout = { step: 2 as const, title: 'Choose your tropes' };
     if (offline) {
@@ -67,7 +67,7 @@ export function Tropes() {
         });
 
     const save = () => {
-        saveSettings({ tropes: cleanTropes(choices, catalogue) })
+        saveSettings({ tropes: cleanTerms(choices, catalogue.terms.tropes) })
             .then(() => navigate({ name: 'setup', step: 3 }))
             .catch(report);
     };

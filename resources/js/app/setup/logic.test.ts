@@ -5,7 +5,7 @@ import type { Availability, Catalogue } from '../types';
 import { zoneCountry } from './zones';
 import {
     cleanServices,
-    cleanTropes,
+    cleanTerms,
     defaultRegion,
     hasAntiShows,
     letterMarks,
@@ -13,7 +13,7 @@ import {
     regionOptions,
     tmdbLanguage,
     serviceGrid,
-    tropeList,
+    termList,
 } from './logic';
 
 const a = availabilityFixture as unknown as Availability;
@@ -90,8 +90,12 @@ describe('serviceGrid', () => {
 
 describe('cleaning', () => {
     it('drops tropes the catalogue no longer has', () => {
-        expect(cleanTropes({ 99999: 'include' }, c)).toEqual({});
-        expect(cleanTropes({ 101: 'exclude', 99999: 'include' }, c)).toEqual({ 101: 'exclude' });
+        expect(cleanTerms({ 99999: 'include' }, c.terms.tropes)).toEqual({});
+        expect(cleanTerms({ 101: 'exclude', 99999: 'include' }, c.terms.tropes)).toEqual({ 101: 'exclude' });
+    });
+
+    it('drops genres the catalogue no longer has, with the same helper', () => {
+        expect(cleanTerms({ 301: 'include', 99999: 'exclude' }, c.terms.genres)).toEqual({ 301: 'include' });
     });
 
     it('knows whether the catalogue has any Black-star shows', () => {
@@ -105,9 +109,9 @@ describe('cleaning', () => {
     });
 });
 
-describe('tropeList and search', () => {
+describe('termList and search', () => {
     it('sorts tropes by name', () => {
-        expect(tropeList(c).map((t) => t.name)).toEqual([
+        expect(termList(c.terms.tropes).map((t) => t.name)).toEqual([
             'Coming out stories',
             'Law enforcement',
             'Period drama',
