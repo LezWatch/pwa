@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import type { RatingValue } from '../../store';
 
 // The five rating faces. Paths are from Bootstrap Icons (MIT, https://icons.getbootstrap.com):

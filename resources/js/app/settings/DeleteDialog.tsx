@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isDeletePending, listRatings, RatingsApiError, wipeEverything, whenWipeFinishes } from '../../store';
 import { deleteServerData } from '../data';
 import { useReport } from '../errors';
@@ -61,8 +61,10 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
         cancel.current?.focus();
     }, []);
 
-    // After a failure, land on the choice most people want (or the only one).
-    useEffect(() => {
+    // After a failure, land on the choice most people want (or the only one). A layout
+    // effect, so focus moves in the same commit that shows the choices: React 19 can run a
+    // passive effect after the new buttons are already on screen.
+    useLayoutEffect(() => {
         if (failures > 0) (tryAgain.current ?? phoneOnly.current)?.focus();
     }, [failures]);
 
