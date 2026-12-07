@@ -173,7 +173,7 @@ it('shows the offline alert when nothing is cached', async () => {
     ).toBeTruthy();
     expect(report).not.toHaveBeenCalled();
     // Still in setup: the progress and Continue stay.
-    expect(screen.getByText(/Step 1 of 4/)).toBeTruthy();
+    expect(screen.getByText(/Step 1 of 5/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -192,7 +192,7 @@ it('offline after setup shows Save mode', async () => {
         ),
     ).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByText(/Step 1 of 4/)).toBeNull();
+    expect(screen.queryByText(/Step 1 of 5/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     expect(screen.queryByText(/finish setup/)).toBeNull();
     expect(report).not.toHaveBeenCalled();
@@ -252,13 +252,13 @@ it('opened from Settings, Save goes back to Settings in place of this entry', as
 it('shows the setup progress only while setup is unfinished', async () => {
     render(<Region />);
     await country();
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 5')).toBeTruthy();
     cleanup();
 
     await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
     render(<Region />);
     await screen.findByRole('button', { name: 'Save' });
-    expect(screen.queryByText('Step 1 of 4')).toBeNull();
+    expect(screen.queryByText('Step 1 of 5')).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
 });
 

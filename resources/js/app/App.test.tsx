@@ -174,11 +174,11 @@ it('does not redirect on stale settings after a save then navigate (step 1 to 2)
     replace.mockRestore();
 });
 
-it('does not redirect on stale settings after finishing setup (step 4 to home)', async () => {
+it('does not redirect on stale settings after finishing setup (step 5 to home)', async () => {
     await saveSettings({ region: 'US' });
-    history.replaceState(null, '', '/setup/4');
+    history.replaceState(null, '', '/setup/5');
     render(<App />);
-    await screen.findByText('step 4');
+    await screen.findByText('step 5');
     const replace = vi.spyOn(history, 'replaceState');
     failure.renders.length = 0;
     await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
@@ -190,7 +190,7 @@ it('does not redirect on stale settings after finishing setup (step 4 to home)',
     replace.mockRestore();
 });
 
-it.each(['/setup/2', '/setup/3'])('a cold %s with no region shows step 1, then Continue reaches step 2', async (path) => {
+it.each(['/setup/2', '/setup/3', '/setup/5'])('a cold %s with no region shows step 1, then Continue reaches step 2', async (path) => {
     history.replaceState(null, '', path);
     render(<App />);
     await screen.findByText('step 1');

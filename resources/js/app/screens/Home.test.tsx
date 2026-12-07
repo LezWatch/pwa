@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import { defaultSettings, getSettings, saveSettings, type Settings } from '../../store';
@@ -444,7 +444,8 @@ it('Reset all filters resets and shows the list', async () => {
     await saveSettings(strict);
     render(<Home settings={strict} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Reset all filters' }));
-    expect((await loaded()).textContent).toBe('2 shows');
+    // The "0 shows" line is already on screen; wait for the reset to re-render it.
+    await vi.waitFor(async () => expect((await loaded()).textContent).toBe('2 shows'));
     expect((await getSettings()).tropes).toEqual({});
 });
 
@@ -550,4 +551,185 @@ it('has a nav with four items', async () => {
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(4);
     expect(screen.getByRole('main').classList.contains('lw-app-has-nav')).toBe(true);
+});
+
+describe('filter sheet sub-pages and history', () => {
+    // The entry Home sits on before the sheet opens; closing the sheet must land back on it.
+    const before = { mark: 'before' };
+    const genres = () => screen.getByRole('button', { name: /^Genres, / });
+    const tropes = () => screen.getByRole('button', { name: /^Tropes, / });
+    const subTitle = (name: string) => screen.queryByRole('heading', { name, level: 2 });
+
+    async function onGenres() {
+        history.replaceState(before, '', '/');
+        render(<Home settings={base} />);
+        await loaded();
+        const sheet = await openSheet();
+        const length = history.length;
+        await userEvent.click(genres());
+        return { sheet, length };
+    }
+
+    it('opening a sub-page pushes its own entry over the sheet', async () => {
+        const { length } = await onGenres();
+        expect(history.state).toEqual({ sheet: 'filters', page: 'genres' });
+        expect(history.length).toBe(length + 1);
+        expect(subTitle('Genres')).not.toBeNull();
+    });
+
+    it('opens Tropes the same way', async () => {
+        history.replaceState(before, '', '/');
+        render(<Home settings={base} />);
+        await loaded();
+        await openSheet();
+        await userEvent.click(tropes());
+        expect(history.state).toEqual({ sheet: 'filters', page: 'tropes' });
+        expect(subTitle('Tropes')).not.toBeNull();
+    });
+
+    it('Back on a sub-page returns to the main page with the draft kept and focus on its button', async () => {
+        await onGenres();
+        await userEvent.click(screen.getByRole('radio', { name: 'Exclude Drama' }));
+        history.back();
+        await vi.waitFor(() => expect(subTitle('Filters')).not.toBeNull());
+        expect(dialog()).not.toBeNull();
+        expect(history.state).toEqual({ sheet: 'filters' });
+        expect(genres().getAttribute('aria-label')).toBe('Genres, 1 excluded');
+        expect(document.activeElement).toBe(genres());
+    });
+
+    it.each([
+        ['the Filters button', () => userEvent.click(within(dialog()!).getByRole('button', { name: 'Filters' }))],
+        ['Escape', () => userEvent.keyboard('{Escape}')],
+    ])('%s on a sub-page goes back a page, like Back', async (_, act) => {
+        await onGenres();
+        await userEvent.click(screen.getByRole('radio', { name: 'Exclude Drama' }));
+        await act();
+        expect(subTitle('Filters')).not.toBeNull();
+        await vi.waitFor(() => expect(history.state).toEqual({ sheet: 'filters' }));
+        expect(genres().getAttribute('aria-label')).toBe('Genres, 1 excluded');
+        expect(document.activeElement).toBe(genres());
+        // Back from the main page now closes the sheet, as before.
+        history.back();
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(history.state).toEqual(before);
+    });
+
+    it('a double tap on Filters goes back one page only', async () => {
+        await onGenres();
+        const back = within(dialog()!).getByRole('button', { name: 'Filters' });
+        await userEvent.dblClick(back);
+        await vi.waitFor(() => expect(history.state).toEqual({ sheet: 'filters' }));
+        expect(dialog()).not.toBeNull();
+    });
+
+    const grip = () => dialog()!.querySelector<HTMLElement>('.lw-app-filters__grip')!;
+    it.each([
+        ['the close button', () => userEvent.click(within(dialog()!).getByRole('button', { name: 'Close filters' }))],
+        ['a tap outside', () => userEvent.click(dialog()!)],
+        [
+            'dragging the handle',
+            async () => {
+                fireEvent.pointerDown(grip(), { pointerId: 1, clientY: 100, isPrimary: true });
+                fireEvent.pointerMove(grip(), { pointerId: 1, clientY: 220 });
+                fireEvent.pointerUp(grip(), { pointerId: 1, clientY: 220 });
+            },
+        ],
+    ])('%s on a sub-page closes the sheet, discards the draft and pops both entries', async (_, act) => {
+        await onGenres();
+        const chip = within(screen.getByRole('group', { name: 'Active filters' })).getByRole('button', { name: 'Filters' });
+        await userEvent.click(screen.getByRole('radio', { name: 'Exclude Drama' }));
+        await act();
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(history.state).toEqual(before);
+        expect(document.activeElement).toBe(chip);
+        expect((await getSettings()).genres).toEqual({});
+        expect(vi.mocked(saveSettings)).not.toHaveBeenCalled();
+        // Back afterwards leaves Home's entry, it doesn't reopen the sheet.
+        history.back();
+        await new Promise((r) => setTimeout(r, 20));
+        expect(dialog()).toBeNull();
+    });
+
+    it('Show N Shows on a sub-page saves the whole draft, closes and pops both entries', async () => {
+        await onGenres();
+        await userEvent.click(screen.getByRole('radio', { name: 'Exclude Drama' }));
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Show 1 Show' }));
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(history.state).toEqual(before);
+        expect((await getSettings()).genres).toEqual({ 301: 'exclude' });
+        expect(location.pathname).toBe('/');
+    });
+
+    it('holds data updates while a sub-page is open', async () => {
+        await onGenres();
+        expect(loadCatalogue).toHaveBeenCalledTimes(1);
+        data.updated?.('/api/shows');
+        await new Promise((r) => setTimeout(r, 20));
+        expect(loadCatalogue).toHaveBeenCalledTimes(1);
+        // Still held after going back to the main page.
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Filters' }));
+        await new Promise((r) => setTimeout(r, 20));
+        expect(loadCatalogue).toHaveBeenCalledTimes(1);
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Close filters' }));
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        await vi.waitFor(() => expect(loadCatalogue).toHaveBeenCalledTimes(2));
+    });
+
+    it('a reload on a sub-page leaves neither entry behind', async () => {
+        history.replaceState(before, '', '/');
+        history.pushState({ sheet: 'filters' }, '', '/');
+        history.pushState({ sheet: 'filters', page: 'tropes' }, '', '/');
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(history.state).toBeNull());
+        expect(dialog()).toBeNull();
+        // One Back from here reaches the entry before the sheet.
+        history.back();
+        await vi.waitFor(() => expect(history.state).toEqual(before));
+        expect(dialog()).toBeNull();
+    });
+
+    it('Forward after closing from a sub-page never reopens the sheet or a sub-page', async () => {
+        await onGenres();
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Close filters' }));
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        history.forward();
+        await vi.waitFor(() => expect(history.state).toBeNull());
+        history.forward();
+        await new Promise((r) => setTimeout(r, 20));
+        expect(history.state).toBeNull();
+        expect(dialog()).toBeNull();
+        // The sheet still works after that, with both its pages.
+        await openSheet();
+        await userEvent.click(genres());
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Close filters' }));
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(history.state?.sheet).not.toBe('filters');
+    });
+
+    it('Forward onto a sub-page entry from the main page stays on the main page', async () => {
+        await onGenres();
+        history.back();
+        await vi.waitFor(() => expect(subTitle('Filters')).not.toBeNull());
+        history.forward();
+        await vi.waitFor(() => expect(history.state).toEqual({ sheet: 'filters' }));
+        await new Promise((r) => setTimeout(r, 20));
+        expect(history.state).toEqual({ sheet: 'filters' });
+        expect(subTitle('Genres')).toBeNull();
+        expect(subTitle('Filters')).not.toBeNull();
+        // And the sheet still closes cleanly.
+        await userEvent.click(within(dialog()!).getByRole('button', { name: 'Close filters' }));
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(history.state).toEqual(before);
+    });
+
+    it('Back twice from a sub-page closes the sheet, as on the main page', async () => {
+        await onGenres();
+        history.back();
+        await vi.waitFor(() => expect(subTitle('Filters')).not.toBeNull());
+        history.back();
+        await vi.waitFor(() => expect(dialog()).toBeNull());
+        expect(history.state).toEqual(before);
+    });
 });

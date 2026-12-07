@@ -51,7 +51,7 @@ it('Switch reports the next value when enabled', async () => {
 
 it('Progress shows the step as text and as a progressbar', () => {
     render(<Progress step={2} />);
-    expect(screen.getByText('Step 2 of 4')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 5')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('2');
 });
 

@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-07
+
+### Added
+
+- Filter by genre. Each genre is Any, Include or Exclude, the same way as tropes. A show needs at least one of your included genres, and any excluded genre hides it. Genres and tropes are checked separately, so a show has to pass both.
+- Add a "Choose your genres" step to setup, before Tropes. Setup now has five steps. People who already finished setup aren't sent back through it, and they find genres in the filter sheet.
+- Show a chip on Home for each included or excluded genre, before the trope chips. The filter summary gets a "Genre is one of:" line, and excluded genres join "Hiding:".
+- When nothing matches, suggest "Clear included genres" or "Stop excluding {genre}", but only when doing so would bring back shows.
+
+### Changed
+
+- Split the filter sheet into a main page and two sub-pages. The main page starts with large Genres and Tropes buttons that sum up your picks, then the list order, safety and stars settings. Each button opens a page with a searchable list, with your picks first. Back, Escape and the "Filters" button return to the main page and keep your changes. Closing the sheet from a sub-page leaves nothing behind in history.
+- Setup's Tropes step uses the same searchable list, with your picks listed first.
+- Older saved settings and backups with no genres load as "no genres picked".
+- Update React to 19, Vite to 8.4.1, Vitest to 5.1.2 and google/auth to 1.55.4.
+
+### Fixed
+
+- After a failed "Delete my data", focus moves to the new choices before they're shown, so keyboard and screen reader users land on them straight away.
+
+### Security
+
+- Update laravel/framework to 13.45.0, which stops an expired temporary signed URL from still being accepted and closes a way to get around escaping.
+
 ## [0.3.0] - 2026-12-04
 
 ### Added

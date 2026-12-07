@@ -1,5 +1,5 @@
 import type { Settings } from '../../store';
-import type { Availability, Catalogue } from '../types';
+import type { Availability, Catalogue, Term } from '../types';
 import { zoneCountry } from './zones';
 
 const byName = (x: { name: string }, y: { name: string }) => x.name.localeCompare(y.name);
@@ -65,10 +65,20 @@ export function letterMarks(names: string[]): string[] {
     return marks;
 }
 
-export function tropeList(c: Catalogue): Array<{ id: number; name: string }> {
-    return Object.entries(c.terms.tropes)
+/** A term dictionary (tropes, genres) as id and name, by name. */
+export function termList(dictionary: Record<string, Term>): Array<{ id: number; name: string }> {
+    return Object.entries(dictionary)
         .map(([id, t]) => ({ id: Number(id), name: t.name }))
         .sort(byName);
+}
+
+/** `termList`, with included terms first, then excluded, then the rest, each by name. */
+export function picksFirst(
+    dictionary: Record<string, Term>,
+    choices: Record<number, 'include' | 'exclude'>,
+): Array<{ id: number; name: string }> {
+    const rank = (id: number) => (choices[id] === 'include' ? 0 : choices[id] === 'exclude' ? 1 : 2);
+    return termList(dictionary).sort((a, b) => rank(a.id) - rank(b.id) || byName(a, b));
 }
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -82,10 +92,14 @@ export function hasAntiShows(c: Catalogue): boolean {
     return c.shows.some((s) => s.star === 'anti');
 }
 
-export function cleanTropes(saved: Settings['tropes'], c: Catalogue): Settings['tropes'] {
-    const out: Settings['tropes'] = {};
+/** Saved term choices (tropes, genres) without the ids the dictionary no longer has. */
+export function cleanTerms(
+    saved: Record<number, 'include' | 'exclude'>,
+    dictionary: Record<string, Term>,
+): Record<number, 'include' | 'exclude'> {
+    const out: Record<number, 'include' | 'exclude'> = {};
     for (const [id, choice] of Object.entries(saved)) {
-        if (id in c.terms.tropes) out[Number(id)] = choice;
+        if (id in dictionary) out[Number(id)] = choice;
     }
     return out;
 }

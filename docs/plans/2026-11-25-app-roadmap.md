@@ -73,6 +73,14 @@
   - #19 is done: "Delete my data" now deletes your ratings from the server first (`deleteServerData()` in `resources/js/app/data.ts`, 5-second timeout), and offers "Delete from this phone only" if the server can't be reached. The delete dialog says it again, and #19 took over #12's last acceptance box.
   - **The CSP, #96, is done.** Every Laravel response carries a strict Content-Security-Policy, in before the key is stored on the device.
   - The host nginx chore below is done, and the deploy runbook (setup step 8) has a check for it.
+- [ ] **0.4.0 "Genre filter"**: milestone [0.4.0](https://github.com/LezWatch/pwa/milestone/11), planned in #112. Work is PR'd into `release/0.4.0`.
+  - **Genres filter like tropes, #113** (PR #142). A new `genres` setting, Any / Include / Exclude per genre. A show needs one included genre and no excluded one, and has to pass the trope rule as well. A record or backup with no `genres` key loads as none picked, so `schema` stays 1.
+  - **One term list for genres and tropes, #114** (PR #144). `ui/TermList.tsx` has a search, picks first and "Show all". The order is set when the list opens and doesn't move while it's on screen.
+  - **Setup has five steps, #115** (PR #144). Genres is the new step 2, before Tropes. `/setup/5` needed a change to `routes/web.php` and the service worker's `SHELL_ROUTE`, so the PR needed `human-reviewed`.
+  - **The filter sheet has sub-pages, #116** (PR #145). The main page has large Genres and Tropes buttons above the switches. Each opens a sub-page in the same sheet with the same draft. Back goes up one level.
+  - **Home covers genres, #117** (PR #143). Genre chips, a "Genre is one of:" line in the summary, and "Clear included genres" and "Stop excluding {genre}" suggestions.
+  - **Docs, #118.** The phone check covers setup's Genres step and the sub-pages, with screenshots in `docs/design/checks/0.4.0/`. The fixture has three genres.
+  - Spec: `docs/superpowers/specs/2026-12-04-genre-filter-design.md`, with an as-built note.
 - [ ] **Later (1.0.0):** the rate sheet (#10), the first-rating check (#11, #17, mechanism not chosen), and the aggregates endpoint (#18) that #9's viewer score reads.
 
 ## Server and ops chores

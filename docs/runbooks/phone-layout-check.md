@@ -1,6 +1,6 @@
 # Phone layout check (390x844)
 
-Every screen has to work on a 390x844 phone. Run this check before a release, and whenever the filter sheet (B2) or the empty state (B3) changes. It needs no Laravel and no Docker, so it won't touch running containers.
+Every screen has to work on a 390x844 phone. Run this check before a release, and whenever the setup term steps, the filter sheet (B2) and its sub-pages, or the empty state (B3) change. It needs no Laravel and no Docker, so it won't touch running containers.
 
 ## Start the app with fixture data
 
@@ -10,22 +10,44 @@ npm run preview:fixtures
 
 This serves the app at http://localhost:5199/, with `tests/Fixtures/app/catalogue.json` and `availability.json` as `/api/shows` and `/api/availability`. There is no service worker, so nothing is cached between runs. The config is `vite.fixtures.config.mjs`.
 
-Open it in a browser with the viewport set to 390x844 (device mode in Chrome DevTools, or the built-in browser's viewport setting). On a first visit, go through setup: pick United States and any services.
+Open it in a browser with the viewport set to 390x844 (device mode in Chrome DevTools, or the built-in browser's viewport setting). On a first visit, go through setup: pick United States and any services, then check the Genres step below on the way through.
+
+## Setup step 2: Genres
+
+Setup has five steps since 0.4.0. Genres is step 2, before Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
+
+- [ ] It reads "Step 2 of 5" and "Choose your genres", with the Include and Exclude intro.
+- [ ] Each genre row has the Any / Include / Exclude control, and nothing scrolls sideways.
+- [ ] Pick a genre. The footer reads "N included · N excluded". Come back to the step: the picks are listed first.
+- [ ] Continue is at least 44px tall and goes to "Step 3 of 5", "Choose your tropes".
 
 ## B2: the filter sheet
 
 Open Filters from the chip row.
 
 - [ ] The handle, "Filters", Reset and the close button are all visible at the top.
+- [ ] The Genres and Tropes buttons are the first two rows, each with its summary ("Any", "1 included · 1 excluded") and a chevron. Both are visible without scrolling.
 - [ ] Scroll the sheet body to the end. The top row and "Show N Shows" stay in place, and only the body moves.
 - [ ] "Show N Shows" spans the sheet and is at least 44px tall.
 - [ ] Nothing scrolls sideways.
 - [ ] Change a filter, then drag the handle down. The sheet closes, the list is unchanged, and focus is back on Filters.
 - [ ] A short drag on the handle snaps the sheet back and leaves it open.
 
+## B2: the Genres and Tropes sub-pages
+
+Open Filters, then Genres. The fixture has three genres: Comedy, Crime and Drama.
+
+- [ ] The header has "Filters" with a left chevron, the title, Clear and the close button. "Show N Shows" stays pinned at the bottom.
+- [ ] The search field and every row fit the width, and nothing scrolls sideways.
+- [ ] Include Comedy, then Exclude Drama. The count in "Show N Shows" changes each time, and the rows don't move.
+- [ ] Press the browser's Back. The main page comes back with the draft kept: Genres reads "1 included · 1 excluded", the count is the same, and focus is on the Genres button.
+- [ ] Open Tropes and include one. Tap "Filters". The main page comes back the same way, with Tropes reading "1 included".
+- [ ] Open a sub-page again and tap the close button. The sheet closes, the list is unchanged, and Back doesn't reopen it.
+- [ ] Open a sub-page, pick a genre and tap "Show N Shows". The sheet closes, and Home shows the genre chip and "Genre is one of:" in the summary.
+
 ## B3: nothing matches
 
-In the sheet, pick "Hide any", turn on "Only show starred shows" with only Gold picked, include "Sex workers", then apply. The count reads "0 shows".
+In the sheet, pick "Hide any", turn on "Only show starred shows" with only Gold picked, open Tropes and include "Sex workers", then apply. The count reads "0 shows".
 
 - [ ] "No shows match yet", its text, the suggestion and "Reset all filters" all fit above the bottom nav.
 - [ ] Nothing scrolls sideways.
@@ -33,9 +55,25 @@ In the sheet, pick "Hide any", turn on "Only show starred shows" with only Gold 
 
 ## Compare with the design
 
-Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from the last check are in `docs/design/checks/`. Replace them when the layout changes on purpose.
+Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.
 
 Known differences, left as they are (as of 0.1.0):
 
 - B2: the switch rows have no box around them, and the selected trigger segment has a pink outline.
 - B3: Home also shows the filter summary, the death switch and the "0 shows" count above the empty state, and each filter chip has its own remove button. These came in after the design was drawn.
+
+As of 0.4.0:
+
+- The main page's Trigger warnings and Stars are below the fold, so Stars needs a scroll. Only the Genres and Tropes buttons have to be visible without one.
+- The chip row on Home scrolls sideways on its own when there are many chips. The page itself doesn't.
+- On the sub-pages and the setup term steps, "Search genres" or "Search tropes" shows twice, once as the field's label and once as its placeholder.
+
+## Last check
+
+0.4.0, 2026-12-07, at 390x844 in the built-in browser, all boxes passed. Screenshots in `docs/design/checks/0.4.0/`:
+
+- `a-setup-genres-390x844.jpg`: setup step 2, with Comedy included and Drama excluded.
+- `b2-filter-sheet-main-390x844.jpg`: the sheet's main page.
+- `b2-filter-sheet-genres-390x844.jpg`: the Genres sub-page, with Comedy included and Drama excluded.
+- `b2-filter-sheet-tropes-390x844.jpg`: the Tropes sub-page, with Law enforcement included.
+- `b1-genre-chips-390x844.jpg`: Home after applying from the Genres sub-page.

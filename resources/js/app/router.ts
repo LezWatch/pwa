@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import type { Settings } from '../store';
 
+/** Setup's steps: region, genres, tropes, safety, stars. */
+export type SetupStep = 1 | 2 | 3 | 4 | 5;
+
 export type Route =
     | { name: 'home' }
     | { name: 'settings' }
     | { name: 'show'; id: number }
-    | { name: 'setup'; step: 1 | 2 | 3 | 4 };
+    | { name: 'setup'; step: SetupStep };
 
 export function parseRoute(pathname: string): Route | null {
     if (pathname === '/') return { name: 'home' };
@@ -16,8 +19,8 @@ export function parseRoute(pathname: string): Route | null {
         const id = Number(show[1]);
         return Number.isSafeInteger(id) ? { name: 'show', id } : null;
     }
-    const m = /^\/setup\/([1-4])$/.exec(pathname);
-    return m ? { name: 'setup', step: Number(m[1]) as 1 | 2 | 3 | 4 } : null;
+    const m = /^\/setup\/([1-5])$/.exec(pathname);
+    return m ? { name: 'setup', step: Number(m[1]) as SetupStep } : null;
 }
 
 export function routePath(route: Route): string {

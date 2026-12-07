@@ -33,3 +33,6 @@ Thumbs.db
 # Keep the app icons: a global "Icon?" ignore would otherwise hide icons/.
 !/public/icons/
 !/public/icons/*.png
+
+# Superpowers brainstorming scratch files.
+.superpowers/

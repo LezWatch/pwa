@@ -23,6 +23,7 @@ const plain: BackupPlaintext = {
         region: 'US',
         services: 'all',
         tropes: { 12: 'include' },
+        genres: { 301: 'exclude' },
         hideQueerDeath: true,
         triggers: 'show-all',
         starsOnly: false,

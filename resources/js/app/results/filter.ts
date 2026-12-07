@@ -1,5 +1,5 @@
 import type { Settings } from '../../store';
-import type { Availability, Catalogue, OfferType, Show } from '../types';
+import type { Availability, Catalogue, OfferType, Show, Term } from '../types';
 
 export interface Result {
     show: Show;
@@ -51,17 +51,26 @@ export function showServices(show: Show, a: Availability, s: Settings): string[]
     return orderServices(found, a, region);
 }
 
-/** Every filter except streaming. */
-export function passesFilters(show: Show, s: Settings, c: Catalogue): boolean {
-    const known = (id: number) => String(id) in c.terms.tropes;
-    const chosen = Object.entries(s.tropes)
-        .map(([id, choice]) => ({ id: Number(id), choice }))
-        .filter(({ id }) => known(id));
-    const included = chosen.filter((t) => t.choice === 'include').map((t) => t.id);
-    const excluded = chosen.filter((t) => t.choice === 'exclude').map((t) => t.id);
+/**
+ * One term list's rule, used for tropes and genres alike: with anything included the show
+ * needs at least one of them, and any excluded term hides it. Ids the dictionary no longer
+ * has are ignored.
+ */
+function passesTerms(has: number[], chosen: Record<number, 'include' | 'exclude'>, dictionary: Record<string, Term>): boolean {
+    const included: number[] = [];
+    const excluded: number[] = [];
+    for (const [id, choice] of Object.entries(chosen)) {
+        if (!(id in dictionary)) continue;
+        (choice === 'include' ? included : excluded).push(Number(id));
+    }
+    if (included.length > 0 && !has.some((t) => included.includes(t))) return false;
+    return !has.some((t) => excluded.includes(t));
+}
 
-    if (included.length > 0 && !show.tropes.some((t) => included.includes(t))) return false;
-    if (show.tropes.some((t) => excluded.includes(t))) return false;
+/** Every filter except streaming. Tropes and genres are checked apart, and a show must pass both. */
+export function passesFilters(show: Show, s: Settings, c: Catalogue): boolean {
+    if (!passesTerms(show.tropes, s.tropes, c.terms.tropes)) return false;
+    if (!passesTerms(show.genres, s.genres, c.terms.genres)) return false;
 
     if (s.hideQueerDeath && show.queer_death) return false;
 

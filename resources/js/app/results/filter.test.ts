@@ -31,14 +31,16 @@ function show(overrides: Partial<Show> = {}): Show {
     };
 }
 
-function catalogue(shows: Show[], tropeIds: number[] = [101, 102]): Catalogue {
+function catalogue(shows: Show[], tropeIds: number[] = [101, 102], genreIds: number[] = [301, 302]): Catalogue {
     const tropes: Catalogue['terms']['tropes'] = {};
     for (const id of tropeIds) tropes[id] = { slug: `t${id}`, name: `Trope ${id}` };
+    const genres: Catalogue['terms']['genres'] = {};
+    for (const id of genreIds) genres[id] = { slug: `g${id}`, name: `Genre ${id}` };
     return {
         schema_version: 1,
         generated_at: '',
         data_version: '',
-        terms: { tropes, genres: {}, formats: {}, countries: {}, stations: {} },
+        terms: { tropes, genres, formats: {}, countries: {}, stations: {} },
         shows,
     };
 }
@@ -148,6 +150,43 @@ describe('tropes', () => {
     it('ignores saved includes the catalogue no longer has', () => {
         const s = settings({ tropes: { 999: 'include' } });
         expect(passesFilters(show({ tropes: [] }), s, c)).toBe(true);
+    });
+});
+
+describe('genres', () => {
+    const c = catalogue([]);
+
+    it('hides nothing with no choices', () => {
+        expect(passesFilters(show({ genres: [301] }), settings({ genres: {} }), c)).toBe(true);
+    });
+
+    it('needs at least one included genre', () => {
+        const s = settings({ genres: { 301: 'include', 302: 'include' } });
+        expect(passesFilters(show({ genres: [302] }), s, c)).toBe(true);
+        expect(passesFilters(show({ genres: [] }), s, c)).toBe(false);
+    });
+
+    it('hides an excluded genre on its own', () => {
+        const s = settings({ genres: { 302: 'exclude' } });
+        expect(passesFilters(show({ genres: [301] }), s, c)).toBe(true);
+        expect(passesFilters(show({ genres: [301, 302] }), s, c)).toBe(false);
+    });
+
+    it('ignores saved genres the catalogue no longer has', () => {
+        expect(passesFilters(show({ genres: [] }), settings({ genres: { 999: 'include' } }), c)).toBe(true);
+        expect(passesFilters(show({ genres: [999] }), settings({ genres: { 999: 'exclude' } }), c)).toBe(true);
+    });
+
+    it('checks genres and tropes apart: a show must pass both', () => {
+        const s = settings({ genres: { 301: 'include' }, tropes: { 101: 'include' } });
+        expect(passesFilters(show({ genres: [301], tropes: [101] }), s, c)).toBe(true);
+        expect(passesFilters(show({ genres: [301], tropes: [102] }), s, c)).toBe(false);
+        expect(passesFilters(show({ genres: [302], tropes: [101] }), s, c)).toBe(false);
+    });
+
+    it('does not let a genre with the same id stand in for an included trope', () => {
+        const s = settings({ tropes: { 101: 'include' } });
+        expect(passesFilters(show({ genres: [101], tropes: [] }), s, c)).toBe(false);
     });
 });
 
