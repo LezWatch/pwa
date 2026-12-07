@@ -6,13 +6,23 @@ export type Suggestion =
     | { kind: 'services'; label: 'Add more streaming services'; added: number }
     | { kind: 'patch'; label: string; patch: Partial<Settings>; added: number };
 
-/** 'queer-death': only the death switch hides the shows. It is pointed to, never turned off for the person. */
-export type EmptyReason = 'tropes' | 'filters' | 'no-shows-on-services' | 'queer-death';
+/**
+ * 'included': genres or tropes are included, so a show needs one of them.
+ * 'queer-death': only the death switch hides the shows. It is pointed to, never turned off for the person.
+ */
+export type EmptyReason = 'included' | 'filters' | 'no-shows-on-services' | 'queer-death';
+
+/** Which term lists have an include, for the 'included' reason's text. */
+export type IncludedLists = 'genres' | 'tropes' | 'both';
 
 export interface Empty {
     reason: EmptyReason;
     suggestions: Suggestion[];
+    /** Set only with the 'included' reason. */
+    included?: IncludedLists;
 }
+
+type TermKind = 'genres' | 'tropes';
 
 /** Strictest first. */
 export const TRIGGER_LADDER: readonly Settings['triggers'][] = ['hide-any', 'hide-med-high', 'hide-high', 'show-all'];
@@ -37,7 +47,6 @@ function joinNames(names: string[]): string {
  * Never touches hideQueerDeath or showAnti.
  */
 export function nothingMatches(c: Catalogue, a: Availability, s: Settings): Empty {
-    const known = (id: string) => id in c.terms.tropes;
     const count = (patch: Partial<Settings>) => filterShows(c, a, { ...s, ...patch }).length;
 
     const servicesAdd = s.services === 'all' ? 0 : count({ services: 'all' });
@@ -47,8 +56,10 @@ export function nothingMatches(c: Catalogue, a: Availability, s: Settings): Empt
         return { reason: 'no-shows-on-services', suggestions: services };
     }
 
-    const entries = Object.entries(s.tropes).filter(([id]) => known(id));
-    const included = entries.some(([, choice]) => choice === 'include');
+    const entries = (kind: TermKind) => Object.entries(s[kind]).filter(([id]) => id in c.terms[kind]);
+    const includes = (kind: TermKind) => entries(kind).some(([, choice]) => choice === 'include');
+    const includedGenres = includes('genres');
+    const includedTropes = includes('tropes');
     const candidates: Suggestion[] = [...services];
 
     const patch = (label: string, change: Partial<Settings>) => {
@@ -73,23 +84,29 @@ export function nothingMatches(c: Catalogue, a: Availability, s: Settings): Empt
         if (candidates.length === before) patch('Show shows without a star', { starsOnly: false });
     }
 
-    if (included) {
-        patch('Clear included tropes', {
-            tropes: Object.fromEntries(entries.filter(([, choice]) => choice === 'exclude')) as Settings['tropes'],
-        });
+    // Genres before tropes, so a tie in `added` keeps that order.
+    for (const kind of ['genres', 'tropes'] as const) {
+        const list = entries(kind);
+        const change = (rest: Settings[TermKind]) => (kind === 'genres' ? { genres: rest } : { tropes: rest });
+        if (includes(kind)) {
+            patch(`Clear included ${kind}`, change(Object.fromEntries(list.filter(([, choice]) => choice === 'exclude')) as Settings[TermKind]));
+        }
+        list
+            .filter(([, choice]) => choice === 'exclude')
+            .sort(([x], [y]) => byName.compare(c.terms[kind][x].name, c.terms[kind][y].name))
+            .forEach(([id]) => {
+                const { [Number(id)]: _removed, ...rest } = s[kind];
+                patch(`Stop excluding ${c.terms[kind][id].name}`, change(rest));
+            });
     }
-
-    entries
-        .filter(([, choice]) => choice === 'exclude')
-        .sort(([x], [y]) => byName.compare(c.terms.tropes[x].name, c.terms.tropes[y].name))
-        .forEach(([id]) => {
-            const { [Number(id)]: _removed, ...rest } = s.tropes;
-            patch(`Stop excluding ${c.terms.tropes[id].name}`, { tropes: rest });
-        });
 
     const suggestions = candidates.sort((x, y) => y.added - x.added).slice(0, MAX_SUGGESTIONS);
     if (suggestions.length === 0 && s.hideQueerDeath && count({ hideQueerDeath: false }) > 0) {
         return { reason: 'queer-death', suggestions };
     }
-    return { reason: included ? 'tropes' : 'filters', suggestions };
+    if (includedGenres || includedTropes) {
+        const included: IncludedLists = includedGenres && includedTropes ? 'both' : includedGenres ? 'genres' : 'tropes';
+        return { reason: 'included', suggestions, included };
+    }
+    return { reason: 'filters', suggestions };
 }
