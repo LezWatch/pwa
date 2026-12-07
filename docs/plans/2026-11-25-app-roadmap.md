@@ -56,10 +56,7 @@
   - **The staff admin has a footer with the running version**, read from `package.json` through `config('app.version')`, once per deploy.
   - Also in 0.0.10: the admin sync dashboard redesigned around the app's health, and a refused sync accepted once from it, logged with who ran it.
   - Spec: `docs/superpowers/specs/2026-12-03-settings-and-backup-design.md`. Plan: `docs/superpowers/plans/2026-12-03-settings-and-backup.md`.
-
-## Next, in order
-
-- [ ] **0.1.0 "Show detail"**: milestone [0.1.0](https://github.com/LezWatch/pwa/milestone/8). Work is PR'd into `release/0.1.0`.
+- **0.1.0 "Show detail"**: milestone [0.1.0](https://github.com/LezWatch/pwa/milestone/8). Released 2026-12-04.
   - **Results card and filters, #7** (#82, #88). The card's trope and score meter come back, reversing their 0.0.9 drop. Also new: a filter summary ("Has at least one of", "Hiding"), chips with a remove button, star and skull icons beside the name, and an on-air badge. "No warning listed" is gone: a show with no warning shows no warning line.
   - **Show detail, #9** (#87, #88). `/show/:id`, opened from each card and available offline, laid out like the card.
     - The viewer score card says "Not enough ratings yet" until #18 exists.
@@ -68,19 +65,35 @@
   - **Filter sheet follow-ups from the #8 audit:** #80, #81 and #83 to #86. #85 needs Mika's wording first.
   - **The admin footer links to the repo, #78** (#79).
   - **The service-worker kill switch, dry-run locally, #90,** because 0.1.0 adds an offline route. This is the ops chore below.
-- [ ] **0.2.0 "Ratings service"**: milestone [0.2.0](https://github.com/LezWatch/pwa/milestone/9), #15, #16 and #19. It got its own release because it's the first time the server takes writes from phones (Mika, 2026-12-04). The stack and the key are decided (recorded on #15): this Laravel app, and the Ed25519 key from #13.
+- **0.2.0 "Ratings service"**: milestone [0.2.0](https://github.com/LezWatch/pwa/milestone/9), #15, #16 and #19. Released 2026-12-04. It got its own release because it's the first time the server takes writes from phones (Mika, 2026-12-04). The stack and the key are decided (recorded on #15): this Laravel app, and the Ed25519 key from #13.
   - **Built:** the ratings service, with enroll (a proof-of-work puzzle and a signed key), vote and delete, per-address and per-key limits, and a client module in `resources/js/store/ratings.ts`. There is no voting UI yet; that is the rate sheet, #10. The API is in `docs/api/ratings-v1.md` and the logging policy in `docs/privacy/ratings.md`.
   - #19 is done: "Delete my data" now deletes your ratings from the server first (`deleteServerData()` in `resources/js/app/data.ts`, 5-second timeout), and offers "Delete from this phone only" if the server can't be reached. The delete dialog says it again, and #19 took over #12's last acceptance box.
   - **The CSP, #96, is done.** Every Laravel response carries a strict Content-Security-Policy, in before the key is stored on the device.
   - The host nginx chore below is done, and the deploy runbook (setup step 8) has a check for it.
-- [ ] **0.4.0 "Genre filter"**: milestone [0.4.0](https://github.com/LezWatch/pwa/milestone/11), planned in #112. Work is PR'd into `release/0.4.0`.
+- **0.3.0 "Rating on the phone"**: milestone [0.3.0](https://github.com/LezWatch/pwa/milestone/10). Released 2026-12-04.
+  - **The rate sheet, #10, and the first-rating check, #11 and #17** (PR #111, faces in PR #126). "Rate this show" opens a sheet of five faces: Hate, Dislike, Meh, Like and Love. The vote goes out with the phone's anonymous key and can be changed any time. Before a phone's first vote, a one-time "Checking you're a real person" step solves the enrollment puzzle in the background, with Retry and Cancel if it fails.
+    - The viewer score is the face nearest the average, with the number of ratings.
+    - Un-marking a rated show as watched takes its vote back first, through the new `POST /api/ratings/withdraw` (`docs/api/ratings-v1.md`). If the server can't be reached, the show stays watched and rated.
+  - **On-air shows first, #100** (PR #109). A "Show on-air first" switch in the filter sheet, on by default. Each group is still sorted by LWTV score.
+  - **The toaster mark is the favicon, #101** (PR #110), with a real `favicon.ico` in the app and the staff admin.
+  - **"Delete my data" follow-ups:** a tab that starts a delete tells the other tabs, which can't vote or re-enroll until it's done, #102 (PR #119). The dialog says why the server step failed, #103 (PR #124).
+  - **Also in 0.3.0:**
+    - the per-address rate limits count each IPv6 /64 as one address, #104 (PR #120);
+    - CI fails if the build stops shipping the puzzle's worker, #105 (PR #125);
+    - `php artisan test` runs with no `.env`, using a fixed test-only `APP_KEY`, #107 (PR #121).
+  - Spec: `docs/superpowers/specs/2026-12-04-rating-faces-design.md`.
+- **0.4.0 "Genre filter"**: milestone [0.4.0](https://github.com/LezWatch/pwa/milestone/11), planned in #112. Released 2026-12-07.
   - **Genres filter like tropes, #113** (PR #142). A new `genres` setting, Any / Include / Exclude per genre. A show needs one included genre and no excluded one, and has to pass the trope rule as well. A record or backup with no `genres` key loads as none picked, so `schema` stays 1.
   - **One term list for genres and tropes, #114** (PR #144). `ui/TermList.tsx` has a search, picks first and "Show all". The order is set when the list opens and doesn't move while it's on screen.
   - **Setup has five steps, #115** (PR #144). Genres is the new step 2, before Tropes. `/setup/5` needed a change to `routes/web.php` and the service worker's `SHELL_ROUTE`, so the PR needed `human-reviewed`.
   - **The filter sheet has sub-pages, #116** (PR #145). The main page has large Genres and Tropes buttons above the switches. Each opens a sub-page in the same sheet with the same draft. Back goes up one level.
   - **Home covers genres, #117** (PR #143). Genre chips, a "Genre is one of:" line in the summary, and "Clear included genres" and "Stop excluding {genre}" suggestions.
-  - **Docs, #118.** The phone check covers setup's Genres step and the sub-pages, with screenshots in `docs/design/checks/0.4.0/`. The fixture has three genres.
+  - **Docs, #118** (PR #146). The phone check covers setup's Genres step and the sub-pages, with screenshots in `docs/design/checks/0.4.0/`. The fixture has three genres.
+  - Also in 0.4.0 (PR #148): after a failed "Delete my data", focus moves to the new choices before they show. React 19, Vite 8.4.1, Vitest 5.1.2, google/auth 1.55.4, and laravel/framework 13.45.0 for its signed-URL and escaping fixes.
   - Spec: `docs/superpowers/specs/2026-12-04-genre-filter-design.md`, with an as-built note.
+
+## Next, in order
+
 - [ ] **Later (1.0.0):** the rate sheet (#10), the first-rating check (#11, #17, mechanism not chosen), and the aggregates endpoint (#18) that #9's viewer score reads.
 
 ## Server and ops chores
