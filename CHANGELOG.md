@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Update actions/setup-node to 7.2.0.
 - Add 0.3.0 to the roadmap and move every shipped release to Done.
 
+### Fixed
+
+- When restoring a backup with a different rating key, focus moves to "Replace key" as soon as the question appears, instead of briefly landing on the page.
+- In the rating sheet, each new view's heading takes focus as soon as the view appears, so screen reader users hear where they are right away.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added
