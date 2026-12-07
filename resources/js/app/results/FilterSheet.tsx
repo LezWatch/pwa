@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { defaultSettings, type Settings } from '../../store';
 import { Button } from '../design';
-import { cleanTropes, hasAntiShows } from '../setup/logic';
+import { cleanTerms, hasAntiShows } from '../setup/logic';
 import type { Availability, Catalogue } from '../types';
 import { Switch } from '../ui/Switch';
 import { useSheet } from '../ui/useSheet';
@@ -81,7 +81,12 @@ export function FilterSheet({ catalogue, availability, settings, onApply, onClos
         setBusy(true);
         try {
             // Saved the same way setup saves them.
-            await onApply({ ...draft, tropes: cleanTropes(draft.tropes, catalogue), showAnti: hasAnti && draft.showAnti });
+            await onApply({
+                ...draft,
+                tropes: cleanTerms(draft.tropes, catalogue.terms.tropes),
+                genres: cleanTerms(draft.genres, catalogue.terms.genres),
+                showAnti: hasAnti && draft.showAnti,
+            });
         } catch {
             // Home reports the error; let the person try again.
             setBusy(false);

@@ -32,6 +32,7 @@ test('getSettings on an empty database returns the defaults', async () => {
         region: null,
         services: 'all',
         tropes: {},
+        genres: {},
         hideQueerDeath: true,
         triggers: 'show-all',
         starsOnly: false,
@@ -88,6 +89,23 @@ test('a record saved before onAirFirst existed comes back with it on', async () 
     expect((await getSettings()).onAirFirst).toBe(true);
 });
 
+test('a record saved before genres existed comes back with none chosen', async () => {
+    const db = await getDb();
+    const { genres: _, ...old } = { ...defaultSettings(), region: 'US', tropes: { 7: 'include' as const } };
+    await db.put('settings', old as never, 'current');
+    const s = await getSettings();
+    expect(s.genres).toEqual({});
+    expect(s.tropes).toEqual({ 7: 'include' });
+    expect(s.schema).toBe(1);
+});
+
+test('genres save, and a bad entry is refused', async () => {
+    await saveSettings({ genres: { 301: 'include', 302: 'exclude' } });
+    expect((await getSettings()).genres).toEqual({ 301: 'include', 302: 'exclude' });
+    await expect(saveSettings({ genres: { 301: 'any' } as never })).rejects.toBeInstanceOf(SettingsError);
+    expect((await getSettings()).genres).toEqual({ 301: 'include', 302: 'exclude' });
+});
+
 test('onAirFirst saves off, and a non-boolean is refused', async () => {
     await saveSettings({ onAirFirst: false });
     expect((await getSettings()).onAirFirst).toBe(false);
@@ -106,6 +124,7 @@ test('resetFilters keeps region, services and setupComplete only, and turns onAi
         region: 'GB',
         services: ['netflix'],
         tropes: { 7: 'exclude' },
+        genres: { 301: 'include' },
         triggers: 'hide-any',
         setupComplete: true,
         hideQueerDeath: false,
@@ -122,6 +141,7 @@ test('resetFilters keeps region, services and setupComplete only, and turns onAi
         setupComplete: true,
     });
     expect(s.onAirFirst).toBe(true);
+    expect(s.genres).toEqual({});
     expect(await getSettings()).toEqual(s);
 });
 
@@ -148,6 +168,11 @@ test('validateSettings checks each rule and drops unknown keys', () => {
         { ...ok, tropes: { 0: 'include' } },
         { ...ok, tropes: { '1.5': 'include' } },
         { ...ok, tropes: { 1: 'any' } },
+        { ...ok, genres: null },
+        { ...ok, genres: [] },
+        { ...ok, genres: { abc: 'include' } },
+        { ...ok, genres: { 0: 'include' } },
+        { ...ok, genres: { 1: 'any' } },
         { ...ok, starTiers: ['gold', 'gold'] },
         { ...ok, starTiers: ['platinum'] },
         { ...ok, starTiers: 'gold' },

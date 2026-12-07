@@ -118,6 +118,12 @@ it('drops trope ids the catalogue no longer has when it applies, as setup does',
     expect(apply).toHaveBeenCalledWith({ ...base, tropes: { 101: 'include' } });
 });
 
+it('drops genre ids the catalogue no longer has when it applies', async () => {
+    const { apply } = setup({ ...base, genres: { 301: 'include', 99999: 'exclude' } });
+    await userEvent.click(applyBtn());
+    expect(apply).toHaveBeenCalledWith({ ...base, genres: { 301: 'include' } });
+});
+
 it('saves the Black-star switch off when the catalogue has no Black-star shows', async () => {
     const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
     const apply = vi.fn(async () => {});
