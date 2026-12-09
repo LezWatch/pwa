@@ -29,7 +29,7 @@ export {
     KeyUnsupportedError,
     type Identity,
 } from './identity';
-export { storageStatus, requestPersistence, type StorageStatus } from './status';
+export { storageStatus, requestPersistence, isInstalled, type StorageStatus } from './status';
 export { exportBackup } from './backup';
 export { BackupError, type BackupPlaintext } from './backup-format';
 export { importBackup } from './import';

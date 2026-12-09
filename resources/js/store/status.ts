@@ -6,7 +6,8 @@ export interface StorageStatus {
     isEmpty: boolean;
 }
 
-function isInstalled(): boolean {
+/** True when the app runs from the home screen or as an installed app, not a browser tab. */
+export function isInstalled(): boolean {
     if (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches) {
         return true;
     }

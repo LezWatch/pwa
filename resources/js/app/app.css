@@ -255,6 +255,17 @@ h2 {
     margin: 0 0 1rem;
     color: var(--ink-muted, var(--ink));
 }
+.lw-app-setup__steps {
+    margin: 0 0 1rem;
+    padding-left: 1.5rem;
+}
+.lw-app-setup__steps li + li {
+    margin-top: 0.5rem;
+}
+.lw-app-setup__install .lw-btn {
+    width: 100%;
+    min-height: 2.75rem;
+}
 .lw-app-setup__h2 {
     margin: 1.25rem 0 0.5rem;
     font-family: var(--font-sans);

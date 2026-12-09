@@ -17,7 +17,7 @@ It matters now because every later screen (results, filters, show detail, settin
 - A returning person with `setupComplete` goes straight to a home screen (a placeholder until #7).
 - The app installs to the home screen and opens full screen, with its own name, icon and colours.
 - After one visit, the app and the last catalogue and availability open with no network.
-- At the end of setup, the app asks for persistent storage and, where it helps, explains how to install.
+- Before any choice, where it helps, setup asks the person to install first (changed in 0.5.1, #168). At the end of setup, the app asks for persistent storage.
 - Someone whose storage came back empty can restore from a backup before setting up again.
 
 ## Non-goals
@@ -165,15 +165,20 @@ The copy is exactly as drawn in `docs/design/screens/a1` to `a4`, except where n
 
 **Stars are never shown with hearts,** because hearts mean "Shows We Love".
 
-### End of setup: persistence and install
+### Before Region: install first
 
-After "Show My List":
-1. Call `requestPersistence()`. The result is kept for the home screen, and nothing is shown.
-2. If `storageStatus().installed` is false:
-   - **iOS Safari:** a sheet that says how to install. "Add LezWatch.TV to your Home Screen so your choices are kept: tap Share, then Add to Home Screen." It has a "Not now" button, and "Not now" is remembered on the device. My copy, for Mika to check.
-   - **A browser that fires `beforeinstallprompt`:** an Install button on the home screen.
-   - **Anywhere else:** nothing.
-3. Then the home screen.
+*Changed in 0.5.1 (#168).* This used to come at the end of setup, with the iOS sheet after Stars and the Install button only on Home. On iOS the Home Screen app has its own storage, so someone who set up in Safari and then installed started over. So the question now comes first, before anything is chosen.
+
+`/setup/1` opens with "Install the app to save your progress" before Region, with no step progress (it isn't one of the five steps). Its heading takes focus when it appears. Which version shows is decided once, when step 1 mounts (`installOffer()` in `setup/finish.ts`):
+- **Not shown** once `setupComplete` is true (Region from Settings), when already installed (`display-mode: standalone` or `navigator.standalone`), after Skip, or in a browser that can't install, such as Firefox on a computer or another iOS browser.
+- **iOS Safari:** the Share → Add to Home Screen steps, and a note that choices made in Safari won't carry over to the Home Screen app.
+- **A browser with `beforeinstallprompt`:** Install calls the saved prompt. The event may arrive after the screen renders, so until it does, the screen gives the browser-menu steps, and it updates when it arrives. Once the prompt closes, either way, setup goes on to Region in the tab: Chromium shares storage between the tab and the installed app.
+
+Skip, and the Install prompt closing, are remembered on the device (`lwtv:install-dismissed`), so a returning person isn't asked again.
+
+### End of setup: persistence
+
+After "Show My List", call `requestPersistence()`. The result is kept for the home screen, and nothing is shown. Then the home screen. The iOS "Keep your choices" sheet that used to show here is gone, so nobody is asked twice in one setup. A browser with `beforeinstallprompt` still gets the Install button on Home.
 
 ### Restoring from a backup
 
@@ -190,7 +195,7 @@ A heading ("Your list"), one line summarising the saved choices (region, and how
 ### The web app manifest and icons
 
 - **`public/manifest.webmanifest`:**
-  - name "LezWatch.TV", `short_name` "LezWatch", and `start_url` and `scope` `/`;
+  - `id`, `start_url` and `scope` `/` (the `id` was added in 0.5.1; Chrome already derived it from `start_url`), name "LezWatch.TV" and `short_name` "LezWatch";
   - `display: standalone`, with `theme_color` set to the design system's `pink` and `background_color` to `surface`;
   - icons at 192 and 512, plus a maskable 512.
 - **iOS also needs** `apple-touch-icon` (180), `apple-mobile-web-app-capable`, `apple-mobile-web-app-title` and `apple-mobile-web-app-status-bar-style` in the page.
