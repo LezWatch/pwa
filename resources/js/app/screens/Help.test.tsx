@@ -3,14 +3,16 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { version } from '../../../../package.json';
+import source from '../content/help.md?raw';
+import { parseSections } from '../content/markdown';
 import { feedbackUrl, Help } from './Help';
 
 beforeEach(() => history.replaceState(null, '', '/help'));
 afterEach(cleanup);
 
-const SECTIONS = ['What is this app?', 'Who made this?', 'Data retention', 'What are ratings for?', 'Submit feedback'];
+const SECTIONS = parseSections(source).map((s) => s.heading);
 
-it('has one h1, Help, and the five sections as h2s in order, feedback last', () => {
+it('has one h1, Help, and a h2 per section of help.md, in order', () => {
     render(<Help />);
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Help']);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(SECTIONS);
@@ -25,7 +27,7 @@ it('takes no focus on its own: the page opens at the top, like Settings', () => 
 
 it('the feedback link opens a new GitHub issue in the browser, and says so', () => {
     render(<Help />);
-    const feedback = within(screen.getByRole('region', { name: 'Submit feedback' }));
+    const feedback = within(screen.getByRole('region', { name: SECTIONS.at(-1) }));
     const link = feedback.getByRole('link', { name: 'Send feedback on GitHub (opens in a new tab)' });
     expect(link.getAttribute('href')).toBe(feedbackUrl());
     expect(link.getAttribute('target')).toBe('_blank');
