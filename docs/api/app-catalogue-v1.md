@@ -44,7 +44,7 @@ TMDB on its own schedule, and it's the bigger file.
   has moved. (That one parameter is about the client build, not the user.)
 - **Ids:** WordPress post and term ids, as integers. Object keys are those ids as strings,
   because JSON keys always are.
-- **Missing values** are `null`, never `""`, `0` or `false`. A field is always present (for now, `seasons` and `we_love` are the exception: see Show fields).
+- **Missing values** are `null`, never `""`, `0` or `false`. A field is always present.
 - **Text** is plain UTF-8 with entities already decoded (`’` not `&#8217;`), and no HTML.
 - **Order:** `shows` is sorted by `id`. The client sorts for display.
 
@@ -116,11 +116,12 @@ Fields are listed in the order WordPress builds them.
 
 `seasons` and `we_love` were added in PWA 0.4.1 ([LezWatch/pwa#150](https://github.com/LezWatch/pwa/issues/150),
 WordPress side [LezWatch/lwtv-underscores#792](https://github.com/LezWatch/lwtv-underscores/issues/792)).
-Adding them is not a breaking change, so this stays schema 1. Until WordPress sends them, they
-are the one exception to "a field is always present": the sync accepts a show without them, and
-the server and the app read a missing `we_love` as `false` and a missing `seasons` as `null`.
-Phones can also hold an older cached catalogue without them, so the app keeps that fallback.
-When present, they are checked like any other field.
+Adding them is not a breaking change, so this stays schema 1. WordPress sends both on every show
+([LezWatch/lwtv-underscores#797](https://github.com/LezWatch/lwtv-underscores/pull/797)), and since
+PWA 0.4.2 they are required like any other field: the sync rejects a catalogue with a show that
+lacks either one ([LezWatch/pwa#155](https://github.com/LezWatch/pwa/issues/155)). Phones can still
+hold a catalogue cached before 0.4.1, so the app alone reads a missing `we_love` as `false` and a
+missing `seasons` as `null`.
 
 The `dead-queers` trope also appears in `tropes`, so the trope list stays honest; `queer_death`
 is a shortcut, so the client doesn't need to know that slug.
