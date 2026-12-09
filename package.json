@@ -1,6 +1,6 @@
 {
     "name": "lwtv-pwa",
-    "version": "0.4.2",
+    "version": "0.5.0",
     "description": "LezWatch.TV PWA.",
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
