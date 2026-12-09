@@ -66,6 +66,8 @@ class AppShellTest extends TestCase
         $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
 
         $this->assertSame('standalone', $manifest['display']);
+        // The id Chrome already derives from start_url, so installed apps keep their identity.
+        $this->assertSame('/', $manifest['id']);
         $this->assertSame('/', $manifest['start_url']);
         $this->assertSame('/', $manifest['scope']);
 
