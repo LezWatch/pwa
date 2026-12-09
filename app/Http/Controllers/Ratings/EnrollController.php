@@ -53,9 +53,11 @@ class EnrollController extends Controller
         }
 
         // insertOrIgnore, not a find-then-create, so two racing enrolls of one key make one row.
+        // The day only: a time to the second would match this request's line in the host's
+        // access log, and so tie the key (and every vote it makes) to an address (#132).
         $inserted = RatingKey::query()->insertOrIgnore([
             'public_key' => $input['publicKey'],
-            'enrolled_at' => now(),
+            'enrolled_at' => now()->startOfDay(),
         ]);
 
         return response()->json(['enrolled' => true], $inserted > 0 ? 201 : 200);

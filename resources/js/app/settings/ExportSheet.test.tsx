@@ -38,3 +38,8 @@ it('hands an error that is not a backup error to the reporter, so a wiped store 
     await vi.waitFor(() => expect(report).toHaveBeenCalledWith(exporting.error));
     expect(onSaved).not.toHaveBeenCalled();
 });
+
+it('warns that the backup file holds the rating key', () => {
+    render(<ExportSheet onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByText(/this file also holds your rating key/)).toBeTruthy();
+});

@@ -67,6 +67,19 @@ class RatingsSchemaTest extends TestCase
         $this->assertSame(1, Rating::where('show_id', 90001)->count());
     }
 
+    public function test_migration_rounds_stored_times_to_the_day(): void
+    {
+        $keyId = RatingKey::query()->insertGetId(['public_key' => 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'enrolled_at' => '2026-12-04 21:14:09']);
+        Rating::query()->insert(['rating_key_id' => $keyId, 'show_id' => 7, 'stars' => 4, 'signed_at' => 1780000000, 'updated_at' => '2026-12-05 03:59:58']);
+
+        $migration = require database_path('migrations/2026_12_09_000001_round_rating_times_to_the_day.php');
+        $migration->up();
+
+        $this->assertSame('2026-12-04 00:00:00', DB::table('rating_keys')->value('enrolled_at'));
+        $this->assertSame('2026-12-05 00:00:00', DB::table('ratings')->value('updated_at'));
+        $this->assertSame(1780000000, Rating::query()->value('signed_at'));
+    }
+
     public function test_tables_hold_nothing_else(): void
     {
         $this->assertEqualsCanonicalizing(

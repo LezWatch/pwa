@@ -362,6 +362,68 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    from (b). Other requests, like the page itself, do show. The log has no addresses in it.
    Paths with a `%` or a `#`, or under `/index.php/`, aren't logged either.
 
+   d. **Optional: stop the host nginx logging the ratings paths.** The host nginx
+   access log still records the real address, the path and the time of every vote
+   (see [the privacy notes](../privacy/ratings.md#the-host-nginx)). Leaving it on was
+   Mika's call on 2026-12-04 ("not yet"), so this step is for when that changes. It
+   is the only change that closes the gap. A vote's `signed_at` is kept to the second
+   and is always within 10 minutes of when it was sent, so the log and the database
+   can be lined up by time (#132).
+
+   First see where the site logs today, and in which format:
+
+   ```bash
+   sudo nginx -T | grep -n -E 'access_log|log_format'
+   ```
+
+   Add this map at the top of `/etc/nginx/sites-available/pwa.lezwatchtv.com`, above
+   the first `server {`. It's the app nginx's map from `docker/nginx/default.conf`,
+   under its own name, since every map name on the host must be unique. It fails
+   closed the same way: a path with a `%` or a `#`, or under `/index.php/`, isn't
+   logged either.
+
+   ```nginx
+   map $request_uri $pwa_ratings_access_log {
+       ~^/api/(enroll|ratings)(/|\?|$) 0;
+       ~^/index\.php/                   0;
+       ~^[^?]*[%#]                      0;
+       default                          1;
+   }
+   ```
+
+   Then, inside **every** `server {` block in that file (the HTTPS one certbot made,
+   and the port 80 one that redirects), add one line. Use the path and format the
+   first command printed; with nginx's defaults that's:
+
+   ```nginx
+   access_log /var/log/nginx/access.log combined if=$pwa_ratings_access_log;
+   ```
+
+   A server block with no `access_log` of its own inherits the http-level one, which
+   has no `if=`, so a block left out keeps logging the ratings paths.
+
+   Check and reload:
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   Then make one request from any machine, and check that it isn't in the log:
+
+   ```bash
+   curl -s -o /dev/null https://pwa.lezwatchtv.com/api/enroll/challenge
+   ```
+
+   ```bash
+   sudo tail -n 20 /var/log/nginx/access.log | grep -c -E '/api/(enroll|ratings)'
+   ```
+
+   It should print `0`. Other requests, like the page itself, still show. The error
+   log is separate and can still name a path if the app is down. Lines already in
+   the log, and its rotated copies, stay until logrotate ages them out.
+
+   Once this is live, update "The host nginx" in `docs/privacy/ratings.md` to say so.
+
 9. **Keep Docker's firewall rules through DreamHost's nightly reset.** Every night at
    04:00, DreamHost's own cron (`/etc/cron.d/ndn-iptables`, managed by their Ansible,
    so don't edit it) reloads the firewall from `/var/lib/iptables/base.rules` and

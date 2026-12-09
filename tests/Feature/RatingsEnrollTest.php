@@ -69,6 +69,15 @@ class RatingsEnrollTest extends TestCase
         $this->assertSame(['id', 'public_key', 'enrolled_at'], array_keys($rows[0]->getAttributes()));
     }
 
+    public function test_enroll_stores_the_day_only(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 9, 14, 37, 21, 'UTC'));
+
+        $this->enroll($this->body())->assertStatus(201);
+
+        $this->assertSame('2026-12-09 00:00:00', DB::table('rating_keys')->value('enrolled_at'));
+    }
+
     public function test_enroll_known_key_is_200(): void
     {
         $this->enroll($this->body())->assertStatus(201);

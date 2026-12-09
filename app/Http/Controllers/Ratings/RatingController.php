@@ -162,11 +162,15 @@ class RatingController extends Controller
     {
         $done = $stars === null ? 'withdrawn' : 'saved';
 
-        return DB::transaction(function () use ($keyId, $showId, $stars, $timestamp, $done) {
+        // updated_at keeps the day only, as enrolled_at does (#132). signed_at stays to the
+        // second: the "newer than" rule needs it.
+        $today = now()->startOfDay();
+
+        return DB::transaction(function () use ($keyId, $showId, $stars, $timestamp, $done, $today) {
             $where = ['rating_key_id' => $keyId, 'show_id' => $showId];
 
             $updated = Rating::query()->where($where)->where('signed_at', '<', $timestamp)
-                ->update(['stars' => $stars, 'signed_at' => $timestamp, 'updated_at' => now()]);
+                ->update(['stars' => $stars, 'signed_at' => $timestamp, 'updated_at' => $today]);
 
             // store() read the key id before this transaction, so a delete may have landed
             // since. The update above holds SQLite's write lock, so no delete can land
@@ -178,7 +182,7 @@ class RatingController extends Controller
             $inserted = $updated === 0 && Rating::query()->insertOrIgnore($where + [
                 'stars' => $stars,
                 'signed_at' => $timestamp,
-                'updated_at' => now(),
+                'updated_at' => $today,
             ]) > 0;
 
             if ($updated > 0 || $inserted) {
