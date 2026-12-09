@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
-import { resetFilters, saveSettings, type Settings } from '../../store';
+import { noteFeature, resetFilters, saveSettings, type Settings } from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError, onDataUpdated } from '../data';
 import { Alert, Button } from '../design';
 import { useReport } from '../errors';
@@ -304,6 +304,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
         applying.current = true;
         try {
             const next = await saveSettings(draft);
+            void noteFeature('filters');
             setSettings(next);
             closeSheet();
         } catch (e) {
@@ -314,9 +315,11 @@ export function Home({ settings: initial }: { settings: Settings }) {
         }
     };
 
+    // Every caller changes a filter or the sort, so a save is the usage counts' `filters` flag.
     const save = (p: Promise<Settings>, then?: () => void) =>
         p
             .then((next) => {
+                void noteFeature('filters');
                 if (!live.current) return;
                 setSettings(next);
                 then?.();

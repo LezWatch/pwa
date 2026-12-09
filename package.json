@@ -1,17 +1,18 @@
 {
     "name": "lwtv-pwa",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "LezWatch.TV PWA.",
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "docker compose up -d --build",
+        "build": "npm-run-all build:*",
+        "build:assets": "vite build",
+        "build:docker": "docker compose up -d --build",
         "start": "docker compose up -d",
         "restart": "docker compose restart",
         "stop": "docker compose down",
         "installer": "npm install && composer install",
-        "build:assets": "vite build",
         "dev": "vite",
         "preview:fixtures": "vite --config vite.fixtures.config.mjs",
         "test": "vitest run",
@@ -41,6 +42,7 @@
         "bootstrap": "6.0.0-alpha.2",
         "bootstrap-icons": "^1.13.2",
         "idb": "^8.0.4",
+        "npm-run-all2": "^9.1.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1"
     }

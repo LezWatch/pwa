@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-09
+
+### Added
+
+- Ask to install the app first, before Region, with a Skip button. On iPhone and iPad it shows the Add to Home Screen steps and explains that choices made in Safari don't carry over to the Home Screen app. On Android and desktop Chrome or Edge, Install opens the browser's own prompt. Installed apps, browsers that can't install, and people who already finished setup or skipped it before don't see it.
+- Add Send anonymous usage counts to Settings, off until you turn it on. When it's on, your phone sends a count once a week (the app version, whether it's on your Home Screen, and which features you used) and, at most once a day, the kinds of errors it hit. It never sends what you picked, watched or rated, or any error text. Turning it off stops it and clears anything waiting to be sent.
+- Count usage pings and error kinds on the server as totals only, with nothing that tells one phone from another. Daily error totals are deleted after 180 days.
+- Add a Usage page to the staff dashboard: active phones, the share installed, versions and features for the last 12 weeks, and error kinds per version for the last 14 days.
+- Credit TMDB and JustWatch for where shows are available, in a new Help section.
+- Add a Usage counts section to Help, with how to turn it off.
+- Give the web app manifest an `id` of `/`, so installed apps keep their identity.
+
+### Changed
+
+- Remove the "Keep your choices" sheet at the end of setup on iPhone and iPad, since the install question now comes first.
+- Show a gear for Settings in the bottom bar, instead of sliders that looked like Filters.
+- Link the privacy notes, in Help and Settings, to their new address on LezWatch.TV.
+- Link Help to the app's code on GitHub, and say "device" instead of "phone" in Help's data notes.
+- `npm run build` now builds the app's assets before rebuilding the Docker images, so a local stack no longer serves old assets.
+
+### Security
+
+- Keep `/api/usage` out of the app's and the host's web server access logs, as with ratings.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added

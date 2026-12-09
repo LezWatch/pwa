@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { requestPersistence, storageStatus } from '../../store';
+import { isInstalled, requestPersistence } from '../../store';
 
 export const INSTALL_DISMISSED_KEY = 'lwtv:install-dismissed';
 
@@ -10,7 +10,7 @@ export const STAR_DESCRIPTIONS: Record<'gold' | 'silver' | 'bronze' | 'anti', st
     anti: 'A show with openly heterosexual creators, many queer characters and plots, made for a queer audience. This is not a good thing.',
 };
 
-function isIosSafari(): boolean {
+export function isIosSafari(): boolean {
     const ua = navigator.userAgent;
     const ios =
         /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints ?? 0) > 1);
@@ -29,20 +29,41 @@ export function dismissInstall(): void {
     try {
         localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
     } catch {
-        // Storage is unavailable; the sheet may show again, which is harmless.
+        // Storage is unavailable; the install screen may show again, which is harmless.
     }
 }
 
-/** Step 1 and 2 of "End of setup". The result of persistence is not shown. */
-export async function finishSetup(): Promise<{ showIosInstall: boolean }> {
+/** True in a browser that has `beforeinstallprompt`, whether or not it has fired yet. */
+export function promptSupported(): boolean {
+    return typeof window !== 'undefined' && 'onbeforeinstallprompt' in window;
+}
+
+/**
+ * Which install screen opens setup, if any. iOS Safari gets the Share steps;
+ * a Chromium browser gets Install (or its menu steps until the prompt fires).
+ * Nothing once setup is done, once installed, after Skip, or in a browser
+ * that can't install, such as Firefox on a computer.
+ */
+export type InstallOffer = 'ios' | 'prompt' | null;
+
+export function installOffer(setupComplete: boolean): InstallOffer {
+    if (setupComplete || isInstalled() || installDismissed()) return null;
+    if (isIosSafari()) return 'ios';
+    return promptSupported() ? 'prompt' : null;
+}
+
+/** The end of setup. The install question comes first now, so only persistence is left. */
+export async function finishSetup(): Promise<void> {
     await requestPersistence();
-    const { installed } = await storageStatus();
-    return { showIosInstall: !installed && isIosSafari() && !installDismissed() };
 }
 
 interface InstallPromptEvent extends Event {
     prompt(): Promise<void>;
+    readonly userChoice?: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
+
+/** What the person did with the browser's install prompt, or 'unavailable' when there was none. */
+export type InstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
 
 // The event can fire before any screen that wants it has mounted, so keep it here.
 let deferred: InstallPromptEvent | null = null;
@@ -60,7 +81,7 @@ if (typeof window !== 'undefined') {
     });
 }
 
-export function useInstallPrompt(): { canInstall: boolean; install(): Promise<void> } {
+export function useInstallPrompt(): { canInstall: boolean; install(): Promise<InstallOutcome> } {
     const [, tick] = useState(0);
     useEffect(() => {
         const l = () => tick((n) => n + 1);
@@ -73,10 +94,11 @@ export function useInstallPrompt(): { canInstall: boolean; install(): Promise<vo
         canInstall: deferred !== null,
         install: async () => {
             const event = deferred;
-            if (!event) return;
+            if (!event) return 'unavailable';
             deferred = null;
             listeners.forEach((l) => l());
             await event.prompt();
+            return (await event.userChoice)?.outcome ?? 'dismissed';
         },
     };
 }

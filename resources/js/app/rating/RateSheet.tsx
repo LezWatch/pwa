@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
     getOrCreateIdentity,
     KeyUnsupportedError,
+    noteFeature,
     RatingsApiError,
     sendRating,
     setRating,
@@ -88,6 +89,7 @@ export function RateSheet({ showId, title, current, onSaved, onUnwatch, onClose 
                 },
             });
             await setRating(showId, value);
+            void noteFeature('rated');
             onSaved(value);
         } catch (e) {
             // Closed or cancelled: the sheet is gone, and nothing was sent.

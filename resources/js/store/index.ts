@@ -29,10 +29,21 @@ export {
     KeyUnsupportedError,
     type Identity,
 } from './identity';
-export { storageStatus, requestPersistence, type StorageStatus } from './status';
+export { storageStatus, requestPersistence, isInstalled, type StorageStatus } from './status';
 export { exportBackup } from './backup';
 export { BackupError, type BackupPlaintext } from './backup-format';
 export { importBackup } from './import';
 export { wipeEverything, onWiped, isDeletePending, whenWipeFinishes } from './wipe';
 export { enroll, sendRating, withdrawRating, deleteServerRatings, RatingsApiError } from './ratings';
 export type { SendOptions } from './ratings';
+export {
+    getUsageCounts,
+    setUsageCounts,
+    noteFeature,
+    noteError,
+    flushUsage,
+    FEATURES,
+    ERROR_KINDS,
+    type Feature,
+    type ErrorKind,
+} from './usage';

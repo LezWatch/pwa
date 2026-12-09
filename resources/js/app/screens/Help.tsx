@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { version } from '../../../../package.json';
+import { noteFeature } from '../../store';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import source from '../content/help.md?raw';
 import { parseSections, type Inline } from '../content/markdown';
@@ -9,7 +11,7 @@ import { BottomNav } from '../results/BottomNav';
  * they are. The link carries nothing from this phone, not even the app version: the version is
  * shown under the button for people to copy in if they want.
  */
-export const FEEDBACK_URL = 'https://lezwatchtv.com/web-apps/';
+export const FEEDBACK_URL = 'https://lezwatchtv.com/web-apps/#feedback';
 
 /** Opens in the browser, never in the app's window, and tells the other site nothing about this page. */
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
@@ -35,6 +37,10 @@ const inline = (part: Inline, i: number) =>
     );
 
 export function Help() {
+    useEffect(() => {
+        void noteFeature('help');
+    }, []);
+
     return (
         <main className="lw-app-settings lw-app-has-nav">
             <header className="lw-app-home__top">

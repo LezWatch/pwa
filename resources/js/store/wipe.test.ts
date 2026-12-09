@@ -1,6 +1,6 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { openDB, unwrap, type IDBPDatabase } from 'idb';
-import { closeDb, STORES, StoreWipedError, __resetForTests } from './db';
+import { closeDb, DB_NAME, DB_VERSION, STORES, StoreWipedError, __resetForTests } from './db';
 import { __resetKeySupportForTests, getIdentity, getOrCreateIdentity } from './identity';
 import { getSettings, saveSettings, defaultSettings } from './settings';
 import { setWatched, setRating, listWatched, listRatings, isWatched, getRating } from './shows';
@@ -134,7 +134,7 @@ test("a write from another tab racing the wipe either lands before the clear or 
 
 test('a write issued on this tab just before the wipe does not land after the clear', async () => {
     await seedAll();
-    const raw: IDBPDatabase = await openDB('lwtv', 1); // holds the old database open after the wipe
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION); // holds the old database open after the wipe
     const write = saveSettings({ region: 'CA' }).then(
         () => 'ok',
         (e: Error) => e.name,
@@ -243,7 +243,7 @@ test('a transaction aborted under a wipe mid-write rejects as StoreWipedError', 
 
 test('a stuck connection: the wipe still resolves, the stores are empty, and the delete finishes later', async () => {
     await seedAll();
-    const raw: IDBPDatabase = await openDB('lwtv', 1); // no blocking handler: never lets go
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION); // no blocking handler: never lets go
 
     await within(wipeEverything(), 1000);
 
@@ -259,7 +259,7 @@ test('a stuck connection: the wipe still resolves, the stores are empty, and the
 
 test('while the delete is pending, reads give the empty state at once and a save waits for the delete', async () => {
     await seedAll();
-    const raw: IDBPDatabase = await openDB('lwtv', 1);
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION);
     await within(wipeEverything(), 1000);
     expect(isDeletePending()).toBe(true);
 
@@ -285,7 +285,7 @@ test('while the delete is pending, reads give the empty state at once and a save
 
 test('wiping again while a delete is pending resolves without doing anything', async () => {
     await seedAll();
-    const raw: IDBPDatabase = await openDB('lwtv', 1);
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION);
     await within(wipeEverything(), 1000);
 
     const del = vi.spyOn(indexedDB, 'deleteDatabase');
@@ -446,7 +446,7 @@ test("a second wipe from an already-wiped tab waits for the holding tab, then le
     await b.index.getSettings();
     const wipedB = vi.fn();
     b.index.onWiped(wipedB);
-    const raw: IDBPDatabase = await openDB('lwtv', 1); // a third tab that never lets go
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION); // a third tab that never lets go
     cleanups.push(() => raw.close());
 
     await within(wipeEverything(), 1000);
@@ -521,7 +521,7 @@ test('whenWipeFinishes resolves at once when no wipe is pending', async () => {
 
 test('whenWipeFinishes waits for a delete another connection blocks, then resolves', async () => {
     await seedAll();
-    const raw: IDBPDatabase = await openDB('lwtv', 1); // never lets go by itself
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION); // never lets go by itself
     await within(wipeEverything(), 1000);
     expect(isDeletePending()).toBe(true);
 

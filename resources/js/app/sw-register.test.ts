@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('./reload', () => ({ reload: vi.fn() }));
+vi.mock('../store', () => ({ noteError: vi.fn(async () => {}) }));
 
 class FakeWorker extends EventTarget {
     state = 'installed';
@@ -28,7 +29,8 @@ async function load() {
     vi.resetModules();
     const mod = await import('./sw-register');
     const { reload } = await import('./reload');
-    return { ...mod, reloadPage: vi.mocked(reload) };
+    const { noteError } = await import('../store');
+    return { ...mod, reloadPage: vi.mocked(reload), noteError: vi.mocked(noteError) };
 }
 
 function install(c: FakeContainer | null) {
@@ -227,4 +229,32 @@ it('becomes ready when an update was already installing at registration', async 
         next.dispatchEvent(new Event('statechange'));
     });
     expect(result.current.ready).toBe(true);
+});
+
+it('a worker that fails to register is counted as a worker error, if the usage counts are on', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    container.register = vi.fn(() => Promise.reject(new Error('SecurityError: nope')));
+    const { registerWorker, noteError } = await load();
+    registerWorker();
+    await vi.waitFor(() => expect(noteError).toHaveBeenCalledWith('worker'));
+    expect(noteError).toHaveBeenCalledTimes(1);
+});
+
+it('a failed update check counts as a worker error online, but not offline', async () => {
+    const { registerWorker, noteError } = await load();
+    registerWorker();
+    await Promise.resolve();
+    await Promise.resolve();
+    container.registration.update = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')));
+    const online = vi.spyOn(navigator, 'onLine', 'get');
+
+    online.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(noteError).not.toHaveBeenCalled();
+
+    online.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await vi.waitFor(() => expect(noteError).toHaveBeenCalledWith('worker'));
+    online.mockRestore();
 });

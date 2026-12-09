@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BackupError, exportBackup } from '../../store';
+import { BackupError, exportBackup, noteFeature } from '../../store';
 import { Alert, Button, Field } from '../design';
 import { useReport } from '../errors';
 import { backupMessage } from '../setup/RestoreSheet';
@@ -36,6 +36,7 @@ export function ExportSheet({ onClose, onSaved }: { onClose(): void; onSaved(): 
         try {
             const { blob, filename } = await exportBackup(passphrase);
             saveFile(blob, filename);
+            void noteFeature('backup');
             onSaved();
         } catch (e) {
             setBusy(false);

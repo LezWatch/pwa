@@ -61,6 +61,27 @@ class PublicCookiesTest extends TestCase
         ));
     }
 
+    /** The anonymous usage counts (#171): POST only, with the body each one expects. */
+    public static function usageUrls(): array
+    {
+        return [
+            'usage' => ['/api/usage', ['version' => '0.5.1', 'installed' => true, 'features' => ['rated']]],
+            'usage errors' => ['/api/usage/errors', ['version' => '0.5.1', 'kinds' => ['store']]],
+        ];
+    }
+
+    #[DataProvider('usageUrls')]
+    public function test_usage_counts_set_no_cookies(string $url, array $body): void
+    {
+        $this->get('/secret-door/login')->assertOk();
+
+        $counted = $this->postJson($url, $body)->assertNoContent();
+        $refused = $this->postJson($url, ['nope' => true])->assertStatus(422);
+
+        $this->assertSame([], $counted->headers->getCookies());
+        $this->assertSame([], $refused->headers->getCookies());
+    }
+
     public function test_service_worker_sets_no_cookies(): void
     {
         // A throwaway public folder with a build, so the real public/build is never touched.

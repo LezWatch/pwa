@@ -53,7 +53,9 @@ Local site. It is for local use only.
 | Command | Runs | Use it to |
 | --- | --- | --- |
 | `npm run installer` | `npm install && composer install` | Install Node and PHP dependencies. |
-| `npm run build` | `docker compose up -d --build` | Rebuild the images and start the stack. |
+| `npm run build` | `build:assets`, then `build:docker` | Build the app's assets, then rebuild the images and start the stack. |
+| `npm run build:assets` | `vite build` | Build the app's assets into `public/build` on the host. |
+| `npm run build:docker` | `docker compose up -d --build` | Rebuild the images and start the stack, without building assets. |
 | `npm run start` | `docker compose up -d` | Start the stack without rebuilding. |
 | `npm run stop` | `docker compose down` | Stop the stack and remove its containers. |
 
@@ -86,9 +88,12 @@ database is behind the code" and names the migrations that haven't run.
 The app itself is React and TypeScript, built by Vite from `resources/js/app/`.
 `/` serves its shell page, which loads `public/build`. The images build those
 files in a Node stage, but the override mounts your checkout over them, and
-`public/build` is git-ignored. So locally, run `npm run build:assets` on the host
-(Node 26) before the first `npm run build`, and again after changing anything in
-`resources/js/`. If you skip it, `/`, `@vite` and `/sw.js` fail because
+`public/build` is git-ignored. So locally the assets come from the host
+(Node 26): `npm run build` builds them first, then rebuilds the images. After
+changing anything in `resources/js/`, run `npm run build:assets` (or the whole
+`npm run build`) again. Rebuilding the images alone (`npm run build:docker`)
+doesn't change what the browser gets, because the mount hides the image's build.
+If `public/build` was never built, `/`, `@vite` and `/sw.js` fail because
 `public/build/manifest.json` is missing. Only the server path (`-f compose.yaml`)
 gets the image's build with no host step.
 

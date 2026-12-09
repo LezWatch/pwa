@@ -2,7 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { saveSettings, StoreWipedError } from '../store';
+import { saveSettings, setUsageCounts, StoreWipedError } from '../store';
+import { CatalogueError } from './data';
 import { __resetForTests, closeDb } from '../store/db';
 import { App } from './App';
 import { reload } from './reload';
@@ -215,4 +216,48 @@ it.each(['/setup/2', '/setup/3', '/setup/5'])('a cold %s with no region shows st
     await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
     expect(await screen.findByText('step 2')).toBeTruthy();
     expect(location.pathname).toBe('/setup/2');
+});
+
+it('with usage counts on, a reported error sends its kind and never its message', async () => {
+    const posts: Array<{ route: string; body: string }> = [];
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(async (route: string, init: RequestInit) => {
+            posts.push({ route, body: String(init.body) });
+            return new Response(null, { status: 204 });
+        }),
+    );
+    try {
+        await setUsageCounts(true);
+        render(<App />);
+        await screen.findByText('step 1');
+        // The store was read: this week's ping goes.
+        await vi.waitFor(() => expect(posts.map((p) => p.route)).toEqual(['/api/usage']));
+
+        failure.error = new CatalogueError('Could not load /api/shows (status 500), secret detail.');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await screen.findByRole('button', { name: 'Try again' });
+
+        await vi.waitFor(() => expect(posts.map((p) => p.route)).toEqual(['/api/usage', '/api/usage/errors']));
+        expect(JSON.parse(posts[1].body)).toEqual({ version: expect.any(String), kinds: ['catalogue'] });
+        expect(posts.map((p) => p.body).join()).not.toMatch(/secret|status|api\/shows/);
+    } finally {
+        vi.unstubAllGlobals();
+    }
+});
+
+it('with usage counts off, opening the app and an error send nothing', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+        render(<App />);
+        await screen.findByText('step 1');
+        failure.error = new Error('boom');
+        await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+        await screen.findByRole('button', { name: 'Try again' });
+        await new Promise((r) => setTimeout(r, 20));
+        expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });
