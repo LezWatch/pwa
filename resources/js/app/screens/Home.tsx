@@ -9,7 +9,8 @@ import { ChipRow } from '../results/ChipRow';
 import { FilterSheet, type SheetPage, type TermPage } from '../results/FilterSheet';
 import { filterShows, regionKnown } from '../results/filter';
 import { FilterSummary } from '../results/FilterSummary';
-import { showMark, useMarks } from '../results/marks';
+import { HidingLine } from '../results/HidingLine';
+import { NO_MARKS, showMark, useMarks } from '../results/marks';
 import { cardText, chips, countLabel, filterSummary, headerLine } from '../results/labels';
 import { NothingMatches } from '../results/NothingMatches';
 import { ShowCard } from '../results/ShowCard';
@@ -18,7 +19,6 @@ import { navigate } from '../router';
 import { useInstallPrompt } from '../setup/finish';
 import { useUpdateReady } from '../sw-register';
 import type { Availability, Catalogue } from '../types';
-import { Switch } from '../ui/Switch';
 
 /** Cards rendered at first, and added by each "Show more". */
 const PAGE = 40;
@@ -331,14 +331,20 @@ export function Home({ settings: initial }: { settings: Settings }) {
         else void save(saveSettings(s.patch), focusCount);
     };
 
+    // Hiding watched or rated shows needs this device's lists first, or they'd flash by.
+    const marksPending = marks === null && (settings.hideWatched || settings.hideLowRated);
+    const filterMarks = marks ?? NO_MARKS;
     const results = useMemo(
-        () => (data ? filterShows(data.catalogue, data.availability, settings) : []),
-        [data, settings],
+        () => (data ? filterShows(data.catalogue, data.availability, settings, filterMarks) : []),
+        [data, settings, filterMarks],
     );
     const known = data ? regionKnown(data.availability, settings) : false;
     const empty = useMemo(
-        () => (data && known && results.length === 0 ? nothingMatches(data.catalogue, data.availability, settings) : null),
-        [data, known, results, settings],
+        () =>
+            data && known && !marksPending && results.length === 0
+                ? nothingMatches(data.catalogue, data.availability, settings, filterMarks)
+                : null,
+        [data, known, marksPending, results, settings, filterMarks],
     );
 
     return (
@@ -373,18 +379,14 @@ export function Home({ settings: initial }: { settings: Settings }) {
                             onRemove={(patch) => void save(saveSettings(patch), focusCount)}
                         />
                         <FilterSummary summary={filterSummary(data.catalogue, settings)} />
-                        <Switch
-                            label="Hide shows where a queer character dies"
-                            checked={settings.hideQueerDeath}
-                            onChange={(v) => void save(saveSettings({ hideQueerDeath: v }))}
-                        />
+                        <HidingLine settings={settings} onChange={(patch) => void save(saveSettings(patch))} />
 
                         {!known ? (
                             <section className="lw-app-home__choose">
                                 <p>Choose your country to see shows.</p>
                                 <Button onClick={() => navigate({ name: 'setup', step: 1 })}>Choose your country</Button>
                             </section>
-                        ) : (
+                        ) : marksPending ? null : (
                             <>
                                 {/* One live region for the list and B3, so emptying or refilling is announced. */}
                                 <p className="lw-app-home__count" aria-live="polite" tabIndex={-1} ref={count}>
@@ -434,6 +436,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
                     catalogue={data.catalogue}
                     availability={data.availability}
                     settings={settings}
+                    marks={filterMarks}
                     page={sheetPage}
                     onApply={onApply}
                     onClose={() => {

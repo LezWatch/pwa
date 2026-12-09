@@ -198,21 +198,19 @@ it('on Shows, Settings goes to /settings', async () => {
 });
 
 it('shows only the summary lines that have something in them', () => {
-    const { rerender } = render(<FilterSummary summary={{ genres: [], include: ['A', 'B'], hiding: [] }} />);
+    const { rerender } = render(<FilterSummary summary={{ genres: [], include: ['A', 'B'] }} />);
     const box = screen.getByRole('region', { name: 'Filter summary' });
     expect(box.textContent).toBe('Has at least one of: A, B');
-    rerender(<FilterSummary summary={{ genres: [], include: [], hiding: ['C'] }} />);
-    expect(box.textContent).toBe('Hiding: C');
-    rerender(<FilterSummary summary={{ genres: ['Comedy'], include: [], hiding: [] }} />);
+    rerender(<FilterSummary summary={{ genres: ['Comedy'], include: [] }} />);
     expect(box.textContent).toBe('Genre is one of: Comedy');
-    rerender(<FilterSummary summary={{ genres: [], include: [], hiding: [] }} />);
+    rerender(<FilterSummary summary={{ genres: [], include: [] }} />);
     expect(screen.queryByRole('region')).toBeNull();
 });
 
 it('puts the genre line first, each line on its own', () => {
-    render(<FilterSummary summary={{ genres: ['Comedy', 'Drama'], include: ['A'], hiding: ['C'] }} />);
+    render(<FilterSummary summary={{ genres: ['Comedy', 'Drama'], include: ['A'] }} />);
     const lines = screen.getByRole('region', { name: 'Filter summary' }).querySelectorAll('p');
-    expect([...lines].map((p) => p.textContent)).toEqual(['Genre is one of: Comedy, Drama', 'Has at least one of: A', 'Hiding: C']);
+    expect([...lines].map((p) => p.textContent)).toEqual(['Genre is one of: Comedy, Drama', 'Has at least one of: A']);
     expect(lines[0].querySelector('strong')?.textContent).toBe('Genre is one of:');
 });
 

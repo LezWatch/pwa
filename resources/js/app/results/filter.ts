@@ -1,5 +1,6 @@
-import type { Settings } from '../../store';
+import type { Settings, SortOrder } from '../../store';
 import type { Availability, Catalogue, OfferType, Show, Term } from '../types';
+import { NO_MARKS, type Marks } from './marks';
 
 export interface Result {
     show: Show;
@@ -67,12 +68,17 @@ function passesTerms(has: number[], chosen: Record<number, 'include' | 'exclude'
     return !has.some((t) => excluded.includes(t));
 }
 
-/** Every filter except streaming. Tropes and genres are checked apart, and a show must pass both. */
-export function passesFilters(show: Show, s: Settings, c: Catalogue): boolean {
+/**
+ * Every filter except streaming. Tropes and genres are checked apart, and a show must pass both.
+ * Watched and rated come from this device's own lists, so these filters never leave the phone.
+ */
+export function passesFilters(show: Show, s: Settings, c: Catalogue, marks: Marks = NO_MARKS): boolean {
     if (!passesTerms(show.tropes, s.tropes, c.terms.tropes)) return false;
     if (!passesTerms(show.genres, s.genres, c.terms.genres)) return false;
 
     if (s.hideQueerDeath && show.queer_death) return false;
+    if (s.hideWatched && marks.watched.has(show.id)) return false;
+    if (s.hideLowRated && marks.lowRated.has(show.id)) return false;
 
     const hiddenTriggers: Record<Settings['triggers'], readonly string[]> = {
         'show-all': [],
@@ -89,12 +95,19 @@ export function passesFilters(show: Show, s: Settings, c: Catalogue): boolean {
 }
 
 /**
- * With `onAirFirst`, every on-air show comes before every show that isn't. Inside each group, and
- * always with it off: highest LezWatch score first, no score last, then title, then id.
+ * Best match: highest LezWatch score first, no score last, then title, then id.
+ * 'on-air' puts every on-air show before every show that isn't, then best match inside each group.
+ * 'newest' and 'oldest' go by `year_start`, with no year last whichever way, then best match.
  */
-export function compareShows(x: Show, y: Show, onAirFirst: boolean): number {
+export function compareShows(x: Show, y: Show, sort: SortOrder): number {
     // On-air first only splits shows on opposite sides; a match falls through to the usual order.
-    if (onAirFirst && x.on_air !== y.on_air) return x.on_air ? -1 : 1;
+    if (sort === 'on-air' && x.on_air !== y.on_air) return x.on_air ? -1 : 1;
+
+    if ((sort === 'newest' || sort === 'oldest') && x.year_start !== y.year_start) {
+        if (x.year_start === null) return 1;
+        if (y.year_start === null) return -1;
+        return sort === 'newest' ? y.year_start - x.year_start : x.year_start - y.year_start;
+    }
 
     if (x.lwtv_score !== y.lwtv_score) {
         if (x.lwtv_score === null) return 1;
@@ -104,11 +117,12 @@ export function compareShows(x: Show, y: Show, onAirFirst: boolean): number {
     return byName.compare(x.title, y.title) || x.id - y.id;
 }
 
-export function filterShows(c: Catalogue, a: Availability, s: Settings): Result[] {
+/** `marks` is this device's watched and rated lists. Without them, nothing is hidden for them. */
+export function filterShows(c: Catalogue, a: Availability, s: Settings, marks: Marks = NO_MARKS): Result[] {
     const results: Result[] = [];
     for (const show of c.shows) {
         const services = showServices(show, a, s);
-        if (services.length > 0 && passesFilters(show, s, c)) results.push({ show, services });
+        if (services.length > 0 && passesFilters(show, s, c, marks)) results.push({ show, services });
     }
-    return results.sort((x, y) => compareShows(x.show, y.show, s.onAirFirst));
+    return results.sort((x, y) => compareShows(x.show, y.show, s.sort));
 }

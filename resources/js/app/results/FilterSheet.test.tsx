@@ -7,7 +7,9 @@ import availabilityFixture from '../../../../tests/Fixtures/app/availability.jso
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue } from '../types';
+import { filterShows } from './filter';
 import { FilterSheet, type FilterSheetProps, type SheetPage } from './FilterSheet';
+import { NO_MARKS, type Marks } from './marks';
 
 afterEach(cleanup);
 
@@ -39,13 +41,22 @@ function Sheet({ onPage, onBack, ...props }: Props) {
     );
 }
 
-function setup(settings: Settings = base, onApply: (d: Settings) => Promise<void> = async () => {}) {
+function setup(settings: Settings = base, onApply: (d: Settings) => Promise<void> = async () => {}, marks: Marks = NO_MARKS) {
     const apply = vi.fn(onApply);
     const close = vi.fn();
     const page = vi.fn();
     const back = vi.fn();
     render(
-        <Sheet catalogue={catalogue} availability={availability} settings={settings} onApply={apply} onClose={close} onPage={page} onBack={back} />,
+        <Sheet
+            catalogue={catalogue}
+            availability={availability}
+            settings={settings}
+            marks={marks}
+            onApply={apply}
+            onClose={close}
+            onPage={page}
+            onBack={back}
+        />,
     );
     return { apply, close, page, back };
 }
@@ -137,7 +148,7 @@ it('saves the Black-star switch off when the catalogue has no Black-star shows',
     const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
     const apply = vi.fn(async () => {});
     render(
-        <Sheet catalogue={none} availability={availability} settings={{ ...base, showAnti: true }} onApply={apply} onClose={() => {}} />,
+        <Sheet catalogue={none} availability={availability} marks={NO_MARKS} settings={{ ...base, showAnti: true }} onApply={apply} onClose={() => {}} />,
     );
     await userEvent.click(applyBtn());
     expect(apply).toHaveBeenCalledWith({ ...base, showAnti: false });
@@ -164,7 +175,7 @@ it('describes the Black-star switch only when none exist', () => {
     expect(screen.queryByText('None right now')).toBeNull();
     cleanup();
     const none = { ...catalogue, shows: catalogue.shows.filter((s) => s.star !== 'anti') };
-    render(<Sheet catalogue={none} availability={availability} settings={base} onApply={async () => {}} onClose={() => {}} />);
+    render(<Sheet catalogue={none} availability={availability} marks={NO_MARKS} settings={base} onApply={async () => {}} onClose={() => {}} />);
     expect(screen.getByText('None right now')).toBeTruthy();
 });
 
@@ -271,28 +282,77 @@ it('groups the Stars controls under their heading', () => {
     expect(within(stars).getByRole('button', { name: /Gold/ })).toBeTruthy();
 });
 
-it('groups the on-air switch under List order, on by default', () => {
-    setup();
-    const order = screen.getByRole('group', { name: 'List order' });
-    const sw = within(order).getByRole('switch', { name: 'Show on-air first' });
-    expect(sw.getAttribute('aria-checked')).toBe('true');
+describe('list order', () => {
+    const labels = ['Best match', 'Best match, on air first', 'Newest show first', 'Oldest show first'];
+
+    it('lists the four orders under List order, with on air first picked by default', () => {
+        setup();
+        const order = screen.getByRole('group', { name: 'List order' });
+        expect(within(order).getAllByRole('radio').map((r) => r.getAttribute('aria-label') ?? r.closest('label')!.textContent)).toEqual(labels);
+        expect(radio('Best match, on air first').checked).toBe(true);
+    });
+
+    it.each([
+        ['Best match', 'best'],
+        ['Newest show first', 'newest'],
+        ['Oldest show first', 'oldest'],
+    ] as const)('applies %s', async (label, sort) => {
+        const { apply } = setup();
+        await userEvent.click(radio(label));
+        expect(radio(label).checked).toBe(true);
+        await userEvent.click(applyBtn());
+        expect(apply).toHaveBeenCalledWith(expect.objectContaining({ sort }));
+    });
+
+    it('says shows with no year come last only for the year orders', async () => {
+        setup();
+        expect(screen.queryByText('Shows with no year come last.')).toBeNull();
+        await userEvent.click(radio('Newest show first'));
+        expect(screen.getByText('Shows with no year come last.')).toBeTruthy();
+        await userEvent.click(radio('Oldest show first'));
+        expect(screen.getByText('Shows with no year come last.')).toBeTruthy();
+        await userEvent.click(radio('Best match'));
+        expect(screen.queryByText('Shows with no year come last.')).toBeNull();
+    });
+
+    it('Reset puts it back to on air first', async () => {
+        setup({ ...base, sort: 'oldest' });
+        expect(radio('Oldest show first').checked).toBe(true);
+        await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
+        expect(radio('Best match, on air first').checked).toBe(true);
+    });
 });
 
-it('applies the on-air switch off', async () => {
-    const { apply } = setup();
-    const sw = screen.getByRole('switch', { name: 'Show on-air first' });
-    await userEvent.click(sw);
-    expect(sw.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(applyBtn());
-    expect(apply).toHaveBeenCalledWith(expect.objectContaining({ onAirFirst: false }));
-});
+describe('hide switches', () => {
+    const names = ["Hide shows I've watched", /^Hide shows I rated Meh or lower/, /queer character dies/];
 
-it('Reset turns the on-air switch back on', async () => {
-    setup({ ...base, onAirFirst: false });
-    const sw = screen.getByRole('switch', { name: 'Show on-air first' });
-    expect(sw.getAttribute('aria-checked')).toBe('false');
-    await userEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(sw.getAttribute('aria-checked')).toBe('true');
+    it('groups the three under Hide: watched, rated Meh or lower, then death', () => {
+        setup();
+        const hide = screen.getByRole('group', { name: 'Hide' });
+        const switches = within(hide).getAllByRole('switch');
+        expect(switches).toHaveLength(3);
+        names.forEach((n, i) => expect(switches[i]).toBe(within(hide).getByRole('switch', { name: n })));
+        expect(switches.map((s) => s.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true']);
+        expect(within(switches[1]).getByText('Hate, Dislike or Meh')).toBeTruthy();
+    });
+
+    it('applies both new switches on', async () => {
+        const { apply } = setup();
+        await userEvent.click(screen.getByRole('switch', { name: names[0] }));
+        await userEvent.click(screen.getByRole('switch', { name: names[1] }));
+        await userEvent.click(applyBtn());
+        expect(apply).toHaveBeenCalledWith(expect.objectContaining({ hideWatched: true, hideLowRated: true }));
+    });
+
+    it("counts with this device's lists, so hiding watched shows lowers the count", async () => {
+        const all = filterShows(catalogue, availability, base);
+        const watched = all.slice(0, 2).map((r) => r.show.id);
+        const marks: Marks = { watched: new Set(watched), rated: new Set(), lowRated: new Set() };
+        setup(base, undefined, marks);
+        expect(applyBtn().textContent).toBe(`Show ${all.length} Shows`);
+        await userEvent.click(screen.getByRole('switch', { name: names[0] }));
+        expect(applyBtn().textContent).toBe(`Show ${all.length - 2} Shows`);
+    });
 });
 
 describe('main page', () => {
@@ -303,7 +363,7 @@ describe('main page', () => {
             genresBtn(),
             tropesBtn(),
             screen.getByRole('group', { name: 'List order' }),
-            screen.getByRole('switch', { name: /queer character dies/ }),
+            screen.getByRole('group', { name: 'Hide' }),
             screen.getByRole('group', { name: 'Trigger warnings' }),
             screen.getByRole('group', { name: 'Stars' }),
         ];

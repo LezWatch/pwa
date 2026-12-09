@@ -1,4 +1,4 @@
-import type { Settings } from '../../store';
+import type { Settings, SortOrder } from '../../store';
 import type { Availability, Catalogue, Star, Term } from '../types';
 import { byName, orderServices, type Result } from './filter';
 
@@ -70,28 +70,46 @@ function picked(c: Catalogue, s: Settings, kind: TermKind, choice: 'include' | '
         .sort((x, y) => byName.compare(x.name, y.name));
 }
 
-const TRIGGER_HIDING: Partial<Record<Settings['triggers'], string>> = {
-    'hide-high': 'High warnings',
-    'hide-med-high': 'Medium and High warnings',
-    'hide-any': 'Any warning',
-};
-
 export interface FilterSummary {
     /** Shows need at least one of these genres. */
     genres: string[];
     /** Shows need at least one of these tropes. */
     include: string[];
-    /** What the list leaves out. */
-    hiding: string[];
 }
 
+/**
+ * What a show needs to have. What the list leaves out is on the chips (excluded terms, the
+ * trigger level) and the Hiding line (the three hide switches), so it isn't repeated here.
+ */
 export function filterSummary(c: Catalogue, s: Settings): FilterSummary {
-    const names = (kind: TermKind, choice: 'include' | 'exclude') => picked(c, s, kind, choice).map((t) => t.name);
-    const hiding = [...names('genres', 'exclude'), ...names('tropes', 'exclude')];
-    if (s.hideQueerDeath) hiding.push('Queer character deaths');
-    const trigger = TRIGGER_HIDING[s.triggers];
-    if (trigger) hiding.push(trigger);
-    return { genres: names('genres', 'include'), include: names('tropes', 'include'), hiding };
+    const names = (kind: TermKind) => picked(c, s, kind, 'include').map((t) => t.name);
+    return { genres: names('genres'), include: names('tropes') };
+}
+
+/** The three hide switches, in the order the Hiding line and the sheet show them. */
+export const HIDE_SWITCHES: ReadonlyArray<{
+    key: 'hideWatched' | 'hideLowRated' | 'hideQueerDeath';
+    label: string;
+    description?: string;
+    /** How the Hiding line names it, lowercase. */
+    hiding: string;
+}> = [
+    { key: 'hideWatched', label: "Hide shows I've watched", hiding: "shows I've watched" },
+    {
+        key: 'hideLowRated',
+        label: 'Hide shows I rated Meh or lower',
+        description: 'Hate, Dislike or Meh',
+        hiding: 'shows I rated Meh or lower',
+    },
+    { key: 'hideQueerDeath', label: 'Hide shows where a queer character dies', hiding: 'queer character deaths' },
+];
+
+/** After "Hiding:": "Nothing", or what the switches hide, like "Shows I've watched, queer character deaths". */
+export function hidingText(s: Settings): string {
+    const on = HIDE_SWITCHES.filter((h) => s[h.key]).map((h) => h.hiding);
+    if (on.length === 0) return 'Nothing';
+    const text = on.join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function chips(c: Catalogue, s: Settings): Chip[] {
@@ -213,3 +231,13 @@ export const TRIGGER_HELP: Record<Settings['triggers'], string> = {
     'hide-med-high': 'Hiding shows with Medium or High warnings. Unrated shows always appear.',
     'hide-any': 'Hiding shows with any warning. Unrated shows always appear.',
 };
+
+/** The sheet's List order choices, in the order they're listed. */
+export const SORT_CHOICES: ReadonlyArray<{ value: SortOrder; label: string }> = [
+    { value: 'best', label: 'Best match' },
+    { value: 'on-air', label: 'Best match, on air first' },
+    { value: 'newest', label: 'Newest show first' },
+    { value: 'oldest', label: 'Oldest show first' },
+];
+
+export const SORT_YEAR_HELP = 'Shows with no year come last.';

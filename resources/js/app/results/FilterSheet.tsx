@@ -3,12 +3,22 @@ import { defaultSettings, type Settings } from '../../store';
 import { Button } from '../design';
 import { cleanTerms, hasAntiShows } from '../setup/logic';
 import type { Availability, Catalogue } from '../types';
+import { ChoiceCard } from '../ui/ChoiceCard';
 import { Switch } from '../ui/Switch';
 import { TermList, type TermChoices } from '../ui/TermList';
 import { useSheet } from '../ui/useSheet';
 import { filterShows } from './filter';
 import { BackIcon, ChevronIcon } from './icons';
-import { applyLabel, termSummary, TRIGGER_HELP, TRIGGER_SEGMENTS } from './labels';
+import {
+    applyLabel,
+    HIDE_SWITCHES,
+    SORT_CHOICES,
+    SORT_YEAR_HELP,
+    termSummary,
+    TRIGGER_HELP,
+    TRIGGER_SEGMENTS,
+} from './labels';
+import type { Marks } from './marks';
 
 /** The sheet's main page, or one of its two term sub-pages. */
 export type SheetPage = 'main' | TermPage;
@@ -18,6 +28,8 @@ export interface FilterSheetProps {
     catalogue: Catalogue;
     availability: Availability;
     settings: Settings;
+    /** This device's watched and rated lists, for the count. Never sent anywhere. */
+    marks: Marks;
     /** Which page is showing. Home owns it, since each sub-page has its own history entry. */
     page: SheetPage;
     /** Home saves the draft, then closes. If it rejects, the person can try again. */
@@ -46,6 +58,7 @@ export function FilterSheet({
     catalogue,
     availability,
     settings,
+    marks,
     page,
     onApply,
     onClose,
@@ -74,7 +87,7 @@ export function FilterSheet({
     const { grip } = useSheet(panel, heading, onClose, page === 'main' ? onClose : onBack);
 
     const hasAnti = useMemo(() => hasAntiShows(catalogue), [catalogue]);
-    const count = useMemo(() => filterShows(catalogue, availability, draft).length, [catalogue, availability, draft]);
+    const count = useMemo(() => filterShows(catalogue, availability, draft, marks).length, [catalogue, availability, draft, marks]);
     const noTier = draft.starsOnly && draft.starTiers.length === 0;
 
     // Before paint: the main page comes back where it was, not at the top first.
@@ -166,18 +179,37 @@ export function FilterSheet({
                     })}
                 </div>
 
-                <div className="lw-app-filters__group" role="group" aria-labelledby="filters-order">
-                    <h3 className="lw-app-filters__legend" id="filters-order">
-                        List order
-                    </h3>
-                    <Switch label="Show on-air first" checked={draft.onAirFirst} onChange={(v) => patch({ onAirFirst: v })} />
-                </div>
+                <fieldset className="lw-app-filters__group lw-app-filters__choices">
+                    <legend className="lw-app-filters__legend">List order</legend>
+                    {SORT_CHOICES.map((o) => (
+                        <ChoiceCard
+                            key={o.value}
+                            type="radio"
+                            name="sheet-sort"
+                            label={o.label}
+                            checked={draft.sort === o.value}
+                            onChange={() => patch({ sort: o.value })}
+                        />
+                    ))}
+                    {draft.sort === 'newest' || draft.sort === 'oldest' ? (
+                        <p className="lw-app-filters__help">{SORT_YEAR_HELP}</p>
+                    ) : null}
+                </fieldset>
 
-                <Switch
-                    label="Hide shows where a queer character dies"
-                    checked={draft.hideQueerDeath}
-                    onChange={(v) => patch({ hideQueerDeath: v })}
-                />
+                <div className="lw-app-filters__group" role="group" aria-labelledby="filters-hide">
+                    <h3 className="lw-app-filters__legend" id="filters-hide">
+                        Hide
+                    </h3>
+                    {HIDE_SWITCHES.map((h) => (
+                        <Switch
+                            key={h.key}
+                            label={h.label}
+                            description={h.description}
+                            checked={draft[h.key]}
+                            onChange={(v) => patch({ [h.key]: v })}
+                        />
+                    ))}
+                </div>
 
                 <fieldset className="lw-app-filters__group">
                     <legend className="lw-app-filters__legend">Trigger warnings</legend>

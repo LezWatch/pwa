@@ -21,7 +21,9 @@ const settings: BackupPlaintext['settings'] = {
     starsOnly: true,
     starTiers: ['gold'],
     showAnti: true,
-    onAirFirst: false,
+    hideWatched: true,
+    hideLowRated: true,
+    sort: 'newest',
 };
 
 async function keyFixture(): Promise<NonNullable<BackupPlaintext['identity']>> {
@@ -149,14 +151,33 @@ test('onto a device with no key, replaces everything', async () => {
     expect(id?.createdAt).toBe(777);
 });
 
-test('carries onAirFirst off, and a backup from before it restores with it on', async () => {
+test('carries the sort order and the hide switches', async () => {
     await importBackup(await fileOf(base()), PASS);
-    expect((await getSettings()).onAirFirst).toBe(false);
+    expect(await getSettings()).toMatchObject({ sort: 'newest', hideWatched: true, hideLowRated: true });
+});
 
+/** A backup as 0.4.0 wrote it: onAirFirst (if given), and no sort or hide switches. */
+function backup040(onAirFirst?: boolean) {
     const old = base();
-    delete (old.settings as Partial<BackupPlaintext['settings']>).onAirFirst;
-    await importBackup(await fileOf(old), PASS);
-    expect(await getSettings()).toEqual({ ...settings, onAirFirst: true });
+    const s = old.settings as Partial<BackupPlaintext['settings']> & { onAirFirst?: boolean };
+    delete s.sort;
+    delete s.hideWatched;
+    delete s.hideLowRated;
+    if (onAirFirst !== undefined) s.onAirFirst = onAirFirst;
+    return old;
+}
+const restored040 = { ...settings, hideWatched: false, hideLowRated: false };
+
+test('an older backup restores as its old order: onAirFirst on is on air first, off is best match', async () => {
+    await importBackup(await fileOf(backup040(true)), PASS);
+    expect(await getSettings()).toEqual({ ...restored040, sort: 'on-air' });
+    await importBackup(await fileOf(backup040(false)), PASS);
+    expect(await getSettings()).toEqual({ ...restored040, sort: 'best' });
+});
+
+test('a backup from before onAirFirst restores as on air first', async () => {
+    await importBackup(await fileOf(backup040()), PASS);
+    expect(await getSettings()).toEqual({ ...restored040, sort: 'on-air' });
 });
 
 test('a backup made before genres existed still imports, with none chosen', async () => {
