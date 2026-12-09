@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthController;
 use App\Http\Controllers\Admin\SyncController;
+use App\Http\Controllers\Admin\UsageController;
 use App\Http\Middleware\RequireAdmin;
 use Illuminate\Support\Facades\Route;
 
@@ -19,5 +20,6 @@ Route::name('admin.')->group(function () {
         Route::post('sync', [SyncController::class, 'sync'])->name('sync');
         Route::post('force', [SyncController::class, 'force'])->name('force');
         Route::post('clear', [SyncController::class, 'clear'])->name('clear');
+        Route::get('usage', [UsageController::class, 'index'])->name('usage');
     });
 });
