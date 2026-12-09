@@ -363,18 +363,17 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    addresses in it.
    Paths with a `%` or a `#`, or under `/index.php/`, aren't logged either.
 
-   d. **Optional: stop the host nginx logging the ratings and usage paths.** The host
-   nginx access log still records the real address, the path and the time of every vote
-   (see [the privacy notes](../privacy/ratings.md#the-host-nginx)), and of every
-   anonymous usage ping and error count (see [the usage notes](../privacy/usage.md#the-host-nginx)).
-   Leaving it on was Mika's call on 2026-12-04 ("not yet"), so this step is for when
-   that changes. It is the only change that closes the gap. A vote's `signed_at` is
-   kept to the second and is always within 10 minutes of when it was sent, so the log
-   and the database can be lined up by time (#132). A usage line says only that an
-   address sent a ping or an error count that week, as its `/api/shows` lines already
-   show it used the app; the body, with the flags and kinds, is never logged.
+   d. **Stop the host nginx logging the ratings and usage paths.** Live on
+   pwa.lezwatchtv.com since 2026-12-09, with `enroll`, `ratings` and `usage` in the map
+   (see [the ratings notes](../privacy/ratings.md#the-web-host) and
+   [the usage notes](../privacy/usage.md#the-web-host)). Do this on any new host, and
+   check it after changing the site's nginx file. Without it, the host's access log
+   records the real address, the path and the time of every vote, usage ping and error
+   count. A vote's `signed_at` is kept to the second and is always within 10 minutes
+   of when it was sent, so that log and the database could be lined up by time (#132).
+   The request body, with the vote, the key, the flags and the kinds, is never logged.
 
-   If the map below is already live without `usage` (it was added in 0.5.1, #171),
+   On a host where the map is live without `usage` (it was added in 0.5.1, #171),
    replace its first line with the one here and reload.
 
    First see where the site logs today, and in which format:
@@ -434,7 +433,7 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    log is separate and can still name a path if the app is down. Lines already in
    the log, and its rotated copies, stay until logrotate ages them out.
 
-   Once this is live, update "The host nginx" in `docs/privacy/ratings.md` and
+   If it's ever turned off, update "The web host" in `docs/privacy/ratings.md` and
    `docs/privacy/usage.md` to say so.
 
 9. **Keep Docker's firewall rules through DreamHost's nightly reset.** Every night at

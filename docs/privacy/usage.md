@@ -90,7 +90,7 @@ Laravel writes nothing per request for the counts. A refused request (a bad body
 
 #### The web host
 
-The nginx on the server and inside the Docker stack do not write an access line for `/api/usage*`. It skips it with the ratings paths, through the map in `docker/nginx/default.conf`, which fails closed the same way (see [the ratings notes](ratings.md#the-apps-nginx)). The request body, with the flags and kinds, is never logged by anything.
+The nginx on the server and inside the Docker stack do not write an access line for `/api/usage*`. It skips it with the ratings paths, through the map in `docker/nginx/default.conf`, which fails closed the same way (see [the ratings notes](ratings.md#the-app)). The request body, with the flags and kinds, is never logged by anything.
 
 #### Rate-limit counters
 
