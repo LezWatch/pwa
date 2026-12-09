@@ -17,8 +17,9 @@ import { faceOf } from '../rating/faces';
 import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
-import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon } from '../results/icons';
+import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, WatchedIcon } from '../results/icons';
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
+import { markLabel } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
 import { backToList } from '../router';
 
@@ -137,6 +138,9 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         e.preventDefault();
         backToList();
     };
+    // From this screen's own state, so it follows Mark as watched and the rate sheet at once.
+    const mark = markLabel(watched === true, rating !== null);
+
     const backLink = (className: string, children: ReactNode) => (
         <a href="/" className={className} onClick={back} aria-label="Back to your shows">
             {children}
@@ -172,7 +176,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                         <div className="lw-app-show__heading">
                             <h1 className="lw-app-show__title">{state.title}</h1>
                             {/* The icons sit beside the name, outside the heading, so its name stays the title. */}
-                            {state.text.star || state.text.weLove || state.text.death ? (
+                            {state.text.star || state.text.weLove || state.text.death || mark ? (
                                 <span className="lw-app-show__marks">
                                     {state.text.star ? (
                                         <StarFillIcon
@@ -184,6 +188,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                     {state.text.death ? (
                                         <SkullIcon className="lw-app-titledeath" label="A queer character dies" />
                                     ) : null}
+                                    {mark ? <WatchedIcon className="lw-app-titlewatched" label={mark} /> : null}
                                 </span>
                             ) : null}
                         </div>

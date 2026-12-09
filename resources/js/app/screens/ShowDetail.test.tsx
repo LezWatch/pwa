@@ -433,3 +433,27 @@ it('has no emoji', async () => {
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
 });
+
+it('puts the green check beside the name once watched, and takes it off when unmarked', async () => {
+    await open();
+    const title = await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await vi.waitFor(() => expect(watchButton().getAttribute('aria-pressed')).toBe('false'));
+    expect(screen.queryByRole('img', { name: /^Watched/ })).toBeNull();
+
+    await userEvent.click(watchButton());
+    const check = await screen.findByRole('img', { name: 'Watched' });
+    expect(title.parentElement?.contains(check)).toBe(true);
+    // Beside the heading, so the heading's name stays the title.
+    expect(title.contains(check)).toBe(false);
+
+    await userEvent.click(watchButton());
+    await vi.waitFor(() => expect(screen.queryByRole('img', { name: /^Watched/ })).toBeNull());
+});
+
+it('names the check "Watched and rated" for a rated show', async () => {
+    await setWatched(90001, true);
+    await setRating(90001, 3);
+    await open();
+    expect(await screen.findByRole('img', { name: 'Watched and rated' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Watched' })).toBeNull();
+});
