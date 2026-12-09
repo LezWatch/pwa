@@ -29,7 +29,7 @@ it('the feedback link opens the LezWatch.TV form in the browser, and says so', (
     render(<Help />);
     const feedback = within(screen.getByRole('region', { name: SECTIONS.at(-1) }));
     const link = feedback.getByRole('link', { name: 'Send feedback (opens in a new tab)' });
-    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/');
+    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/#feedback');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
     expect(feedback.getByText(/your name and email are optional/)).toBeTruthy();
@@ -38,7 +38,8 @@ it('the feedback link opens the LezWatch.TV form in the browser, and says so', (
 it('the feedback link carries nothing from the phone, and the version is shown to copy instead', () => {
     const url = new URL(FEEDBACK_URL);
     expect(url.search).toBe('');
-    expect(url.hash).toBe('');
+    // Only the fixed anchor for the form on that page, never anything from the phone.
+    expect(url.hash).toBe('#feedback');
     render(<Help />);
     const feedback = within(screen.getByRole('region', { name: SECTIONS.at(-1) }));
     expect(feedback.getByText(`App version ${version}`)).toBeTruthy();
@@ -52,11 +53,23 @@ it('the privacy notes link opens in the browser too', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
 });
 
+it('the code link opens the LezWatch/pwa repository in the browser', () => {
+    render(<Help />);
+    const link = screen.getByRole('link', { name: /^LezWatch\/pwa/ });
+    expect(link.getAttribute('href')).toBe('https://github.com/LezWatch/pwa');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+});
+
 it('has the nav with Help current, and Tab reaches the feedback link before the nav', async () => {
     render(<Help />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Help' }).getAttribute('aria-current')).toBe('page');
+    // The page's links in reading order: the code, the privacy notes, then feedback.
     await userEvent.tab();
+    expect(document.activeElement?.getAttribute('href')).toBe('https://github.com/LezWatch/pwa');
+    await userEvent.tab();
+    expect(document.activeElement?.textContent).toContain('The full privacy notes');
     await userEvent.tab();
     expect(document.activeElement?.textContent).toContain('Send feedback');
     await userEvent.tab();
