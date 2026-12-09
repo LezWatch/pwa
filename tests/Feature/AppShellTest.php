@@ -24,6 +24,7 @@ class AppShellTest extends TestCase
             'step 4' => ['/setup/4'],
             'step 5' => ['/setup/5'],
             'settings' => ['/settings'],
+            'help' => ['/help'],
             'show' => ['/show/90001'],
         ];
     }

@@ -41,6 +41,8 @@ it('parses known paths and rejects unknown ones', () => {
     expect(parseRoute('/setup/9')).toBeNull();
     expect(parseRoute('/settings')).toEqual({ name: 'settings' });
     expect(parseRoute('/settings/')).toBeNull();
+    expect(parseRoute('/help')).toEqual({ name: 'help' });
+    expect(parseRoute('/help/')).toBeNull();
     expect(parseRoute('/elsewhere')).toBeNull();
 });
 
@@ -60,6 +62,16 @@ it('navigate with replace swaps the history entry and tells useRoute', () => {
 it('sends settings to setup 1 until setup is complete, and keeps it after', () => {
     expect(resolveRoute({ name: 'settings' }, fresh)).toEqual({ name: 'setup', step: 1 });
     expect(resolveRoute({ name: 'settings' }, done)).toEqual({ name: 'settings' });
+});
+
+it('sends help to setup 1 until setup is complete, and keeps it after', () => {
+    expect(resolveRoute({ name: 'help' }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'help' }, done)).toEqual({ name: 'help' });
+});
+
+it('round-trips the help path', () => {
+    expect(routePath({ name: 'help' })).toBe('/help');
+    expect(parseRoute(routePath({ name: 'help' }))).toEqual({ name: 'help' });
 });
 
 it('round-trips the settings path', () => {
