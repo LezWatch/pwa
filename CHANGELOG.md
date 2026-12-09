@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-09
+
+### Changed
+
+- The app catalogue contract now requires `seasons` and `we_love` on every show, now that LezWatch.TV always sends them. A catalogue missing either one is refused, and the app keeps showing the last good catalogue. It stays on schema 1, and catalogues the app cached before 0.4.1 still read as no season count and not loved.
+
 ## [0.4.1] - 2026-12-07
 
 ### Added
