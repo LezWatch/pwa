@@ -4,7 +4,7 @@
 
 **Address:** `https://pwa.lezwatchtv.com` serves the app, `/api/shows`, `/api/availability` and the staff admin (under a secret path).
 
-**Privacy rule:** the server never receives a user's filters, watched list or ratings choices. Filtering runs on the phone.
+**Privacy rule:** the server never receives a user's filters, watched list or ratings choices; it may receive yes/no flags that a feature was used. Filtering runs on the phone.
 
 **Type:** a roadmap, not an implementation plan. Each item below gets its own spec and plan in `docs/superpowers/` when work starts.
 
