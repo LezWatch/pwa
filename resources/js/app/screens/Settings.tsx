@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
-import type { Settings as SavedSettings } from '../../store';
+import { getUsageCounts, setUsageCounts, type Settings as SavedSettings } from '../../store';
 import { loadAvailability } from '../data';
 import { Alert, Button } from '../design';
+import { useReport } from '../errors';
 import { BottomNav } from '../results/BottomNav';
 import { headerLine } from '../results/labels';
 import { ChevronIcon, DownloadIcon, GlobeIcon, TrashIcon, UploadIcon } from '../results/icons';
@@ -10,6 +11,10 @@ import { navigate } from '../router';
 import { DeleteDialog } from '../settings/DeleteDialog';
 import { ExportSheet } from '../settings/ExportSheet';
 import { RestoreSheet } from '../setup/RestoreSheet';
+import { Switch } from '../ui/Switch';
+
+/** The privacy notes on LezWatch.TV, which cover the usage counts too. */
+export const PRIVACY_URL = 'https://lezwatchtv.com/web-apps/ratings-and-privacy/';
 
 type Open = 'export' | 'import' | 'delete' | null;
 
@@ -17,6 +22,9 @@ export function Settings({ settings }: { settings: SavedSettings }) {
     const [line, setLine] = useState<string | null>(null);
     const [open, setOpen] = useState<Open>(null);
     const [saved, setSaved] = useState(false);
+    // "Send anonymous usage counts": null until the phone has answered, so it never shows the wrong state.
+    const [usage, setUsage] = useState<boolean | null>(null);
+    const report = useReport();
     // Focus goes back to whatever opened a sheet or the dialog.
     const opener = useRef<HTMLElement | null>(null);
 
@@ -31,6 +39,25 @@ export function Settings({ settings }: { settings: SavedSettings }) {
             live = false;
         };
     }, [settings]);
+
+    useEffect(() => {
+        let live = true;
+        getUsageCounts().then(
+            (on) => live && setUsage(on),
+            (e) => live && report(e),
+        );
+        return () => {
+            live = false;
+        };
+    }, [report]);
+
+    const toggleUsage = (on: boolean) => {
+        setUsage(on);
+        setUsageCounts(on).catch((e) => {
+            setUsage(!on);
+            report(e);
+        });
+    };
 
     useEffect(() => {
         if (open !== null || !opener.current) return;
@@ -91,6 +118,26 @@ export function Settings({ settings }: { settings: SavedSettings }) {
                         </Alert>
                     </div>
                 ) : null}
+            </section>
+
+            <section className="lw-app-settings__card" aria-labelledby="usage-title">
+                <h2 id="usage-title" className="lw-app-setup__h2">
+                    Usage counts
+                </h2>
+                <Switch
+                    label="Send anonymous usage counts"
+                    description="Once a week: the app version, whether it's on your Home Screen, and which features you used, never what you chose."
+                    checked={usage === true}
+                    disabled={usage === null}
+                    onChange={toggleUsage}
+                />
+                <p className="lw-app-small">
+                    Off unless you turn it on. It helps us see what to build next, and whether an update broke something.{' '}
+                    <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+                        What's sent
+                        <span className="lw-app-visually-hidden"> (opens in a new tab)</span>
+                    </a>
+                </p>
             </section>
 
             <section className="lw-app-settings__card lw-app-settings__card--danger" aria-labelledby="data-title">

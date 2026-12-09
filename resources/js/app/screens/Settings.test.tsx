@@ -2,14 +2,24 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IDBFactory } from 'fake-indexeddb';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
-import { exportBackup, getIdentity, getOrCreateIdentity, getSettings, saveSettings, type Settings as S } from '../../store';
-import { __resetForTests, closeDb } from '../../store/db';
+import {
+    exportBackup,
+    getIdentity,
+    getOrCreateIdentity,
+    getSettings,
+    getUsageCounts,
+    noteFeature,
+    saveSettings,
+    setUsageCounts,
+    type Settings as S,
+} from '../../store';
+import { __resetForTests, closeDb, getDb } from '../../store/db';
 import { OfflineError } from '../data';
 import { ReportContext } from '../errors';
 import { reload } from '../reload';
-import { Settings } from './Settings';
+import { PRIVACY_URL, Settings } from './Settings';
 
 vi.mock('../reload', () => ({ reload: vi.fn() }));
 const avail = vi.hoisted(() => ({ value: null as unknown }));
@@ -209,4 +219,81 @@ it('Delete my data opens the confirmation, and Cancel puts focus back in Setting
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete my data' }));
     expect((await getSettings()).setupComplete).toBe(true);
+});
+
+describe('Send anonymous usage counts', () => {
+    const usageSwitch = () => screen.getByRole('switch', { name: /Send anonymous usage counts/ });
+    let posts: Array<{ route: string; body: unknown }>;
+
+    beforeEach(() => {
+        posts = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (route: string, init: RequestInit) => {
+                posts.push({ route, body: JSON.parse(String(init.body)) });
+                return new Response(null, { status: 204 });
+            }),
+        );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('is off by default, says what it sends, and links the privacy notes', async () => {
+        await show();
+        const card = screen.getByRole('region', { name: 'Usage counts' });
+        await vi.waitFor(() => expect(usageSwitch().getAttribute('aria-disabled')).toBeNull());
+        expect(usageSwitch().getAttribute('aria-checked')).toBe('false');
+        expect(card.textContent).toContain('never what you chose');
+        const link = within(card).getByRole('link', { name: /What's sent/ });
+        expect(link.getAttribute('href')).toBe(PRIVACY_URL);
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(posts).toEqual([]);
+    });
+
+    it('turning it on saves the choice and sends this week\'s ping', async () => {
+        await show();
+        await vi.waitFor(() => expect(usageSwitch().getAttribute('aria-disabled')).toBeNull());
+        await userEvent.click(usageSwitch());
+
+        expect(usageSwitch().getAttribute('aria-checked')).toBe('true');
+        await vi.waitFor(() => expect(posts.map((p) => p.route)).toEqual(['/api/usage']));
+        expect(await getUsageCounts()).toBe(true);
+    });
+
+    it('turning it off clears what was waiting to be sent', async () => {
+        await setUsageCounts(true);
+        await noteFeature('rated');
+        await show();
+        await vi.waitFor(() => expect(usageSwitch().getAttribute('aria-checked')).toBe('true'));
+
+        await userEvent.click(usageSwitch());
+
+        await vi.waitFor(async () => expect(await getUsageCounts()).toBe(false));
+        const state = await (await getDb()).get('usage', 'state');
+        expect(state?.used).toEqual({});
+        expect(state?.errors).toBeNull();
+    });
+});
+
+it('with usage counts on, an export is noted as the backup flag', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:lwtv') as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })));
+    try {
+        await setUsageCounts(true);
+        await show();
+        await userEvent.click(screen.getByRole('button', { name: 'Export' }));
+        const sheet = screen.getByRole('dialog', { name: 'Export a backup' });
+        await userEvent.type(within(sheet).getByLabelText('Passphrase'), PASS);
+        await userEvent.type(within(sheet).getByLabelText('Confirm passphrase'), PASS);
+        await userEvent.click(within(sheet).getByRole('button', { name: 'Export' }));
+        expect(await screen.findByText('Backup saved.')).toBeTruthy();
+
+        await vi.waitFor(async () => {
+            const state = await (await getDb()).get('usage', 'state');
+            expect(Object.values(state?.used ?? {}).flat()).toEqual(['backup']);
+        });
+    } finally {
+        vi.unstubAllGlobals();
+    }
 });
