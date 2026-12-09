@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import { Badge, ScoreMeter } from '../design';
 import { navigate, routePath, SHOW_FROM_LIST } from '../router';
-import { LoveIcon, SkullIcon, StarFillIcon } from './icons';
+import { LoveIcon, SkullIcon, StarFillIcon, WatchedIcon } from './icons';
 import { WE_LOVE_LABEL, type CardText } from './labels';
 
 /**
@@ -12,11 +12,14 @@ export function ShowCard({
     id,
     title,
     text,
+    mark = null,
     onOpen,
 }: {
     id: number;
     title: string;
     text: CardText;
+    /** The watched mark's name ("Watched", "Watched and rated"), or null for none. */
+    mark?: string | null;
     /** Called just before the show opens, while the list's history entry is still current. */
     onOpen?(): void;
 }) {
@@ -47,6 +50,7 @@ export function ShowCard({
                             ) : null}
                             {text.weLove ? <LoveIcon className="lw-app-titlelove" label={WE_LOVE_LABEL} /> : null}
                             {text.death ? <SkullIcon className="lw-app-titledeath" label="A queer character dies" /> : null}
+                            {mark ? <WatchedIcon className="lw-app-titlewatched" label={mark} /> : null}
                         </span>
                     </h3>
                 </header>
