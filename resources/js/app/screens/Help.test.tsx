@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { version } from '../../../../package.json';
 import source from '../content/help.md?raw';
 import { parseSections } from '../content/markdown';
-import { feedbackUrl, Help } from './Help';
+import { FEEDBACK_URL, Help } from './Help';
 
 beforeEach(() => history.replaceState(null, '', '/help'));
 afterEach(cleanup);
@@ -25,23 +25,23 @@ it('takes no focus on its own: the page opens at the top, like Settings', () => 
     expect(document.activeElement).toBe(document.body);
 });
 
-it('the feedback link opens a new GitHub issue in the browser, and says so', () => {
+it('the feedback link opens the LezWatch.TV form in the browser, and says so', () => {
     render(<Help />);
     const feedback = within(screen.getByRole('region', { name: SECTIONS.at(-1) }));
-    const link = feedback.getByRole('link', { name: 'Send feedback on GitHub (opens in a new tab)' });
-    expect(link.getAttribute('href')).toBe(feedbackUrl());
+    const link = feedback.getByRole('link', { name: 'Send feedback (opens in a new tab)' });
+    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(feedback.getByText(/You'll need a GitHub account/)).toBeTruthy();
+    expect(feedback.getByText(/your name and email are optional/)).toBeTruthy();
 });
 
-it('the feedback URL carries the app version and nothing else', () => {
-    const url = new URL(feedbackUrl('9.9.9'));
-    expect(url.origin + url.pathname).toBe('https://github.com/LezWatch/pwa/issues/new');
-    expect([...url.searchParams.keys()]).toEqual(['title', 'body']);
-    expect(url.searchParams.get('title')).toBe('Feedback: ');
-    expect(url.searchParams.get('body')).toContain('App version: 9.9.9');
-    expect(new URL(feedbackUrl()).searchParams.get('body')).toContain(`App version: ${version}`);
+it('the feedback link carries nothing from the phone, and the version is shown to copy instead', () => {
+    const url = new URL(FEEDBACK_URL);
+    expect(url.search).toBe('');
+    expect(url.hash).toBe('');
+    render(<Help />);
+    const feedback = within(screen.getByRole('region', { name: SECTIONS.at(-1) }));
+    expect(feedback.getByText(`App version ${version}`)).toBeTruthy();
 });
 
 it('the privacy notes link opens in the browser too', () => {
@@ -58,7 +58,7 @@ it('has the nav with Help current, and Tab reaches the feedback link before the 
     expect(within(nav).getByRole('link', { name: 'Help' }).getAttribute('aria-current')).toBe('page');
     await userEvent.tab();
     await userEvent.tab();
-    expect(document.activeElement?.textContent).toContain('Send feedback on GitHub');
+    expect(document.activeElement?.textContent).toContain('Send feedback');
     await userEvent.tab();
     expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'Shows' }));
 });
