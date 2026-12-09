@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
-import { defaultSettings, getSettings, saveSettings, type Settings } from '../../store';
+import { defaultSettings, getSettings, listRatings, listWatched, saveSettings, setRating, setWatched, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { loadCatalogue, OfflineError } from '../data';
 import { filterShows } from '../results/filter';
@@ -44,7 +44,12 @@ vi.mock('../data', async (orig) => ({
 // The real store, with a way to hold one save open.
 vi.mock('../../store', async (orig) => {
     const store = await orig<typeof import('../../store')>();
-    return { ...store, saveSettings: vi.fn(store.saveSettings) };
+    return {
+        ...store,
+        saveSettings: vi.fn(store.saveSettings),
+        listWatched: vi.fn(store.listWatched),
+        listRatings: vi.fn(store.listRatings),
+    };
 });
 
 const base: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -61,6 +66,8 @@ beforeEach(async () => {
     await saveSettings(base);
     vi.mocked(saveSettings).mockClear();
     vi.mocked(loadCatalogue).mockClear();
+    vi.mocked(listWatched).mockClear();
+    vi.mocked(listRatings).mockClear();
 });
 
 afterEach(() => {
@@ -73,6 +80,12 @@ afterEach(() => {
 const loaded = () => screen.findByText(/^\d+ shows?$/);
 const cards = () => screen.getAllByRole('article').map((a) => a.querySelector('h2, h3, header')?.textContent ?? a.textContent);
 const dialog = () => screen.queryByRole('dialog');
+
+/** The Hiding line's button, which opens and closes the three switches. */
+const hidingBtn = () => screen.getByRole('button', { name: /^Hiding:/ });
+async function openHiding() {
+    await userEvent.click(hidingBtn());
+}
 
 async function openSheet(name = 'Filters') {
     const group = screen.getByRole('group', { name: 'Active filters' });
@@ -209,15 +222,121 @@ it('ignores a saved place that is not the right shape', async () => {
     expect(scrollTo).not.toHaveBeenCalled();
 });
 
-it('saves the death switch, and the count changes', async () => {
+it('saves the death switch from the Hiding line, and the count changes', async () => {
     render(<Home settings={base} />);
     await loaded();
+    await openHiding();
     const toggle = screen.getByRole('switch', { name: 'Hide shows where a queer character dies' });
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     await userEvent.click(toggle);
     expect(await screen.findByText('3 shows')).toBeTruthy();
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     expect((await getSettings()).hideQueerDeath).toBe(false);
+    expect(hidingBtn().textContent).toBe('Hiding: Nothing');
+});
+
+describe('the Hiding line', () => {
+    it('reads what the switches hide, closed, with no switch showing until it is tapped', async () => {
+        render(<Home settings={base} />);
+        await loaded();
+        expect(hidingBtn().textContent).toBe('Hiding: Queer character deaths');
+        expect(hidingBtn().getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByRole('switch')).toBeNull();
+
+        await openHiding();
+        expect(hidingBtn().getAttribute('aria-expanded')).toBe('true');
+        const panel = document.getElementById(hidingBtn().getAttribute('aria-controls')!)!;
+        expect(within(panel).getAllByRole('switch').map((s) => s.textContent)).toEqual([
+            "Hide shows I've watched",
+            'Hide shows I rated Meh or lowerHate, Dislike or Meh',
+            'Hide shows where a queer character dies',
+        ]);
+
+        await openHiding();
+        expect(hidingBtn().getAttribute('aria-expanded')).toBe('false');
+        expect(screen.queryByRole('switch')).toBeNull();
+    });
+
+    it('reads Nothing when nothing is hidden', async () => {
+        const plain: Settings = { ...base, hideQueerDeath: false };
+        await saveSettings(plain);
+        render(<Home settings={plain} />);
+        await loaded();
+        expect(hidingBtn().textContent).toBe('Hiding: Nothing');
+    });
+
+    it("hides shows I've watched, at once, and names them on the line", async () => {
+        await setWatched(90003, true);
+        render(<Home settings={base} />);
+        await loaded();
+        expect(cards().join()).toContain('Precinct Nine');
+        await openHiding();
+        await userEvent.click(screen.getByRole('switch', { name: "Hide shows I've watched" }));
+        expect(await screen.findByText('1 show')).toBeTruthy();
+        expect(cards().join()).not.toContain('Precinct Nine');
+        expect(hidingBtn().textContent).toBe("Hiding: Shows I've watched, queer character deaths");
+        expect((await getSettings()).hideWatched).toBe(true);
+    });
+
+    it('hides shows I rated Meh or lower, and keeps ones rated higher', async () => {
+        await setWatched(90003, true);
+        await setRating(90003, 3);
+        await setWatched(90004, true);
+        await setRating(90004, 4);
+        render(<Home settings={base} />);
+        await loaded();
+        await openHiding();
+        await userEvent.click(screen.getByRole('switch', { name: /^Hide shows I rated Meh or lower/ }));
+        expect(await screen.findByText('1 show')).toBeTruthy();
+        expect(cards().join()).toContain('Harbor Street');
+        expect(cards().join()).not.toContain('Precinct Nine');
+    });
+
+    it('never shows a watched show it is set to hide, not even before the list is read', async () => {
+        await setWatched(90003, true);
+        const settings: Settings = { ...base, hideWatched: true };
+        await saveSettings(settings);
+        // Hold the device's watched list until the show list is on screen.
+        let release!: () => void;
+        const held = new Promise<void>((r) => (release = r));
+        const real = vi.mocked(listWatched).getMockImplementation()!;
+        vi.mocked(listWatched).mockImplementationOnce(async () => {
+            await held;
+            return real();
+        });
+        render(<Home settings={settings} />);
+        // The list has loaded (the Hiding line is up), but no count or card shows yet.
+        await screen.findByRole('button', { name: /^Hiding:/ });
+        expect(screen.queryByText(/^\d+ shows?$/)).toBeNull();
+        expect(screen.queryAllByRole('article')).toEqual([]);
+        release();
+        const count = await loaded();
+        expect(count.textContent).toBe('1 show');
+        expect(cards().join()).not.toContain('Precinct Nine');
+    });
+
+    it('filters on the device: hiding watched shows asks the network for nothing', async () => {
+        await setWatched(90003, true);
+        const fetchSpy = vi.spyOn(globalThis, 'fetch');
+        render(<Home settings={base} />);
+        await loaded();
+        await openHiding();
+        await userEvent.click(screen.getByRole('switch', { name: "Hide shows I've watched" }));
+        await screen.findByText('1 show');
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('offers showing watched shows again when they are all that is hidden', async () => {
+        await setWatched(90003, true);
+        await setWatched(90004, true);
+        const settings: Settings = { ...base, hideWatched: true };
+        await saveSettings(settings);
+        render(<Home settings={settings} />);
+        expect(await screen.findByText('0 shows')).toBeTruthy();
+        await userEvent.click(await screen.findByRole('button', { name: "Show shows I've watched" }));
+        expect(await screen.findByText('2 shows')).toBeTruthy();
+        expect((await getSettings()).hideWatched).toBe(false);
+    });
 });
 
 it('summarises the filters in words, and shows no summary when there are none', async () => {
@@ -234,7 +353,9 @@ it('summarises the filters in words, and shows no summary when there are none', 
     await loaded();
     const summary = screen.getByRole('region', { name: 'Filter summary' });
     expect(summary.textContent).toContain('Has at least one of: Law enforcement');
-    expect(summary.textContent).toContain('Hiding: High warnings');
+    // The trigger level has its chip; the summary no longer repeats what is hidden.
+    expect(summary.textContent).not.toContain('Hiding');
+    expect(screen.getByRole('button', { name: 'Hiding High, open filters' })).toBeTruthy();
 });
 
 it('a chip\'s remove button drops that filter and the list updates', async () => {
@@ -489,6 +610,7 @@ it('the count line stays mounted when the death switch empties the list', async 
     render(<Home settings={settings} />);
     const count = await loaded();
     expect(count.textContent).not.toBe('0 shows');
+    await openHiding();
     await userEvent.click(screen.getByRole('switch', { name: 'Hide shows where a queer character dies' }));
     await vi.waitFor(() => expect(count.textContent).toBe('0 shows'));
     expect(count.isConnected).toBe(true);
@@ -731,5 +853,56 @@ describe('filter sheet sub-pages and history', () => {
         history.back();
         await vi.waitFor(() => expect(dialog()).toBeNull());
         expect(history.state).toEqual(before);
+    });
+});
+
+describe('watched marks', () => {
+    // With Netflix, the list is Precinct Nine (90003) then Harbor Street (90004).
+    const card = (title: string) => screen.getByRole('heading', { level: 3, name: new RegExp(title) }).closest('article')!;
+
+    it('puts a named green check on a watched show, and none on the rest', async () => {
+        await setWatched(90003, true);
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(within(card('Precinct Nine')).getByRole('img', { name: 'Watched' })).toBeTruthy());
+        expect(within(card('Harbor Street')).queryByRole('img', { name: /^Watched/ })).toBeNull();
+    });
+
+    it('names the check "Watched and rated" on a rated show', async () => {
+        await setWatched(90004, true);
+        await setRating(90004, 5);
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() =>
+            expect(within(card('Harbor Street')).getByRole('img', { name: 'Watched and rated' })).toBeTruthy(),
+        );
+        // One mark, not two.
+        expect(card('Harbor Street').querySelectorAll('.lw-app-titlewatched')).toHaveLength(1);
+    });
+
+    it('reads the watched list and ratings once per visit, not once per card', async () => {
+        await setWatched(90003, true);
+        await setWatched(90004, true);
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(screen.getAllByRole('img', { name: 'Watched' })).toHaveLength(2));
+        expect(vi.mocked(listWatched)).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(listRatings)).toHaveBeenCalledTimes(1);
+    });
+
+    it('coming back to the list after marking or unmarking a show shows the change', async () => {
+        await setWatched(90003, true);
+        const first = render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(within(card('Precinct Nine')).getByRole('img', { name: 'Watched' })).toBeTruthy());
+        // Opening a show unmounts Home; Back mounts it again.
+        first.unmount();
+        await setWatched(90003, false);
+        await setWatched(90004, true);
+
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(within(card('Harbor Street')).getByRole('img', { name: 'Watched' })).toBeTruthy());
+        expect(within(card('Precinct Nine')).queryByRole('img', { name: /^Watched/ })).toBeNull();
     });
 });

@@ -54,6 +54,10 @@ export function ExportSheet({ onClose, onSaved }: { onClose(): void; onSaved(): 
                     Choose a passphrase of at least 8 characters. You'll need it to restore this backup, and we can't
                     recover it for you.
                 </p>
+                <p className="lw-app-small">
+                    If you've rated a show, this file also holds your rating key. Anyone with the file and the
+                    passphrase could rate as you or delete your ratings, so keep it somewhere private.
+                </p>
                 <Field
                     id="export-passphrase"
                     label="Passphrase"

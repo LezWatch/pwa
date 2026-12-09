@@ -107,6 +107,31 @@ it('shows N/A for an unscored show, and no warning line', async () => {
     expect(screen.queryByRole('img', { name: 'Gold star' })).toBeNull();
 });
 
+it('links to the show on LezWatch.TV, outside the app', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const link = screen.getByRole('link', { name: 'Read more on LezWatch.TV (opens in your browser)' });
+    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/show/the-lantern-years/');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    // The icon is decoration; the hidden text says it leaves the app.
+    expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    // Low on the screen: after Mark as watched, not in the header.
+    expect(watchButton().compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('header')?.contains(link)).toBe(false);
+});
+
+it.each([
+    ['another site', 'https://example.com/show/the-lantern-years/'],
+    ['plain http', 'http://lezwatchtv.com/show/the-lantern-years/'],
+    ['nothing', ''],
+])('shows no LezWatch.TV link when the url is %s', async (_, url) => {
+    (data.catalogue as Catalogue).shows.find((s) => s.id === 90001)!.url = url;
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    expect(screen.queryByRole('link', { name: /LezWatch\.TV/ })).toBeNull();
+});
+
 it('has a separate viewer score card that says there are not enough ratings yet', async () => {
     await open();
     const card = await screen.findByRole('region', { name: 'Viewer score' });
@@ -432,4 +457,28 @@ it('has no emoji', async () => {
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
     expect(document.body.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+});
+
+it('puts the green check beside the name once watched, and takes it off when unmarked', async () => {
+    await open();
+    const title = await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await vi.waitFor(() => expect(watchButton().getAttribute('aria-pressed')).toBe('false'));
+    expect(screen.queryByRole('img', { name: /^Watched/ })).toBeNull();
+
+    await userEvent.click(watchButton());
+    const check = await screen.findByRole('img', { name: 'Watched' });
+    expect(title.parentElement?.contains(check)).toBe(true);
+    // Beside the heading, so the heading's name stays the title.
+    expect(title.contains(check)).toBe(false);
+
+    await userEvent.click(watchButton());
+    await vi.waitFor(() => expect(screen.queryByRole('img', { name: /^Watched/ })).toBeNull());
+});
+
+it('names the check "Watched and rated" for a rated show', async () => {
+    await setWatched(90001, true);
+    await setRating(90001, 3);
+    await open();
+    expect(await screen.findByRole('img', { name: 'Watched and rated' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Watched' })).toBeNull();
 });

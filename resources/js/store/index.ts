@@ -6,7 +6,9 @@ export {
     defaultSettings,
     validateSettings,
     SettingsError,
+    SORT_ORDERS,
     type Settings,
+    type SortOrder,
 } from './settings';
 export { StoreWipedError, onReplaced } from './db';
 export {

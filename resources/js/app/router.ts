@@ -7,12 +7,14 @@ export type SetupStep = 1 | 2 | 3 | 4 | 5;
 export type Route =
     | { name: 'home' }
     | { name: 'settings' }
+    | { name: 'help' }
     | { name: 'show'; id: number }
     | { name: 'setup'; step: SetupStep };
 
 export function parseRoute(pathname: string): Route | null {
     if (pathname === '/') return { name: 'home' };
     if (pathname === '/settings') return { name: 'settings' };
+    if (pathname === '/help') return { name: 'help' };
     // The same shape the server and the service worker accept: no leading zero, no sign.
     const show = /^\/show\/([1-9]\d*)$/.exec(pathname);
     if (show) {
@@ -26,13 +28,14 @@ export function parseRoute(pathname: string): Route | null {
 export function routePath(route: Route): string {
     if (route.name === 'home') return '/';
     if (route.name === 'settings') return '/settings';
+    if (route.name === 'help') return '/help';
     if (route.name === 'show') return `/show/${route.id}`;
     return `/setup/${route.step}`;
 }
 
 /** Applies the redirects: unfinished setup goes to step 1, and later steps need a region. */
 export function resolveRoute(route: Route, settings: Settings): Route {
-    if (route.name === 'home' || route.name === 'settings' || route.name === 'show') {
+    if (route.name !== 'setup') {
         return settings.setupComplete ? route : { name: 'setup', step: 1 };
     }
     if (route.step > 1 && settings.region === null) return { name: 'setup', step: 1 };

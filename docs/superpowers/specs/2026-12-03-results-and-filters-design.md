@@ -86,6 +86,8 @@ A pure module, `resources/js/app/results/filter.ts`, with no React and no I/O. I
 
 ### The sort
 
+0.5.0 makes this one of four orders, below. What follows is "best match".
+
 By `lwtv_score`, highest first. Shows with no score come last. Ties go by title, compared with `Intl.Collator` (base sensitivity, numeric), then by id so the order is stable. *My proposal, which Mika didn't object to.* The live data has only 93 distinct scores, so the title tiebreak matters.
 
 ### B1, "Your Shows"
@@ -101,9 +103,9 @@ Top to bottom:
      - the trigger level ("Hiding High", "Hiding Medium and High", "Hiding any warning");
      - stars ("Gold and Silver only", or "Starred only" when all three are picked);
      - "Showing Black stars" when `showAnti` is on.
-   - The death switch has no chip, since it's on screen below.
+   - The death switch has no chip, since it's on screen below. (0.5.0: it lives in the Hiding line, below.)
    - **Tapping a chip opens the sheet** (Mika, 2026-12-03). Chips never remove a filter, so a stray tap can't loosen a safety filter. Each chip is a `<button>` named by its text plus ", open filters", and focus returns to it when the sheet closes.
-4. **The death switch,** "Hide shows where a queer character dies", using the existing `Switch`. A tap saves at once with `saveSettings()`.
+4. **The death switch** (0.5.0 moves it into the Hiding line, below), "Hide shows where a queer character dies", using the existing `Switch`. A tap saves at once with `saveSettings()`.
 5. **A count line,** for example "1,204 shows", in a polite `aria-live` region so a screen reader hears it change. When the data came from the cache, a small note follows: "Showing the last saved list." (0.0.6's "Later" asked for this.)
 6. **The grid:** two columns of compact cards.
    - The first 40 cards render. A "Show more" button adds 40 at a time. *My call:* 1,400 cards at once is a lot of DOM for an older iPhone.
@@ -142,7 +144,7 @@ Top to bottom:
 The sheet opens over Home from the Filters chip or the Filters nav item. It works on a **draft** copy of the saved settings.
 
 - **Top:** "Filters" as the dialog's heading, a **Reset** link-button and a **Close** (✕) button with the accessible name "Close filters".
-- **The death switch,** as on Home.
+- **The death switch,** as on Home. (0.5.0: the Hide group, below.)
 - **Trigger warnings:** a segmented control of four radios: "Show all", "Hide High", "Hide Med+" and "Hide any". The full names are the accessible names ("Hide Medium and High warnings"). Under it is one line for the chosen level, for example "Hiding shows with High warnings. Unrated shows always appear."
 - **Stars:**
   - the "Only show starred shows" switch;
@@ -214,6 +216,52 @@ The exact split is left to the builder.
   - Region's "Save" mode returns to Shows.
 - **Privacy:** the existing check that only `data.ts` fetches, plus `scripts/check-built-urls.mjs` on the build.
 - **Before the PR:** `npm test`, `npm run typecheck`, `npm run build:assets` and `node scripts/check-built-urls.mjs`.
+
+## 0.5.0: hide switches and sort order
+
+**Issues:** #129 (hide watched and rated shows), #131 (sort order). Wording and interaction approved by Mika, 2026-12-09.
+
+### Settings
+
+- `hideWatched` and `hideLowRated`, both off by default. Low means a rating of Hate, Dislike or Meh: the Meh face's value or lower, from `rating/faces.tsx`.
+- `sort` replaces 0.3.0's `onAirFirst`: `'best'`, `'on-air'` (the default, as `onAirFirst` was on), `'newest'` or `'oldest'`.
+- Older settings load as their old order, the same way 0.4.0 loaded records with no genres. A record or backup with no `sort` reads `onAirFirst`: on, or missing, becomes `'on-air'`; off becomes `'best'`. `onAirFirst` is then dropped, like any unknown key. A missing hide switch loads off.
+- Reset and "Reset all filters" put all three back to default, like every other filter.
+
+### Privacy
+
+The watched list and ratings never leave the device. Home reads them once per visit (the same read 0.5.0's watched marks use) and the engine filters with them on the phone. Nothing about them is added to any request.
+
+### The engine
+
+- `passesFilters` and `filterShows` take the device's marks. `hideWatched` hides a watched show; `hideLowRated` hides a show rated Meh or lower. A show rated Like or Love stays.
+- Without the marks (still being read), nothing is hidden for them. So the list doesn't flash shows it's about to hide, Home holds the count and the cards until the marks are read, but only while one of the two switches is on. A failed read is reported and then counts as no marks.
+- **Sort:**
+  - best match: as above.
+  - on air first: every on-air show first, then best match inside each group (0.3.0's order).
+  - newest show first, and oldest show first: by `year_start`. Shows with no `year_start` go last, either way. Ties go by best match.
+- "Recently added" is #160 (0.6.0): the catalogue has no added date yet.
+
+### Home: the Hiding line
+
+- The death switch on Home is replaced by one line, "**Hiding:** Nothing", in a box below the summary. When something is hidden it names it: "Hiding: Shows I've watched, shows I rated Meh or lower, queer character deaths", in that order, with only the first word capitalized.
+- The whole line is a button (`aria-expanded`, `aria-controls`) with a chevron at the end, down when closed and up when open. We use a chevron, not the sketch's ✕, because ✕ means "remove" on the chips. Tapping it slides the three switches open under the line:
+  - "Hide shows I've watched"
+  - "Hide shows I rated Meh or lower", with "Hate, Dislike or Meh" under it
+  - "Hide shows where a queer character dies"
+- Each switch saves at once, as the death switch did. Tapping the line again tucks the switches away.
+- The A5 summary box no longer has a "Hiding:" line. Excluded genres and tropes and the trigger level already have chips, so the summary keeps only "Genre is one of" and "Has at least one of".
+- The three switches get no chips: the Hiding line names them.
+
+### The sheet
+
+- **List order:** four radio rows, "Best match", "Best match, on air first", "Newest show first" and "Oldest show first". Under the two year orders: "Shows with no year come last."
+- **Hide:** a group with the same three switches, where the death switch was. The Apply count uses the device's marks.
+
+### B3
+
+- "Show shows I've watched" and "Show shows I rated Meh or lower" are suggestions like any other loosening, when turning the switch off brings shows back. They're the person's own marks, not a safety filter.
+- The death switch is still never suggested. Its text now says: Open "Hiding" above and turn off "Hide shows where a queer character dies" to see them.
 
 ## Left to the builder
 

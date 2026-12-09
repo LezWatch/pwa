@@ -2,7 +2,8 @@
 //
 // 1. Every absolute URL in public/build/**/*.{js,css} must be on the allowlist. The
 //    allowed ones are text, not requests: React's error-decoder links, XML namespaces, the
-//    Floating UI link in Bootstrap's error messages, and the TMDB and JustWatch credit links.
+//    Floating UI link in Bootstrap's error messages, and the TMDB and JustWatch credit links, and the
+//    Help screen's feedback and privacy links.
 // 2. Inside resources/js/app/**, only data.ts may call fetch(), XMLHttpRequest or
 //    sendBeacon, so the app's only requests are the two it makes there.
 //
@@ -27,6 +28,10 @@ const ALLOWED_EXACT = [
     // The credit links under setup step 1's service grid. Links a person may follow, not requests.
     'https://www.themoviedb.org/',
     'https://www.justwatch.com/',
+    // The Help screen's links: the LezWatch.TV feedback form and privacy notes.
+    // Links a person may follow, not requests.
+    'https://lezwatchtv.com/web-apps/',
+    'https://lezwatchtv.com/web-apps/ratings-and-privacy/',
 ];
 
 function walk(dir, keep) {

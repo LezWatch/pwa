@@ -38,7 +38,9 @@ test('getSettings on an empty database returns the defaults', async () => {
         starsOnly: false,
         starTiers: ['gold', 'silver', 'bronze'],
         showAnti: false,
-        onAirFirst: true,
+        hideWatched: false,
+        hideLowRated: false,
+        sort: 'on-air',
     });
 });
 
@@ -82,11 +84,47 @@ test('a partial stored record is filled with defaults (RF4)', async () => {
     expect(await getSettings()).toEqual({ ...defaultSettings(), region: 'US' });
 });
 
-test('a record saved before onAirFirst existed comes back with it on', async () => {
+/** A record as 0.4.0 saved it: onAirFirst, and no sort or hide switches. */
+function record040(onAirFirst?: boolean) {
+    const { sort: _s, hideWatched: _w, hideLowRated: _r, ...old } = { ...defaultSettings(), region: 'US', setupComplete: true };
+    return onAirFirst === undefined ? old : { ...old, onAirFirst };
+}
+
+test('a record saved before onAirFirst existed loads as on air first', async () => {
     const db = await getDb();
-    const { onAirFirst: _, ...old } = { ...defaultSettings(), region: 'US', setupComplete: true };
-    await db.put('settings', old as never, 'current');
-    expect((await getSettings()).onAirFirst).toBe(true);
+    await db.put('settings', record040() as never, 'current');
+    expect((await getSettings()).sort).toBe('on-air');
+});
+
+test('older settings load as their old order: onAirFirst on is on air first, off is best match', async () => {
+    const db = await getDb();
+    await db.put('settings', record040(true) as never, 'current');
+    expect((await getSettings()).sort).toBe('on-air');
+    await db.put('settings', record040(false) as never, 'current');
+    const s = await getSettings();
+    expect(s.sort).toBe('best');
+    expect(s).not.toHaveProperty('onAirFirst');
+});
+
+test('older settings load with nothing hidden by watched or rating', async () => {
+    const db = await getDb();
+    await db.put('settings', record040(false) as never, 'current');
+    const s = await getSettings();
+    expect(s.hideWatched).toBe(false);
+    expect(s.hideLowRated).toBe(false);
+});
+
+test('the first save after loading an old record keeps its order and drops onAirFirst', async () => {
+    const db = await getDb();
+    await db.put('settings', record040(false) as never, 'current');
+    await saveSettings({ hideWatched: true });
+    const stored = await db.get('settings', 'current');
+    expect(stored).toMatchObject({ sort: 'best', hideWatched: true });
+    expect(stored).not.toHaveProperty('onAirFirst');
+});
+
+test('a saved sort wins over a leftover onAirFirst', () => {
+    expect(validateSettings({ ...defaultSettings(), sort: 'newest', onAirFirst: true }).sort).toBe('newest');
 });
 
 test('a record saved before genres existed comes back with none chosen', async () => {
@@ -106,11 +144,21 @@ test('genres save, and a bad entry is refused', async () => {
     expect((await getSettings()).genres).toEqual({ 301: 'include', 302: 'exclude' });
 });
 
-test('onAirFirst saves off, and a non-boolean is refused', async () => {
-    await saveSettings({ onAirFirst: false });
-    expect((await getSettings()).onAirFirst).toBe(false);
-    await expect(saveSettings({ onAirFirst: 'no' as never })).rejects.toBeInstanceOf(SettingsError);
-    expect((await getSettings()).onAirFirst).toBe(false);
+test('each sort order saves, and an unknown one is refused', async () => {
+    for (const sort of ['best', 'on-air', 'newest', 'oldest'] as const) {
+        await saveSettings({ sort });
+        expect((await getSettings()).sort).toBe(sort);
+    }
+    await expect(saveSettings({ sort: 'recent' as never })).rejects.toBeInstanceOf(SettingsError);
+    expect((await getSettings()).sort).toBe('oldest');
+});
+
+test('the hide switches save, and a non-boolean is refused', async () => {
+    await saveSettings({ hideWatched: true, hideLowRated: true });
+    expect(await getSettings()).toMatchObject({ hideWatched: true, hideLowRated: true });
+    await expect(saveSettings({ hideWatched: 'yes' as never })).rejects.toBeInstanceOf(SettingsError);
+    await expect(saveSettings({ hideLowRated: 1 as never })).rejects.toBeInstanceOf(SettingsError);
+    expect(await getSettings()).toMatchObject({ hideWatched: true, hideLowRated: true });
 });
 
 test('an invalid stored record makes getSettings throw SettingsError', async () => {
@@ -119,7 +167,7 @@ test('an invalid stored record makes getSettings throw SettingsError', async () 
     await expect(getSettings()).rejects.toBeInstanceOf(SettingsError);
 });
 
-test('resetFilters keeps region, services and setupComplete only, and turns onAirFirst back on', async () => {
+test('resetFilters keeps region, services and setupComplete only, and puts the order back to on air first', async () => {
     await saveSettings({
         region: 'GB',
         services: ['netflix'],
@@ -131,7 +179,9 @@ test('resetFilters keeps region, services and setupComplete only, and turns onAi
         starsOnly: true,
         starTiers: ['gold'],
         showAnti: true,
-        onAirFirst: false,
+        hideWatched: true,
+        hideLowRated: true,
+        sort: 'oldest',
     });
     const s = await resetFilters();
     expect(s).toEqual({
@@ -140,7 +190,9 @@ test('resetFilters keeps region, services and setupComplete only, and turns onAi
         services: ['netflix'],
         setupComplete: true,
     });
-    expect(s.onAirFirst).toBe(true);
+    expect(s.sort).toBe('on-air');
+    expect(s.hideWatched).toBe(false);
+    expect(s.hideLowRated).toBe(false);
     expect(s.genres).toEqual({});
     expect(await getSettings()).toEqual(s);
 });
@@ -158,7 +210,12 @@ test('validateSettings checks each rule and drops unknown keys', () => {
         { ...ok, hideQueerDeath: 1 },
         { ...ok, starsOnly: null },
         { ...ok, showAnti: 'no' },
-        { ...ok, onAirFirst: 'no' },
+        // A bad onAirFirst still fails on an old record, which has no sort to load instead.
+        { ...ok, sort: undefined, onAirFirst: 'no' },
+        { ...ok, sort: 'recent' },
+        { ...ok, sort: null },
+        { ...ok, hideWatched: 'no' },
+        { ...ok, hideLowRated: null },
         { ...ok, region: 'us' },
         { ...ok, region: 'USA' },
         { ...ok, services: 'some' },

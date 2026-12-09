@@ -29,7 +29,9 @@ const plain: BackupPlaintext = {
         starsOnly: false,
         starTiers: ['gold'],
         showAnti: false,
-        onAirFirst: false,
+        hideWatched: true,
+        hideLowRated: false,
+        sort: 'oldest',
     },
     watched: [{ showId: 5, watchedAt: 1000 }],
     ratings: [{ showId: 5, value: 4, ratedAt: 2000 }],
@@ -152,11 +154,12 @@ test('exportBackup refuses a short passphrase, counted after NFC, and allows exa
     expect(filename).toMatch(/^lwtv-backup-/);
 });
 
-test('exportBackup carries onAirFirst', async () => {
-    await saveSettings({ onAirFirst: false });
+test('exportBackup carries the sort order and the hide switches', async () => {
+    await saveSettings({ sort: 'newest', hideWatched: true, hideLowRated: true });
     const { blob } = await exportBackup('correct horse');
     const out = (await decryptBackup(await blob.text(), 'correct horse')) as BackupPlaintext;
-    expect(out.settings.onAirFirst).toBe(false);
+    expect(out.settings).toMatchObject({ sort: 'newest', hideWatched: true, hideLowRated: true });
+    expect(out.settings).not.toHaveProperty('onAirFirst');
 });
 
 test('the header is authenticated: known-answer decrypt needs the exact additional data', async () => {

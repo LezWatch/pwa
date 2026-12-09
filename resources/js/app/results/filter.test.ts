@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { defaultSettings, type Settings } from '../../store';
+import { defaultSettings, type Settings, type SortOrder } from '../../store';
 import type { Availability, Catalogue, OfferType, Show } from '../types';
 import { compareShows, filterShows, orderServices, passesFilters, regionKnown, showServices } from './filter';
+import { NO_MARKS, type Marks } from './marks';
 
 let nextId = 1;
 function show(overrides: Partial<Show> = {}): Show {
@@ -201,6 +202,46 @@ describe('queer death', () => {
     });
 });
 
+describe('watched and rated', () => {
+    const c = catalogue([]);
+    // Show 1 is watched, 2 is rated Meh, 3 rated Like, 4 watched and rated Hate, 5 untouched.
+    const marks: Marks = {
+        watched: new Set([1, 4]),
+        rated: new Set([2, 3, 4]),
+        lowRated: new Set([2, 4]),
+    };
+    const shown = (patch: Partial<Settings>, m: Marks = marks) =>
+        [1, 2, 3, 4, 5].filter((id) => passesFilters(show({ id }), settings(patch), c, m));
+
+    it('hides nothing by default', () => {
+        expect(shown({})).toEqual([1, 2, 3, 4, 5]);
+    });
+
+    it("hides the shows I've watched", () => {
+        expect(shown({ hideWatched: true })).toEqual([2, 3, 5]);
+    });
+
+    it('hides the shows I rated Meh or lower, and keeps the ones rated higher', () => {
+        expect(shown({ hideLowRated: true })).toEqual([1, 3, 5]);
+    });
+
+    it('hides both when both are on', () => {
+        expect(shown({ hideWatched: true, hideLowRated: true })).toEqual([3, 5]);
+    });
+
+    it('hides nothing for them without the lists', () => {
+        expect(shown({ hideWatched: true, hideLowRated: true }, NO_MARKS)).toEqual([1, 2, 3, 4, 5]);
+        expect(passesFilters(show({ id: 1 }), settings({ hideWatched: true }), c)).toBe(true);
+    });
+
+    it('filterShows uses the lists it is given', () => {
+        const shows = [1, 2, 3].map((id) => show({ id }));
+        const a = avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
+        const ids = filterShows(catalogue(shows), a, settings({ hideWatched: true, hideLowRated: true }), marks).map((r) => r.show.id);
+        expect(ids).toEqual([3]);
+    });
+});
+
 describe('trigger warnings', () => {
     const c = catalogue([]);
     const hidden = (level: Settings['triggers']) =>
@@ -284,18 +325,24 @@ describe('filterShows', () => {
         expect(r.map((x) => x.show.id)).toEqual([2, 1]);
     });
 
-    it('follows the onAirFirst setting', () => {
-        const shows = [show({ id: 1, lwtv_score: 90 }), show({ id: 2, lwtv_score: 10, on_air: true })];
-        const a = avail({ ...onNetflix(1), ...onNetflix(2) });
-        const ids = (onAirFirst: boolean) => filterShows(catalogue(shows), a, settings({ onAirFirst })).map((x) => x.show.id);
-        expect(ids(true)).toEqual([2, 1]);
-        expect(ids(false)).toEqual([1, 2]);
+    it('follows the sort setting', () => {
+        const shows = [
+            show({ id: 1, lwtv_score: 90, year_start: 2010 }),
+            show({ id: 2, lwtv_score: 10, on_air: true, year_start: 2020 }),
+            show({ id: 3, lwtv_score: 50, year_start: 2000 }),
+        ];
+        const a = avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
+        const ids = (sort: SortOrder) => filterShows(catalogue(shows), a, settings({ sort })).map((x) => x.show.id);
+        expect(ids('on-air')).toEqual([2, 1, 3]);
+        expect(ids('best')).toEqual([1, 3, 2]);
+        expect(ids('newest')).toEqual([2, 1, 3]);
+        expect(ids('oldest')).toEqual([3, 1, 2]);
     });
 });
 
 describe('compareShows', () => {
-    const sorted = (shows: Show[], onAirFirst = false) =>
-        [...shows].sort((x, y) => compareShows(x, y, onAirFirst)).map((s) => s.id);
+    const sorted = (shows: Show[], sort: SortOrder = 'best') =>
+        [...shows].sort((x, y) => compareShows(x, y, sort)).map((s) => s.id);
 
     it('sorts by score, highest first', () => {
         expect(sorted([show({ id: 1, lwtv_score: 10 }), show({ id: 2, lwtv_score: 80 })])).toEqual([2, 1]);
@@ -317,7 +364,7 @@ describe('compareShows', () => {
         expect(sorted([x, y])).toEqual([3, 9]);
     });
 
-    describe('with onAirFirst', () => {
+    describe('on air first', () => {
         // Off air: 1 (90), 2 (no score). On air: 3 (10), 4 (no score), 5 and 6 tie on 50.
         const mixed = () => [
             show({ id: 1, lwtv_score: 90 }),
@@ -329,25 +376,63 @@ describe('compareShows', () => {
         ];
 
         it('puts every on-air show first, keeping the usual order inside each group', () => {
-            expect(sorted(mixed(), true)).toEqual([6, 5, 3, 4, 1, 2]);
+            expect(sorted(mixed(), 'on-air')).toEqual([6, 5, 3, 4, 1, 2]);
         });
 
-        it('is the usual order when off', () => {
-            expect(sorted(mixed(), false)).toEqual([1, 6, 5, 3, 2, 4]);
+        it('is best match when off', () => {
+            expect(sorted(mixed(), 'best')).toEqual([1, 6, 5, 3, 2, 4]);
         });
 
         it('is the usual order when every show is on air, or none is', () => {
             const on = mixed().filter((s) => s.on_air);
             const off = mixed().filter((s) => !s.on_air);
-            expect(sorted(on, true)).toEqual(sorted(on, false));
-            expect(sorted(off, true)).toEqual(sorted(off, false));
+            expect(sorted(on, 'on-air')).toEqual(sorted(on, 'best'));
+            expect(sorted(off, 'on-air')).toEqual(sorted(off, 'best'));
         });
 
         it('a lower-scored on-air show beats a higher-scored one off air, in both argument orders', () => {
             const hi = show({ id: 1, lwtv_score: 99 });
             const lo = show({ id: 2, lwtv_score: 1, on_air: true });
-            expect(compareShows(lo, hi, true)).toBeLessThan(0);
-            expect(compareShows(hi, lo, true)).toBeGreaterThan(0);
+            expect(compareShows(lo, hi, 'on-air')).toBeLessThan(0);
+            expect(compareShows(hi, lo, 'on-air')).toBeGreaterThan(0);
+        });
+    });
+
+    describe('by year', () => {
+        // 1 (2015, 40), 2 (2020), 3 (no year, 99), 4 (2015, 80), 5 (no year, 10), 6 (2001). On air doesn't count.
+        const dated = () => [
+            show({ id: 1, year_start: 2015, lwtv_score: 40 }),
+            show({ id: 2, year_start: 2020, on_air: true }),
+            show({ id: 3, year_start: null, lwtv_score: 99 }),
+            show({ id: 4, year_start: 2015, lwtv_score: 80 }),
+            show({ id: 5, year_start: null, lwtv_score: 10 }),
+            show({ id: 6, year_start: 2001 }),
+        ];
+
+        it('newest first puts the latest first-season year first', () => {
+            expect(sorted(dated(), 'newest')).toEqual([2, 4, 1, 6, 3, 5]);
+        });
+
+        it('oldest first puts the earliest first-season year first', () => {
+            expect(sorted(dated(), 'oldest')).toEqual([6, 4, 1, 2, 3, 5]);
+        });
+
+        it('puts shows with no year last both ways, in both argument orders', () => {
+            const none = show({ id: 1, year_start: null, lwtv_score: 99 });
+            const old = show({ id: 2, year_start: 1950, lwtv_score: 1 });
+            for (const sort of ['newest', 'oldest'] as const) {
+                expect(compareShows(old, none, sort)).toBeLessThan(0);
+                expect(compareShows(none, old, sort)).toBeGreaterThan(0);
+            }
+        });
+
+        it('breaks a year tie by best match: score, then title, then id', () => {
+            const a = show({ id: 3, title: 'Same', year_start: 2015, lwtv_score: 50 });
+            const b = show({ id: 1, title: 'Same', year_start: 2015, lwtv_score: 50 });
+            const c = show({ id: 2, title: 'Alpha', year_start: 2015, lwtv_score: 50 });
+            const d = show({ id: 4, title: 'Zed', year_start: 2015, lwtv_score: 90 });
+            expect(sorted([a, b, c, d], 'newest')).toEqual([4, 2, 1, 3]);
+            expect(sorted([a, b, c, d], 'oldest')).toEqual([4, 2, 1, 3]);
         });
     });
 });

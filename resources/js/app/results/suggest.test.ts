@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue, OfferType, Show } from '../types';
-import { nothingMatches, TRIGGER_LADDER, type Empty } from './suggest';
+import type { Marks } from './marks';
+import { nothingMatches, TRIGGER_LADDER, UNHIDE_LOW_RATED, UNHIDE_WATCHED, type Empty } from './suggest';
 
 let nextId = 1;
 function show(overrides: Partial<Show> = {}): Show {
@@ -84,8 +85,8 @@ function expectSafe(empty: Empty) {
     }
 }
 
-function run(shows: Show[], a: Availability, s: Settings, tropeIds?: number[]): Empty {
-    const empty = nothingMatches(catalogue(shows, tropeIds), a, s);
+function run(shows: Show[], a: Availability, s: Settings, tropeIds?: number[], marks?: Marks): Empty {
+    const empty = nothingMatches(catalogue(shows, tropeIds), a, s, marks);
     expectSafe(empty);
     return empty;
 }
@@ -354,6 +355,47 @@ describe('reason', () => {
     it('is filters otherwise', () => {
         const e = run([show({ id: 1, tropes: [102] })], avail(onNetflix(1)), settings({ tropes: { 102: 'exclude' } }));
         expect(e.reason).toBe('filters');
+    });
+});
+
+describe('watched and rated suggestions', () => {
+    // 1 and 2 are watched; 2 and 3 are rated Meh or lower.
+    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]) };
+    const three = () => [show({ id: 1 }), show({ id: 2 }), show({ id: 3 })];
+    const a = () => avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
+
+    it("offers showing watched shows again when that brings shows back", () => {
+        const e = run([show({ id: 1 })], avail(onNetflix(1)), settings({ hideWatched: true }), undefined, marks);
+        expect(e.suggestions).toEqual([{ kind: 'patch', label: UNHIDE_WATCHED, patch: { hideWatched: false }, added: 1 }]);
+        expect(e.reason).toBe('filters');
+    });
+
+    it('offers showing low-rated shows again when that brings shows back', () => {
+        const e = run([show({ id: 3 })], avail(onNetflix(3)), settings({ hideLowRated: true }), undefined, marks);
+        expect(e.suggestions).toEqual([{ kind: 'patch', label: UNHIDE_LOW_RATED, patch: { hideLowRated: false }, added: 1 }]);
+    });
+
+    it('offers each that adds shows, most added first', () => {
+        // Off: watched alone brings back 1; low-rated alone brings back 3; 2 needs both.
+        const e = run(three(), a(), settings({ hideWatched: true, hideLowRated: true }), undefined, marks);
+        expect(labels(e)).toEqual([UNHIDE_WATCHED, UNHIDE_LOW_RATED]);
+        expect(e.suggestions.map((x) => x.added)).toEqual([1, 1]);
+    });
+
+    it('offers neither when it would add nothing', () => {
+        const e = run([show({ id: 2, queer_death: true })], avail(onNetflix(2)), settings({ hideQueerDeath: true, hideWatched: true }), undefined, marks);
+        expect(labels(e)).not.toContain(UNHIDE_WATCHED);
+    });
+
+    it('offers neither when the switches are off', () => {
+        const e = run([show({ id: 1, trigger: 'high' })], avail(onNetflix(1)), settings({ triggers: 'hide-high' }), undefined, marks);
+        expect(labels(e)).toEqual(['Show all warnings']);
+    });
+
+    it('still names the death switch when it is all that hides the shows', () => {
+        const e = run([show({ id: 5, queer_death: true })], avail(onNetflix(5)), settings({ hideWatched: true, hideLowRated: true }), undefined, marks);
+        expect(e.reason).toBe('queer-death');
+        expect(e.suggestions).toEqual([]);
     });
 });
 

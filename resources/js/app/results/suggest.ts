@@ -1,6 +1,7 @@
 import type { Settings } from '../../store';
 import type { Availability, Catalogue } from '../types';
 import { byName, filterShows, showServices } from './filter';
+import { NO_MARKS, type Marks } from './marks';
 
 export type Suggestion =
     | { kind: 'services'; label: 'Add more streaming services'; added: number }
@@ -37,6 +38,9 @@ const ALL_TIERS: Settings['starTiers'] = ['gold', 'silver', 'bronze'];
 const TIER_NAMES = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' } as const;
 const MAX_SUGGESTIONS = 3;
 
+export const UNHIDE_WATCHED = "Show shows I've watched";
+export const UNHIDE_LOW_RATED = 'Show shows I rated Meh or lower';
+
 function joinNames(names: string[]): string {
     return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
@@ -44,10 +48,10 @@ function joinNames(names: string[]): string {
 /**
  * What would add shows when nothing matches. Call only when filterShows is empty,
  * so each suggestion's `added` is the count with that one loosening.
- * Never touches hideQueerDeath or showAnti.
+ * Never touches hideQueerDeath or showAnti. `marks` is the same device-only read the list used.
  */
-export function nothingMatches(c: Catalogue, a: Availability, s: Settings): Empty {
-    const count = (patch: Partial<Settings>) => filterShows(c, a, { ...s, ...patch }).length;
+export function nothingMatches(c: Catalogue, a: Availability, s: Settings, marks: Marks = NO_MARKS): Empty {
+    const count = (patch: Partial<Settings>) => filterShows(c, a, { ...s, ...patch }, marks).length;
 
     const servicesAdd = s.services === 'all' ? 0 : count({ services: 'all' });
     const services: Suggestion[] = servicesAdd > 0 ? [{ kind: 'services', label: 'Add more streaming services', added: servicesAdd }] : [];
@@ -83,6 +87,10 @@ export function nothingMatches(c: Catalogue, a: Availability, s: Settings): Empt
         }
         if (candidates.length === before) patch('Show shows without a star', { starsOnly: false });
     }
+
+    // The person's own marks: showing these again is a loosening like any other, not a safety filter.
+    if (s.hideWatched) patch(UNHIDE_WATCHED, { hideWatched: false });
+    if (s.hideLowRated) patch(UNHIDE_LOW_RATED, { hideLowRated: false });
 
     // Genres before tropes, so a tie in `added` keeps that order.
     for (const kind of ['genres', 'tropes'] as const) {

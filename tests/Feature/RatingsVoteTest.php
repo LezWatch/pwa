@@ -60,6 +60,19 @@ class RatingsVoteTest extends TestCase
         $this->assertSame(1, $row->show_id);
     }
 
+    public function test_vote_stores_the_day_only_but_signed_at_to_the_second(): void
+    {
+        $this->vote()->assertOk();
+        $this->assertSame('2027-01-15 00:00:00', DB::table('ratings')->value('updated_at'));
+        $this->assertSame($this->now, Rating::query()->value('signed_at'));
+
+        // A newer vote, later the same day, rounds the same way.
+        Carbon::setTestNow(Carbon::createFromTimestamp($this->now + 3600));
+        $this->vote(stars: 5, timestamp: $this->now + 3600)->assertOk();
+        $this->assertSame('2027-01-15 00:00:00', DB::table('ratings')->value('updated_at'));
+        $this->assertSame($this->now + 3600, Rating::query()->value('signed_at'));
+    }
+
     public function test_newer_vote_replaces(): void
     {
         $this->vote()->assertOk();

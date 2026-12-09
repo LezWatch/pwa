@@ -33,6 +33,14 @@ export const TvIcon = () => (
     </svg>
 );
 
+/** Bootstrap Icons "question-circle" (MIT, https://icons.getbootstrap.com/icons/question-circle/). */
+export const HelpIcon = () => (
+    <svg viewBox="0 0 16 16" width="24" height="24" fill="currentColor" aria-hidden focusable={false}>
+        <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16" />
+        <path d="M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25.09-.656.54-1.134 1.342-1.134.686 0 1.314.343 1.314 1.168 0 .635-.374.927-.965 1.371-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486.609-.463 1.244-.977 1.244-2.056 0-1.511-1.276-2.326-3.022-2.326-1.267 0-2.655.59-2.75 2.286m1.557 5.763c0 .533.425.927 1.01.927.609 0 1.028-.394 1.028-.927 0-.552-.42-.94-1.029-.94-.584 0-1.009.388-1.009.94" />
+    </svg>
+);
+
 export const SearchIcon = () => (
     <svg {...props}>
         <circle cx="11" cy="11" r="7" />
@@ -69,6 +77,13 @@ export const TrashIcon = () => (
 export const ChevronIcon = () => (
     <svg {...props}>
         <path d="M9 6l6 6-6 6" />
+    </svg>
+);
+
+/** A box with an arrow leaving it: the link opens outside the app. */
+export const ExternalLinkIcon = () => (
+    <svg {...props}>
+        <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
     </svg>
 );
 
@@ -120,6 +135,15 @@ export const SkullIcon = ({ className, label }: { className?: string; label: str
 export const BackIcon = () => (
     <svg {...props}>
         <path d="M15 6l-6 6 6 6" />
+    </svg>
+);
+
+/** The watched mark: a green check in a circle, named so it is never color alone. */
+export const WatchedIcon = ({ className, label }: { className?: string; label: string }) => (
+    <svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={label} className={className}>
+        <title>{label}</title>
+        <circle cx="8" cy="8" r="8" fill="currentColor" />
+        <path d="M4.5 8.25l2.25 2.25 4.75-5" fill="none" stroke="#fff" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
 );
 

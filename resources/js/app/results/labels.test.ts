@@ -8,6 +8,8 @@ import {
     countLabel,
     filterSummary,
     headerLine,
+    hidingText,
+    SORT_CHOICES,
     termSummary,
     TRIGGER_HELP,
     TRIGGER_SEGMENTS,
@@ -64,10 +66,14 @@ describe('chips', () => {
     it('is empty for defaults', () => {
         expect(chips(cat, base())).toEqual([]);
     });
-    it('does not count the on-air order, in either position, since it hides nothing', () => {
-        expect(chips(cat, base({ onAirFirst: true }))).toEqual([]);
-        expect(chips(cat, base({ onAirFirst: false }))).toEqual([]);
-        expect(filterSummary(cat, base({ hideQueerDeath: false, onAirFirst: false }))).toEqual({ genres: [], include: [], hiding: [] });
+    it('does not count the sort order, whichever it is, since it hides nothing', () => {
+        for (const { value } of SORT_CHOICES) {
+            expect(chips(cat, base({ sort: value }))).toEqual([]);
+            expect(filterSummary(cat, base({ sort: value }))).toEqual({ genres: [], include: [] });
+        }
+    });
+    it('has no chip for the hide switches: the Hiding line names them', () => {
+        expect(chips(cat, base({ hideWatched: true, hideLowRated: true, hideQueerDeath: true }))).toEqual([]);
     });
     it('orders included, excluded (by name), then others, skipping unknown tropes', () => {
         const s = base({
@@ -134,25 +140,39 @@ describe('cardText', () => {
 
 describe('filterSummary', () => {
     it('is empty for defaults', () => {
-        expect(filterSummary(cat, base({ hideQueerDeath: false }))).toEqual({ genres: [], include: [], hiding: [] });
-        expect(filterSummary(cat, base()).hiding).toEqual(['Queer character deaths']);
+        expect(filterSummary(cat, base())).toEqual({ genres: [], include: [] });
     });
-    it('lists included tropes, then what is hidden, by name', () => {
+    it('lists included tropes by name, and leaves what is hidden to the chips and the Hiding line', () => {
         const s = base({
             tropes: { 101: 'include', 102: 'include', 103: 'exclude', 999: 'exclude' },
             hideQueerDeath: true, triggers: 'hide-med-high',
         });
-        expect(filterSummary(cat, s)).toEqual({
-            genres: [],
-            include: ['Apple', 'Zebra'],
-            hiding: ['Mango', 'Queer character deaths', 'Medium and High warnings'],
-        });
+        expect(filterSummary(cat, s)).toEqual({ genres: [], include: ['Apple', 'Zebra'] });
     });
-    it('words each trigger level', () => {
-        const hiding = (t: Settings['triggers']) => filterSummary(cat, base({ hideQueerDeath: false, triggers: t })).hiding;
-        expect(hiding('show-all')).toEqual([]);
-        expect(hiding('hide-high')).toEqual(['High warnings']);
-        expect(hiding('hide-any')).toEqual(['Any warning']);
+});
+
+describe('hidingText', () => {
+    const none = { hideWatched: false, hideLowRated: false, hideQueerDeath: false };
+    it('says Nothing when no switch is on', () => {
+        expect(hidingText(base(none))).toBe('Nothing');
+    });
+    it('names the death switch by default', () => {
+        expect(hidingText(base())).toBe('Queer character deaths');
+    });
+    it('names each switch on its own', () => {
+        expect(hidingText(base({ ...none, hideWatched: true }))).toBe("Shows I've watched");
+        expect(hidingText(base({ ...none, hideLowRated: true }))).toBe('Shows I rated Meh or lower');
+    });
+    it('names all three in order, capitalising only the first', () => {
+        expect(hidingText(base({ hideWatched: true, hideLowRated: true, hideQueerDeath: true }))).toBe(
+            "Shows I've watched, shows I rated Meh or lower, queer character deaths",
+        );
+        expect(hidingText(base({ ...none, hideLowRated: true, hideQueerDeath: true }))).toBe(
+            'Shows I rated Meh or lower, queer character deaths',
+        );
+    });
+    it('ignores the trigger level and excluded terms, which have chips', () => {
+        expect(hidingText(base({ ...none, triggers: 'hide-any', tropes: { 103: 'exclude' } }))).toBe('Nothing');
     });
 });
 
@@ -178,12 +198,8 @@ describe('genres', () => {
         expect(remove['genre-203'].remove).toEqual({ genres: { 201: 'include', 202: 'include', 999: 'include' } });
         expect(remove['genre-201'].removeName).toBe('Remove Drama');
     });
-    it('gives included genres their own summary line and adds excluded ones to hiding, genres first', () => {
-        expect(filterSummary(cat, s)).toEqual({
-            genres: ['Comedy', 'Drama'],
-            include: ['Apple'],
-            hiding: ['Horror', 'Mango', 'Queer character deaths', 'High warnings'],
-        });
+    it('gives included genres their own summary line, apart from included tropes', () => {
+        expect(filterSummary(cat, s)).toEqual({ genres: ['Comedy', 'Drama'], include: ['Apple'] });
     });
 });
 

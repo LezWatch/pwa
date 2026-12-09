@@ -14,7 +14,7 @@ Two tables, and nothing else.
 |---|---|
 | `id` | A number the server counts up |
 | `public_key` | The phone's public key (never the private half) |
-| `enrolled_at` | When the key was first added |
+| `enrolled_at` | The day the key was first added (the date only, no time) |
 
 `ratings` has one row per phone and show:
 
@@ -24,7 +24,7 @@ Two tables, and nothing else.
 | `show_id` | Which show |
 | `stars` | 1 to 5, or empty for a vote the phone took back |
 | `signed_at` | The time the phone signed the vote or took it back, used to ignore older votes |
-| `updated_at` | When the server last saved it |
+| `updated_at` | The day the server last saved it (the date only, no time) |
 
 A phone has one current vote per show. Voting again replaces the old vote. Past votes are not kept.
 
@@ -33,6 +33,10 @@ When someone un-marks a rated show as watched, the phone takes its vote back. Th
 ## What is not stored
 
 No IP address, user agent, name, email, account, device ID or enrolment address. No history of past votes, and no date of the last vote.
+
+## Your backup file
+
+A backup you export from Settings holds your rating key, private half included, so a restored phone keeps voting as the same key instead of starting over. The file is encrypted with the passphrase you choose. Anyone who has both the file and the passphrase could rate as you, or delete your ratings. The export screen says so. Keep the file somewhere private.
 
 ## How long it is kept
 
@@ -66,6 +70,6 @@ Database backups made by the deploy leave these counters out. Backups made befor
 
 ### The host nginx
 
-The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now.
+The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. The steps to stop it logging the ratings paths are written down in [the deploy runbook](../runbooks/deploy.md) (setup step 8d), for when that changes.
 
-The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.
+`enrolled_at` and `updated_at` keep only the day, so they can't be matched to a line in that log. `signed_at` is kept to the second, because the server needs it to tell a newer vote from an older one, and it is always within 10 minutes of when the vote was sent. So until the host nginx log changes, whoever runs the server could match a vote to an address by its `signed_at`. They could also match the key, and so its other votes.

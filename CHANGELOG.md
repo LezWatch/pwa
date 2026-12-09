@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-09
+
+### Added
+
+- Show a green check by the title of every show you've marked as watched, on its card and on the show screen. Screen readers hear "Watched", or "Watched and rated" for a show you've rated.
+- Link each show screen to the show's page on LezWatch.TV with "Read more on LezWatch.TV". It opens in your browser, and only lezwatchtv.com addresses are linked.
+- Add a Help screen: what the app is, who made it, what data it keeps, what ratings are for, and how to send feedback. Feedback goes to an anonymous form on LezWatch.TV, where name and email are optional. The screen shows the app version to mention.
+- Choose a list order: Best match, Best match with on-air shows first (the default, as before), Newest show first or Oldest show first. Shows with no year go last.
+- Hide shows you've watched, or shows you rated Meh or lower. The two new switches and the queer-death switch are under one "Hiding:" line on Home that opens to show them, and in the filter sheet's new Hide group.
+- When nothing matches, suggest showing watched or Meh-or-lower shows again, but only when that would bring shows back.
+
+### Changed
+
+- Replace the Region button in the bottom bar with Help. Region and services are still in Settings.
+- Older saved settings and backups keep their list order. On-air first, on or not set, stays on-air first, and off becomes Best match.
+- The filter summary no longer has a "Hiding:" line, since the Hiding line on Home shows it.
+- Export a backup now warns that the file holds your rating key, so anyone with the file and its passphrase could rate as you.
+
+### Security
+
+- Store the dates a rating key was added and a rating was last changed as the day only, not the exact time, so they can't be matched against web server logs. Ratings already stored are rounded too.
+
 ## [0.4.2] - 2026-12-09
 
 ### Changed

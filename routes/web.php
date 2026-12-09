@@ -7,5 +7,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', AppShellController::class);
 Route::get('/setup/{step}', AppShellController::class)->whereIn('step', ['1', '2', '3', '4', '5']);
 Route::get('/settings', AppShellController::class);
+Route::get('/help', AppShellController::class);
 Route::get('/show/{id}', AppShellController::class)->where('id', '[1-9][0-9]*');
 Route::get('/sw.js', [SwController::class, 'show']);

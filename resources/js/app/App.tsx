@@ -4,6 +4,7 @@ import { Alert, Button } from './design';
 import { ReportContext } from './errors';
 import { reload } from './reload';
 import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
+import { Help } from './screens/Help';
 import { Home } from './screens/Home';
 import { Settings as SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
@@ -88,6 +89,8 @@ export function App() {
                 <Home key={attempt} settings={read.settings} />
             ) : resolved.name === 'settings' ? (
                 <SettingsScreen key={attempt} settings={read.settings} />
+            ) : resolved.name === 'help' ? (
+                <Help key={attempt} />
             ) : resolved.name === 'show' ? (
                 <ShowDetail key={`${attempt}-${resolved.id}`} id={resolved.id} settings={read.settings} />
             ) : (
