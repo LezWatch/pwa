@@ -115,7 +115,7 @@ export function App() {
             ) : resolved.name === 'show' ? (
                 <ShowDetail key={`${attempt}-${resolved.id}`} id={resolved.id} settings={read.settings} />
             ) : (
-                <Setup key={attempt} step={resolved.step} />
+                <Setup key={attempt} step={resolved.step} settings={read.settings} />
             )}
         </ReportContext.Provider>
     );

@@ -6,8 +6,7 @@ import { useReport } from '../errors';
 import { navigate } from '../router';
 import { ChoiceCard } from '../ui/ChoiceCard';
 import { Switch } from '../ui/Switch';
-import { dismissInstall, finishSetup, STAR_DESCRIPTIONS } from './finish';
-import { InstallSheet } from './InstallSheet';
+import { finishSetup, STAR_DESCRIPTIONS } from './finish';
 import { hasAntiShows } from './logic';
 import { SetupLayout } from './SetupLayout';
 
@@ -36,7 +35,6 @@ export function Stars() {
     const [only, setOnly] = useState(false);
     const [tiers, setTiers] = useState<Tier[]>(['gold', 'silver', 'bronze']);
     const [anti, setAnti] = useState(false);
-    const [sheet, setSheet] = useState(false);
     const [busy, setBusy] = useState(false);
 
     useEffect(() => {
@@ -83,10 +81,9 @@ export function Stars() {
                 showAnti: hasAnti ? anti : false,
                 setupComplete: true,
             });
-            const { showIosInstall } = await finishSetup();
-            // The sheet shows here, before Home, so "Not now" is the last step of setup.
-            if (showIosInstall) setSheet(true);
-            else home();
+            // Install is asked before Region now, so setup ends here with no second ask.
+            await finishSetup();
+            home();
         })().catch((e) => {
             setBusy(false);
             report(e);
@@ -136,14 +133,6 @@ export function Stars() {
                     />
                 </div>
             </SetupLayout>
-            {sheet ? (
-                <InstallSheet
-                    onDismiss={() => {
-                        dismissInstall();
-                        home();
-                    }}
-                />
-            ) : null}
         </>
     );
 }
