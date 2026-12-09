@@ -14,7 +14,7 @@ import { RestoreSheet } from '../setup/RestoreSheet';
 import { Switch } from '../ui/Switch';
 
 /** The privacy notes on LezWatch.TV, which cover the usage counts too. */
-export const PRIVACY_URL = 'https://lezwatchtv.com/web-apps/ratings-and-privacy/';
+export const PRIVACY_URL = 'https://lezwatchtv.com/web-apps/privacy/';
 
 type Open = 'export' | 'import' | 'delete' | null;
 

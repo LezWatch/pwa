@@ -32,7 +32,7 @@ const ALLOWED_EXACT = [
     // Links a person may follow, not requests.
     'https://lezwatchtv.com/web-apps/',
     'https://lezwatchtv.com/web-apps/#feedback',
-    'https://lezwatchtv.com/web-apps/ratings-and-privacy/',
+    'https://lezwatchtv.com/web-apps/privacy/',
     'https://github.com/LezWatch/pwa',
 ];
 

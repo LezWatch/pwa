@@ -49,7 +49,7 @@ it('the feedback link carries nothing from the phone, and the version is shown t
 it('the privacy notes link opens in the browser too', () => {
     render(<Help />);
     const link = screen.getByRole('link', { name: 'The full privacy notes (opens in a new tab)' });
-    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/ratings-and-privacy/');
+    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/privacy/');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
 });
