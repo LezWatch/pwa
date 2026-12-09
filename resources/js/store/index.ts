@@ -36,3 +36,14 @@ export { importBackup } from './import';
 export { wipeEverything, onWiped, isDeletePending, whenWipeFinishes } from './wipe';
 export { enroll, sendRating, withdrawRating, deleteServerRatings, RatingsApiError } from './ratings';
 export type { SendOptions } from './ratings';
+export {
+    getUsageCounts,
+    setUsageCounts,
+    noteFeature,
+    noteError,
+    flushUsage,
+    FEATURES,
+    ERROR_KINDS,
+    type Feature,
+    type ErrorKind,
+} from './usage';

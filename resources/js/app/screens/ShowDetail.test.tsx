@@ -10,6 +10,7 @@ import {
     RatingsApiError,
     saveSettings,
     sendRating,
+    setUsageCounts,
     setRating,
     setWatched,
     withdrawRating,
@@ -18,7 +19,7 @@ import {
     type SendOptions,
     type Settings,
 } from '../../store';
-import { __resetForTests, closeDb } from '../../store/db';
+import { __resetForTests, closeDb, getDb } from '../../store/db';
 import { OfflineError } from '../data';
 import { faceOf } from '../rating/faces';
 import { ReportContext } from '../errors';
@@ -481,4 +482,34 @@ it('names the check "Watched and rated" for a rated show', async () => {
     await open();
     expect(await screen.findByRole('img', { name: 'Watched and rated' })).toBeTruthy();
     expect(screen.queryByRole('img', { name: 'Watched' })).toBeNull();
+});
+
+/** The feature flags the usage counts have noted, across this week and last. */
+async function usedFlags(): Promise<string[]> {
+    const state = await (await getDb()).get('usage', 'state');
+    return Object.values(state?.used ?? {}).flat();
+}
+
+it('with usage counts on, notes that a show page was opened, a show marked watched and one rated, never which', async () => {
+    await setUsageCounts(true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await vi.waitFor(async () => expect(await usedFlags()).toEqual(['show']));
+
+    await vi.waitFor(() => expect(watchButton().getAttribute('aria-pressed')).toBe('false'));
+    await userEvent.click(watchButton());
+    await vi.waitFor(async () => expect(await usedFlags()).toEqual(['show', 'watched']));
+
+    await rateAndSave(4);
+    await vi.waitFor(async () => expect(await usedFlags()).toEqual(['show', 'watched', 'rated']));
+    const state = await (await getDb()).get('usage', 'state');
+    expect(JSON.stringify(state)).not.toMatch(/90001|Lantern|"4"|:4\b/);
+});
+
+it('with usage counts off, notes nothing', async () => {
+    await setWatched(90001, true);
+    await open();
+    await rateAndSave(4);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await (await getDb()).get('usage', 'state')).toBeUndefined();
 });

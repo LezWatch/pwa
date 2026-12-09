@@ -4,14 +4,18 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
     getSettings,
+    getUsageCounts,
     isDeletePending,
+    noteError,
     listRatings,
     RatingsApiError,
     saveSettings,
     setRating,
+    setUsageCounts,
     setWatched,
     wipeEverything,
 } from '../../store';
+import { getDb } from '../../store/db';
 import { __resetForTests, closeDb } from '../../store/db';
 import { deleteServerData } from '../data';
 import { ReportContext } from '../errors';
@@ -114,6 +118,21 @@ it('Delete everything asks the server hook first, wipes, and reloads to /', asyn
     expect(deleteServerData).toHaveBeenCalledTimes(1);
     expect(location.pathname).toBe('/');
     expect((await getSettings()).setupComplete).toBe(false);
+});
+
+it('Delete my data clears the usage counts\' state too: the setting goes back to off', async () => {
+    vi.stubGlobal('navigator', { ...navigator, onLine: false }); // nothing is sent meanwhile
+    await setUsageCounts(true);
+    await noteError('store');
+    expect(await getUsageCounts()).toBe(true);
+
+    open();
+    await userEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+
+    expect(await getUsageCounts()).toBe(false);
+    expect(await (await getDb()).get('usage', 'state')).toBeUndefined();
+    vi.unstubAllGlobals();
 });
 
 it('a double tap deletes once', async () => {

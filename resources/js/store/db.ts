@@ -1,9 +1,12 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import type { Settings } from './settings';
+import type { UsageRecord } from './usage';
 
 export const DB_NAME = 'lwtv';
-export const DB_VERSION = 1;
-export const STORES = ['settings', 'watched', 'ratings', 'identity'] as const;
+// 2 (0.5.1) adds the usage store. An open tab still on 1 hears the upgrade as versionchange,
+// takes it as a wipe and reloads (see handleWiped), so it never writes to a database it doesn't know.
+export const DB_VERSION = 2;
+export const STORES = ['settings', 'watched', 'ratings', 'identity', 'usage'] as const;
 
 export interface WatchedRecord {
     showId: number;
@@ -30,6 +33,8 @@ export interface LwtvSchema extends DBSchema {
     watched: { key: number; value: WatchedRecord };
     ratings: { key: number; value: RatingRecord };
     identity: { key: 'primary'; value: IdentityRecord };
+    /** The anonymous usage counts' state (#171). Not in the backup. */
+    usage: { key: 'state'; value: UsageRecord };
 }
 
 export class StoreWipedError extends Error {
@@ -102,11 +107,16 @@ export function getDb(): Promise<IDBPDatabase<LwtvSchema>> {
     if (!dbPromise) {
         openDb = null; // any earlier connection was closed or terminated
         const opening = openDB<LwtvSchema>(DB_NAME, DB_VERSION, {
-            upgrade(db) {
-                db.createObjectStore('settings');
-                db.createObjectStore('watched', { keyPath: 'showId' });
-                db.createObjectStore('ratings', { keyPath: 'showId' });
-                db.createObjectStore('identity');
+            upgrade(db, oldVersion) {
+                if (oldVersion < 1) {
+                    db.createObjectStore('settings');
+                    db.createObjectStore('watched', { keyPath: 'showId' });
+                    db.createObjectStore('ratings', { keyPath: 'showId' });
+                    db.createObjectStore('identity');
+                }
+                if (oldVersion < 2) {
+                    db.createObjectStore('usage');
+                }
             },
             // Another tab (or its wipe) wants to delete or upgrade the database.
             blocking() {

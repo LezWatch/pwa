@@ -1,5 +1,5 @@
 // The ratings service client: enroll this device's key, send signed votes, and delete them.
-// Besides app/data.ts, the only module that calls fetch, and only for these routes.
+// With app/data.ts and store/usage.ts, one of the three modules that call fetch, and only for these routes.
 // See docs/superpowers/specs/2026-12-04-ratings-service-design.md.
 import { toBase64Url } from './base64url';
 import { msUntilAfter, noteServerDate, serverNow, __resetClockForTests } from './clock';
