@@ -23,7 +23,7 @@ The LezWatch.TV team (led by Mika Epstein). The app's code is public, in the [Le
 
 ## Data retention
 
-Your region, services, filters, watched list and ratings are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show.
+Your region, services, filters, watched list and ratings are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show, or turn on usage counts.
 
 When you rate, your device sends the rating with an anonymous key it made. The server keeps that key, when it was added, and one current rating per show. It doesn't store your IP address, name, email or device ID, or your past ratings.
 
@@ -34,6 +34,12 @@ To stop floods, the server counts requests per address for up to two hours, unde
 On iPhone, Safari can clear a site's data after about a week without use unless the app is on your Home Screen. An encrypted backup, from Settings, lets you restore it.
 
 [The full privacy notes](https://lezwatchtv.com/web-apps/ratings-and-privacy/)
+
+## Usage counts
+
+If you turn on Send anonymous usage counts in Settings, your phone sends a count once a week: the app version, whether it's on your Home Screen, and which features you used, like filters or ratings. Never what you picked, watched or rated. When something goes wrong, it sends the kind of problem, at most once a day, never the error itself. The server keeps only totals, nothing that tells your phone from anyone else's.
+
+It's off until you turn it on. Turning it off stops it and clears anything waiting to be sent.
 
 ## What are ratings for?
 

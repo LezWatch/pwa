@@ -1,7 +1,11 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import type { Settings } from './settings';
+import type { UsageRecord } from './usage';
 
 export const DB_NAME = 'lwtv';
+// Never raised lightly: the service worker can serve an older build's cached page, and that
+// code can't open a database newer than its own version. New state goes under a new key
+// instead, as the usage counts' does in `settings`.
 export const DB_VERSION = 1;
 export const STORES = ['settings', 'watched', 'ratings', 'identity'] as const;
 
@@ -26,7 +30,11 @@ export interface IdentityRecord {
 }
 
 export interface LwtvSchema extends DBSchema {
-    settings: { key: 'current'; value: Settings };
+    /**
+     * `current` is the Settings, the only key the backup reads. `usage` is the anonymous usage
+     * counts' state (#171): kept apart from Settings and never in the backup.
+     */
+    settings: { key: 'current' | 'usage'; value: Settings | UsageRecord };
     watched: { key: number; value: WatchedRecord };
     ratings: { key: number; value: RatingRecord };
     identity: { key: 'primary'; value: IdentityRecord };

@@ -155,7 +155,7 @@ export function withDefaults(stored: Partial<Settings> | undefined): Settings {
 }
 
 export async function getSettings(): Promise<Settings> {
-    return withDefaults(await readDb(() => undefined, (db) => db.get('settings', KEY)));
+    return withDefaults(await readDb(() => undefined, async (db) => (await db.get('settings', KEY)) as Settings | undefined));
 }
 
 /**
@@ -164,7 +164,7 @@ export async function getSettings(): Promise<Settings> {
  */
 async function update(patch: (current: Settings) => Partial<Settings>): Promise<Settings> {
     return writeTx(['settings'], async (tx) => {
-        const current = withDefaults(await tx.store.get(KEY));
+        const current = withDefaults((await tx.store.get(KEY)) as Settings | undefined);
         const next = validateSettings({ ...current, ...patch(current) });
         await tx.store.put(next, KEY);
         return next;

@@ -4,8 +4,19 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
-import { defaultSettings, getSettings, listRatings, listWatched, saveSettings, setRating, setWatched, type Settings } from '../../store';
+import {
+    defaultSettings,
+    getSettings,
+    listRatings,
+    listWatched,
+    saveSettings,
+    setRating,
+    setUsageCounts,
+    setWatched,
+    type Settings,
+} from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
+import { __usageRecordForTests } from '../../store/usage';
 import { loadCatalogue, OfflineError } from '../data';
 import { filterShows } from '../results/filter';
 import { nothingMatches } from '../results/suggest';
@@ -905,4 +916,20 @@ describe('watched marks', () => {
         await vi.waitFor(() => expect(within(card('Harbor Street')).getByRole('img', { name: 'Watched' })).toBeTruthy());
         expect(within(card('Precinct Nine')).queryByRole('img', { name: /^Watched/ })).toBeNull();
     });
+});
+
+it('with usage counts on, a filter change is noted as the filters flag, never its value', async () => {
+    await setUsageCounts(true);
+    render(<Home settings={base} />);
+    await loaded();
+    await openHiding();
+    await userEvent.click(screen.getByRole('switch', { name: 'Hide shows where a queer character dies' }));
+    expect(await screen.findByText('3 shows')).toBeTruthy();
+
+    await vi.waitFor(async () => {
+        const state = await __usageRecordForTests();
+        expect(Object.values(state?.used ?? {}).flat()).toEqual(['filters']);
+    });
+    const state = await __usageRecordForTests();
+    expect(JSON.stringify(state)).not.toMatch(/death|hideQueerDeath|netflix|US/);
 });

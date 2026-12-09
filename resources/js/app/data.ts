@@ -11,8 +11,16 @@ export class OfflineError extends Error {
     }
 }
 
-// The app's data requests; the ratings service has its own, in store/ratings.ts.
-// Bare GETs: nothing is added to the URL, headers or body.
+/** The server answered, but not with a catalogue or availability the app can read. */
+export class CatalogueError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'CatalogueError';
+    }
+}
+
+// The app's data requests; the ratings service and the usage counts have their own, in
+// store/ratings.ts and store/usage.ts. Bare GETs: nothing is added to the URL, headers or body.
 async function load<T>(route: DataRoute): Promise<{ data: T; fromCache: boolean }> {
     let res: Response;
     try {
@@ -20,8 +28,14 @@ async function load<T>(route: DataRoute): Promise<{ data: T; fromCache: boolean 
     } catch {
         throw new OfflineError();
     }
-    if (!res.ok) throw new Error(`Could not load ${route} (status ${res.status}).`);
-    return { data: (await res.json()) as T, fromCache: res.headers.get('X-LWTV-Cache') === 'hit' };
+    if (!res.ok) throw new CatalogueError(`Could not load ${route} (status ${res.status}).`);
+    let data: T;
+    try {
+        data = (await res.json()) as T;
+    } catch {
+        throw new CatalogueError(`Could not read ${route}.`);
+    }
+    return { data, fromCache: res.headers.get('X-LWTV-Cache') === 'hit' };
 }
 
 /**

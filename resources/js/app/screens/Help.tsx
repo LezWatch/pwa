@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { version } from '../../../../package.json';
+import { noteFeature } from '../../store';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import source from '../content/help.md?raw';
 import { parseSections, type Inline } from '../content/markdown';
@@ -35,6 +37,10 @@ const inline = (part: Inline, i: number) =>
     );
 
 export function Help() {
+    useEffect(() => {
+        void noteFeature('help');
+    }, []);
+
     return (
         <main className="lw-app-settings lw-app-has-nav">
             <header className="lw-app-home__top">

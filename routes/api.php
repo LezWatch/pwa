@@ -4,6 +4,7 @@ use App\Http\Controllers\AvailabilityController;
 use App\Http\Controllers\Ratings\EnrollController;
 use App\Http\Controllers\Ratings\RatingController;
 use App\Http\Controllers\ShowController;
+use App\Http\Controllers\Usage\UsageController;
 use Illuminate\Support\Facades\Route;
 
 // Read-only catalogue for the PWA. No sessions or cookies (api middleware group).
@@ -16,3 +17,7 @@ Route::post('/enroll', [EnrollController::class, 'enroll']);
 Route::post('/ratings', [RatingController::class, 'store']);
 Route::post('/ratings/withdraw', [RatingController::class, 'withdraw']);
 Route::delete('/ratings', [RatingController::class, 'destroy']);
+
+// Anonymous usage and error counts (#171). Cookie-free; the bodies are checked by UsageInput.
+Route::post('/usage', [UsageController::class, 'ping']);
+Route::post('/usage/errors', [UsageController::class, 'errors']);

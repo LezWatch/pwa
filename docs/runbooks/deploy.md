@@ -358,17 +358,24 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    cd /path/to/pwa && docker compose -f compose.yaml logs --tail 20 web
    ```
 
-   There must be no line for `/api/enroll` or `/api/ratings`, including the burst
-   from (b). Other requests, like the page itself, do show. The log has no addresses in it.
+   There must be no line for `/api/enroll`, `/api/ratings` or `/api/usage`, including
+   the burst from (b). Other requests, like the page itself, do show. The log has no
+   addresses in it.
    Paths with a `%` or a `#`, or under `/index.php/`, aren't logged either.
 
-   d. **Optional: stop the host nginx logging the ratings paths.** The host nginx
-   access log still records the real address, the path and the time of every vote
-   (see [the privacy notes](../privacy/ratings.md#the-host-nginx)). Leaving it on was
-   Mika's call on 2026-12-04 ("not yet"), so this step is for when that changes. It
-   is the only change that closes the gap. A vote's `signed_at` is kept to the second
-   and is always within 10 minutes of when it was sent, so the log and the database
-   can be lined up by time (#132).
+   d. **Optional: stop the host nginx logging the ratings and usage paths.** The host
+   nginx access log still records the real address, the path and the time of every vote
+   (see [the privacy notes](../privacy/ratings.md#the-host-nginx)), and of every
+   anonymous usage ping and error count (see [the usage notes](../privacy/usage.md#the-host-nginx)).
+   Leaving it on was Mika's call on 2026-12-04 ("not yet"), so this step is for when
+   that changes. It is the only change that closes the gap. A vote's `signed_at` is
+   kept to the second and is always within 10 minutes of when it was sent, so the log
+   and the database can be lined up by time (#132). A usage line says only that an
+   address sent a ping or an error count that week, as its `/api/shows` lines already
+   show it used the app; the body, with the flags and kinds, is never logged.
+
+   If the map below is already live without `usage` (it was added in 0.5.1, #171),
+   replace its first line with the one here and reload.
 
    First see where the site logs today, and in which format:
 
@@ -384,10 +391,10 @@ any of this is missing, the job fails at its first SSH step, and the server is u
 
    ```nginx
    map $request_uri $pwa_ratings_access_log {
-       ~^/api/(enroll|ratings)(/|\?|$) 0;
-       ~^/index\.php/                   0;
-       ~^[^?]*[%#]                      0;
-       default                          1;
+       ~^/api/(enroll|ratings|usage)(/|\?|$) 0;
+       ~^/index\.php/                         0;
+       ~^[^?]*[%#]                            0;
+       default                                1;
    }
    ```
 
@@ -400,7 +407,7 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    ```
 
    A server block with no `access_log` of its own inherits the http-level one, which
-   has no `if=`, so a block left out keeps logging the ratings paths.
+   has no `if=`, so a block left out keeps logging the ratings and usage paths.
 
    Check and reload:
 
@@ -408,21 +415,27 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-   Then make one request from any machine, and check that it isn't in the log:
+   Then make two requests from any machine, and check that neither is in the log.
+   The second is an empty usage ping: it is refused with `422` and counts nothing.
 
    ```bash
    curl -s -o /dev/null https://pwa.lezwatchtv.com/api/enroll/challenge
    ```
 
    ```bash
-   sudo tail -n 20 /var/log/nginx/access.log | grep -c -E '/api/(enroll|ratings)'
+   curl -s -o /dev/null -X POST https://pwa.lezwatchtv.com/api/usage
+   ```
+
+   ```bash
+   sudo tail -n 20 /var/log/nginx/access.log | grep -c -E '/api/(enroll|ratings|usage)'
    ```
 
    It should print `0`. Other requests, like the page itself, still show. The error
    log is separate and can still name a path if the app is down. Lines already in
    the log, and its rotated copies, stay until logrotate ages them out.
 
-   Once this is live, update "The host nginx" in `docs/privacy/ratings.md` to say so.
+   Once this is live, update "The host nginx" in `docs/privacy/ratings.md` and
+   `docs/privacy/usage.md` to say so.
 
 9. **Keep Docker's firewall rules through DreamHost's nightly reset.** Every night at
    04:00, DreamHost's own cron (`/etc/cron.d/ndn-iptables`, managed by their Ansible,

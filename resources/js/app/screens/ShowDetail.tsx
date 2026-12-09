@@ -4,6 +4,7 @@ import {
     getIdentity,
     getRating,
     isWatched,
+    noteFeature,
     RatingsApiError,
     setWatched,
     withdrawRating,
@@ -56,6 +57,11 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     const page = useRef<HTMLElement>(null);
     const rateButton = useRef<HTMLButtonElement>(null);
 
+    // A flag for the usage counts, if they're on: a show's page was opened, never which.
+    useEffect(() => {
+        void noteFeature('show');
+    }, []);
+
     useEffect(() => {
         let live = true;
         Promise.all([loadCatalogue(), loadAvailability()]).then(
@@ -102,7 +108,8 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         (next ? setWatched(id, true) : unwatch(id, rating !== null))
             .then(() => {
                 setWatchedState(next);
-                if (!next) setRatingState(null);
+                if (next) void noteFeature('watched');
+                else setRatingState(null);
             })
             .catch((e) => {
                 // Still watched and still rated: nothing changed on the server or the device.

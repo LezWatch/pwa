@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { noteError } from '../store';
 import { reload as reloadPage } from './reload';
 
 /*
@@ -60,14 +61,20 @@ export function registerWorker(): void {
 
     sw.register('/sw.js', { scope: '/' }).then(
         (reg) => watch(reg, sw),
-        (error) => console.warn('LezWatch.TV: the offline worker did not register.', error),
+        (error) => {
+            console.warn('LezWatch.TV: the offline worker did not register.', error);
+            void noteError('worker');
+        },
     );
 
     // A suspended app never navigates, so the browser never checks for a new
     // worker. Check when it comes back to the front.
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && registration) {
-            registration.update().catch(() => {});
+            // Offline, the check fails for want of a network, not because anything broke.
+            registration.update().catch(() => {
+                if (navigator.onLine !== false) void noteError('worker');
+            });
         }
     });
 }

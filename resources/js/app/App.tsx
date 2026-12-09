@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getSettings, onWiped, StoreWipedError, type Settings } from '../store';
+import { flushUsage, getSettings, noteError, onWiped, StoreWipedError, type Settings } from '../store';
 import { Alert, Button } from './design';
+import { errorKind } from './errorKind';
 import { ReportContext } from './errors';
 import { reload } from './reload';
 import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
@@ -36,10 +37,30 @@ export function App() {
             reload();
             return;
         }
+        // Only the kind, and only if the person turned the usage counts on.
+        void noteError(errorKind(e));
         setError(e instanceof Error ? e : new Error(String(e)));
     }, []);
 
     useEffect(() => onWiped(reload), []);
+
+    // The usage counts (#171) go once the store has been read. Coming back to the app, or
+    // back online, tries again: iOS often resumes a Home Screen app rather than reopening it.
+    const storeRead = read !== null;
+    useEffect(() => {
+        if (!storeRead) return;
+        void flushUsage();
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') void flushUsage();
+        };
+        const onOnline = () => void flushUsage();
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('online', onOnline);
+        return () => {
+            document.removeEventListener('visibilitychange', onVisible);
+            window.removeEventListener('online', onOnline);
+        };
+    }, [storeRead]);
 
     // Re-read on every navigation, so each screen starts from what was saved.
     useEffect(() => {
