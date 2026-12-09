@@ -81,21 +81,17 @@ class AppCatalogueContractTest extends TestCase
             'negative seasons' => [fn ($d) => self::setShow($d, 'seasons', -2), 'shows[0].seasons'],
             'seasons as a string' => [fn ($d) => self::setShow($d, 'seasons', '3'), 'shows[0].seasons'],
             'fractional seasons' => [fn ($d) => self::setShow($d, 'seasons', 2.5), 'shows[0].seasons'],
+            'no seasons' => [function ($d) {
+                unset($d['shows'][0]['seasons']);
+
+                return $d;
+            }, 'shows[0].seasons: missing'],
+            'no we_love' => [function ($d) {
+                unset($d['shows'][0]['we_love']);
+
+                return $d;
+            }, 'shows[0].we_love: missing'],
         ];
-    }
-
-    /**
-     * WordPress doesn't send these yet (lwtv-underscores#792), so a catalogue
-     * without them must still sync.
-     */
-    public function test_catalogue_without_the_pending_fields_follows_the_contract(): void
-    {
-        $catalogue = self::sample('catalogue');
-        foreach ($catalogue['shows'] as $i => $show) {
-            unset($catalogue['shows'][$i]['we_love'], $catalogue['shows'][$i]['seasons']);
-        }
-
-        $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
     }
 
     public function test_seasons_may_be_null_and_we_love_false(): void
@@ -103,13 +99,6 @@ class AppCatalogueContractTest extends TestCase
         $catalogue = self::setShow(self::setShow(self::sample('catalogue'), 'seasons', null), 'we_love', false);
 
         $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
-    }
-
-    public function test_every_pending_field_is_a_show_field(): void
-    {
-        foreach (array_keys(AppCatalogueContract::PENDING_SHOW_FIELDS) as $field) {
-            $this->assertContains($field, AppCatalogueContract::SHOW_FIELDS);
-        }
     }
 
     /** @param Closure(array<string, mixed>): array<string, mixed> $break */

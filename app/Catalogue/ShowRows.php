@@ -22,7 +22,7 @@ final class ShowRows
     public const UPDATE = [...self::SCALARS, ...self::LISTS, 'updated_at'];
 
     /**
-     * @param  array<string, mixed>  $show  a show that passed the contract, with its pending fields filled in
+     * @param  array<string, mixed>  $show  a show that passed the contract
      * @return array<string, mixed>
      */
     public static function fromContract(array $show, CarbonInterface $now): array

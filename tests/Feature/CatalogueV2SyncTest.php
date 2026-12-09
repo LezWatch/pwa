@@ -68,28 +68,37 @@ class CatalogueV2SyncTest extends TestCase
         $this->assertSame('sample-catalogue-1', CatalogueSnapshot::of(CatalogueSnapshot::AVAILABILITY)->catalogue_version);
     }
 
-    /** WordPress doesn't send `seasons` or `we_love` yet (lwtv-underscores#792). */
-    public function test_catalogue_without_pending_fields_syncs_with_defaults(): void
+    /** WordPress always sends `seasons` and `we_love` (lwtv-underscores#797), so a show without them fails. */
+    public function test_catalogue_without_seasons_or_we_love_keeps_the_last_good_one(): void
     {
-        $catalogue = $this->catalogueFixture();
-        foreach ($catalogue['shows'] as $i => $show) {
-            unset($catalogue['shows'][$i]['seasons'], $catalogue['shows'][$i]['we_love']);
+        $this->fakeSource();
+        $this->sync();
+        $before = [CatalogueSnapshot::of('catalogue')->body, CatalogueSnapshot::of('availability')->body];
+
+        foreach (['seasons', 'we_love'] as $field) {
+            $bad = $this->catalogueFixture();
+            $bad['data_version'] = "sample-catalogue-no-{$field}";
+            $bad['shows'][0]['title'] = 'Changed';
+            unset($bad['shows'][0][$field]);
+            $this->fakeSource($bad);
+
+            $run = $this->sync();
+
+            $this->assertSame(SyncRun::STATUS_FAILED, $run->status, $field);
+            $this->assertStringStartsWith("catalogue failed the contract: shows[0].{$field}: missing", $run->error);
+            $this->assertSame('The Lantern Years', Show::find(90001)->title);
+            $this->assertSame(3, Show::find(90001)->seasons);
+            $this->assertTrue(Show::find(90001)->we_love);
+            $this->assertSame($before, [CatalogueSnapshot::of('catalogue')->body, CatalogueSnapshot::of('availability')->body]);
         }
-        $this->fakeSource($catalogue);
+    }
 
-        $run = $this->sync();
+    public function test_catalogue_with_both_fields_is_stored_as_sent(): void
+    {
+        $this->fakeSource();
+        $this->sync();
 
-        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
-        $this->assertSame(9, Show::count());
-        $this->assertNull(Show::find(90001)->seasons);
-        $this->assertFalse(Show::find(90001)->we_love);
-
-        // Phones get both fields even though WordPress left them out.
-        foreach ($this->stored(CatalogueSnapshot::CATALOGUE)['shows'] as $show) {
-            $this->assertArrayHasKey('seasons', $show);
-            $this->assertNull($show['seasons']);
-            $this->assertFalse($show['we_love']);
-        }
+        $this->assertSame($this->catalogueFixture()['shows'], $this->stored(CatalogueSnapshot::CATALOGUE)['shows']);
     }
 
     public function test_same_versions_skip_both(): void
