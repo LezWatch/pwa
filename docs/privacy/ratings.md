@@ -60,9 +60,9 @@ If a show is removed from the catalogue, its votes are kept and come back if the
 
 Laravel writes nothing per request for ratings. A ratings error, such as a bad signature or a rate limit, is returned to the phone and is never reported or logged (`ShouldntReport`). If something unexpected fails, such as a database error, Laravel logs it as it would for any route. Database connections mask query values in those messages, so a key or a vote is not written into one.
 
-#### The app's nginx
+#### The web host
 
-The nginx inside the Docker stack does not write an access line for `/api/enroll*` or `/api/ratings*`. It skips them through a map in `docker/nginx/default.conf`. The map fails closed: a path with a `%` or a `#` in it, or one under `/index.php/`, is not logged either, because Laravel would decode those into a ratings path. Its access log leaves out client addresses for everything else.
+The nginx on the server and inside the Docker stack do not write an access line for `/api/enroll*` or `/api/ratings*`. It skips them through a map in `docker/nginx/default.conf`. The map fails closed: a path with a `%` or a `#` in it, or one under `/index.php/`, is not logged either, because Laravel would decode those into a ratings path. Its access log leaves out client addresses for everything else.
 
 Its error log is separate, and it can still name a path when an upstream request fails, for example if the app container is down. It holds no vote and no key, because those are in the request body.
 
@@ -73,9 +73,3 @@ The limits (see [the API notes](../api/ratings-v1.md#8-rate-limits)) keep a coun
 A counter stops counting an hour after its first hit. An hourly job deletes expired counters, so a row stays for two hours at most. When a phone deletes its data, the counter for its vote limit is cleared at once. A vote already under way when the delete runs can write that counter again just after; the hourly job then removes it as it expires, within about 2 hours.
 
 Database backups made by the deploy leave these counters out. Backups made before this release still hold theirs until they rotate out. The deploy keeps the last 5.
-
-#### The host nginx
-
-The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. The steps to stop it logging the ratings paths are written down in [the deploy runbook](../runbooks/deploy.md) (setup step 8d), for when that changes.
-
-`enrolled_at` and `updated_at` keep only the day, so they can't be matched to a line in that log. `signed_at` is kept to the second, because the server needs it to tell a newer vote from an older one, and it is always within 10 minutes of when the vote was sent. So until the host nginx log changes, whoever runs the server could match a vote to an address by its `signed_at`. They could also match the key, and so its other votes.

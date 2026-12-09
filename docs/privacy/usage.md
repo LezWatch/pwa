@@ -88,14 +88,10 @@ Weekly totals are kept indefinitely: they say nothing about anyone. Daily error 
 
 Laravel writes nothing per request for the counts. A refused request (a bad body, or the rate limit) is returned to the phone and is never reported or logged (`ShouldntReport`), the same as the ratings.
 
-#### The app's nginx
+#### The web host
 
-The nginx inside the Docker stack does not write an access line for `/api/usage*`. It skips it with the ratings paths, through the map in `docker/nginx/default.conf`, which fails closed the same way (see [the ratings notes](ratings.md#the-apps-nginx)). The request body, with the flags and kinds, is never logged by anything.
+The nginx on the server and inside the Docker stack do not write an access line for `/api/usage*`. It skips it with the ratings paths, through the map in `docker/nginx/default.conf`, which fails closed the same way (see [the ratings notes](ratings.md#the-apps-nginx)). The request body, with the flags and kinds, is never logged by anything.
 
 #### Rate-limit counters
 
 Each endpoint allows 10 requests an hour per address, which leaves room for many phones behind one shared address while making it slow for one address to pad the totals. An IPv6 address counts as its /64. The counters are the same as the ratings' (see [the ratings notes](ratings.md#rate-limit-counters)): named with a keyed hash of the address, never the address itself, and deleted within about 2 hours.
-
-#### The host nginx
-
-The host nginx access log on the server keeps request paths, addresses, times and user agents. Until setup step 8d in [the deploy runbook](../runbooks/deploy.md) is live, it shows that an address sent a usage ping or an error count, and when, as it already shows that the address loaded `/api/shows`. It doesn't show what was sent: the body isn't logged, and the stored totals have no time finer than the day, so a log line can't be matched to what it added. One exception: in a week when only one or two phones send counts, that week's totals describe those phones, and whoever runs the server could pair them with the addresses in this log. Once 8d is live, those lines aren't written.
