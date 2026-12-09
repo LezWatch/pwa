@@ -49,7 +49,7 @@ it('the feedback link carries nothing from the phone, and the version is shown t
 it('the privacy notes link opens in the browser too', () => {
     render(<Help />);
     const link = screen.getByRole('link', { name: 'The full privacy notes (opens in a new tab)' });
-    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/ratings-and-privacy/');
+    expect(link.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/privacy/');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
 });
@@ -62,11 +62,27 @@ it('the code link opens the LezWatch/pwa repository in the browser', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
 });
 
+it('credits TMDB and JustWatch for availability, like setup does, and both open in the browser', () => {
+    render(<Help />);
+    const tmdb = screen.getByRole('link', { name: /^TMDB/ });
+    const justwatch = screen.getByRole('link', { name: /^JustWatch/ });
+    expect(tmdb.getAttribute('href')).toBe('https://www.themoviedb.org/');
+    expect(justwatch.getAttribute('href')).toBe('https://www.justwatch.com/');
+    for (const link of [tmdb, justwatch]) {
+        expect(link.getAttribute('target')).toBe('_blank');
+        expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+});
+
 it('has the nav with Help current, and Tab reaches the feedback link before the nav', async () => {
     render(<Help />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Help' }).getAttribute('aria-current')).toBe('page');
-    // The page's links in reading order: the code, the privacy notes, then feedback.
+    // The page's links in reading order: the credits, the code, the privacy notes, then feedback.
+    await userEvent.tab();
+    expect(document.activeElement?.getAttribute('href')).toBe('https://www.themoviedb.org/');
+    await userEvent.tab();
+    expect(document.activeElement?.getAttribute('href')).toBe('https://www.justwatch.com/');
     await userEvent.tab();
     expect(document.activeElement?.getAttribute('href')).toBe('https://github.com/LezWatch/pwa');
     await userEvent.tab();

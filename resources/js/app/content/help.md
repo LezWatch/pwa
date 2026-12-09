@@ -17,6 +17,10 @@ keep feedback last. The button's address is in screens/Help.tsx.
 
 It finds shows from the LezWatch.TV catalogue that you can watch where you live. Pick your region and streaming services, then filter by genre and trope, and hide content you'd rather not see.
 
+## Where does the streaming information come from?
+
+Which services have a show, and where, is powered by [TMDB](https://www.themoviedb.org/) and [JustWatch](https://www.justwatch.com/). The shows themselves, with their genres, tropes and stars, come from LezWatch.TV.
+
 ## Who made this?
 
 The LezWatch.TV team (led by Mika Epstein). The app's code is public, in the [LezWatch/pwa](https://github.com/LezWatch/pwa) repository on GitHub.
@@ -33,7 +37,7 @@ To stop floods, the server counts requests per address for up to two hours, unde
 
 On iPhone, Safari can clear a site's data after about a week without use unless the app is on your Home Screen. An encrypted backup, from Settings, lets you restore it.
 
-[The full privacy notes](https://lezwatchtv.com/web-apps/ratings-and-privacy/)
+[The full privacy notes](https://lezwatchtv.com/web-apps/privacy/)
 
 ## Usage counts
 
