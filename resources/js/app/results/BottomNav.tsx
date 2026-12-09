@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { backToList, navigate, type Route } from '../router';
-import { GlobeIcon, SettingsIcon, SlidersIcon, TvIcon } from './icons';
+import { HelpIcon, SettingsIcon, SlidersIcon, TvIcon } from './icons';
 
 /** Asks Home to open the filter sheet once it has the list: how Filters works from Settings. */
 export const OPEN_FILTERS_STATE = { openFilters: true } as const;
@@ -11,17 +11,17 @@ export function BottomNav({
     filtersDisabled = false,
 }: {
     /** 'show' is a show's detail screen: part of Shows, so Shows is marked current there. */
-    current: 'shows' | 'show' | 'settings';
+    current: 'shows' | 'show' | 'settings' | 'help';
     /** On Shows, Filters opens the sheet in place. Elsewhere it goes to Shows and opens it there. */
     onFilters?(from: HTMLElement): void;
     /** The sheet can't open before the list loads; say so rather than do nothing. */
     filtersDisabled?: boolean;
 }) {
-    const go = (route: Route, state?: unknown) => (e: MouseEvent) => {
+    const go = (route: Route) => (e: MouseEvent) => {
         e.preventDefault();
-        navigate(route, { state });
+        navigate(route);
     };
-    const here = (screen: 'shows' | 'settings') =>
+    const here = (screen: 'shows' | 'help' | 'settings') =>
         current === screen || (screen === 'shows' && current === 'show') ? 'page' : undefined;
     const onShows = (e: MouseEvent) => {
         e.preventDefault();
@@ -52,12 +52,13 @@ export function BottomNav({
                 Filters
             </button>
             <a
-                href="/setup/1"
+                href="/help"
+                aria-current={here('help')}
                 className="lw-app-nav__item"
-                onClick={go({ name: 'setup', step: 1 }, current === 'settings' ? { from: 'settings' } : undefined)}
+                onClick={current === 'help' ? (e) => e.preventDefault() : go({ name: 'help' })}
             >
-                <GlobeIcon />
-                Region
+                <HelpIcon />
+                Help
             </a>
             <a
                 href="/settings"

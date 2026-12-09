@@ -82,7 +82,7 @@ it('renders the home screen once setup is complete', async () => {
     await saveSettings({ setupComplete: true, region: 'US' });
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Your Shows' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Region' }).getAttribute('href')).toBe('/setup/1');
+    expect(screen.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
 });
 
 it('sends /settings to setup step 1 until setup is complete', async () => {
@@ -97,6 +97,23 @@ it('renders Settings at /settings once setup is complete', async () => {
     history.replaceState(null, '', '/settings');
     render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeTruthy();
+});
+
+it('sends /help to setup step 1 until setup is complete', async () => {
+    history.replaceState(null, '', '/help');
+    render(<App />);
+    expect(await screen.findByText('step 1')).toBeTruthy();
+    expect(location.pathname).toBe('/setup/1');
+});
+
+it('Help in the nav opens Help, with Help marked current', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Your Shows' });
+    await userEvent.click(screen.getByRole('link', { name: 'Help' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Help' })).toBeTruthy();
+    expect(location.pathname).toBe('/help');
+    expect(screen.getByRole('link', { name: 'Help' }).getAttribute('aria-current')).toBe('page');
 });
 
 it('Settings in the nav opens Settings, and Filters there opens the filter sheet on Shows', async () => {

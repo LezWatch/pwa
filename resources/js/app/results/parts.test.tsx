@@ -115,10 +115,32 @@ it('has four nav items, Shows current', () => {
     expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBeNull();
 });
 
-it('Region navigates to setup step 1', async () => {
+it('has Help where Region was, and no Region item: region and services are in Settings', () => {
     render(<BottomNav current="shows" onFilters={() => {}} />);
-    await userEvent.click(screen.getByRole('link', { name: 'Region' }));
-    expect(location.pathname).toBe('/setup/1');
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const items = [...nav.querySelectorAll('a, button')].map((el) => el.textContent);
+    expect(items).toEqual(['Shows', 'Filters', 'Help', 'Settings']);
+    expect(within(nav).queryByRole('link', { name: 'Region' })).toBeNull();
+});
+
+it('Help navigates to /help', async () => {
+    render(<BottomNav current="shows" onFilters={() => {}} />);
+    await userEvent.click(screen.getByRole('link', { name: 'Help' }));
+    expect(location.pathname).toBe('/help');
+});
+
+it('on Help, Help is current and clicking it stays put', async () => {
+    history.replaceState(null, '', '/help');
+    const push = vi.spyOn(history, 'pushState');
+    render(<BottomNav current="help" />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const help = within(nav).getByRole('link', { name: 'Help' });
+    expect(help.getAttribute('aria-current')).toBe('page');
+    expect(within(nav).getByRole('link', { name: 'Shows' }).getAttribute('aria-current')).toBeNull();
+    expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBeNull();
+    await userEvent.click(help);
+    expect(location.pathname).toBe('/help');
+    expect(push).not.toHaveBeenCalled();
 });
 
 it('Shows click stays put and Filters calls onFilters', async () => {
@@ -131,15 +153,15 @@ it('Shows click stays put and Filters calls onFilters', async () => {
     expect(onFilters).toHaveBeenCalledWith(button);
 });
 
-it('on Settings, Settings is current, and Region and Settings navigate', async () => {
+it('on Settings, Settings is current, and Help navigates', async () => {
     history.replaceState(null, '', '/settings');
     render(<BottomNav current="settings" />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page');
     expect(within(nav).getByRole('link', { name: 'Shows' }).getAttribute('aria-current')).toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: 'Region' }));
-    expect(location.pathname).toBe('/setup/1');
-    expect((history.state as { from?: string } | null)?.from).toBe('settings');
+    expect(within(nav).getByRole('link', { name: 'Help' }).getAttribute('aria-current')).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Help' }));
+    expect(location.pathname).toBe('/help');
 });
 
 it('on a show, Shows is current and goes back to the list it came from', async () => {
