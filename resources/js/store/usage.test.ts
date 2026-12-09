@@ -3,10 +3,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { version } from '../../../package.json';
 import { exportBackup } from './backup';
 import { decryptBackup } from './backup-format';
-import { DB_NAME, STORES, __resetForTests, closeDb, getDb } from './db';
+import { DB_NAME, DB_VERSION, STORES, __resetForTests, closeDb, getDb } from './db';
+import { importBackup } from './import';
 import { getSettings, saveSettings } from './settings';
 import {
     __resetUsageForTests,
+    __usageRecordForTests,
     flushUsage,
     getUsageCounts,
     noteError,
@@ -43,10 +45,7 @@ function at(ms: number): void {
     vi.setSystemTime(ms);
 }
 
-async function record() {
-    const db = await getDb();
-    return db.get('usage', 'state');
-}
+const record = __usageRecordForTests;
 
 beforeEach(() => {
     closeDb();
@@ -285,7 +284,7 @@ test('kinds left from an older version are dropped, not counted against this one
     await setUsageCounts(true);
     await flushUsage();
     const db = await getDb();
-    await db.put('usage', { ...(await record())!, day: '2026-12-09', errors: { version: '0.0.1', kinds: ['store'] } }, 'state');
+    await db.put('settings', { ...(await record())!, day: '2026-12-09', errors: { version: '0.0.1', kinds: ['store'] } }, 'usage');
 
     await noteError('other');
     at(WED + DAY);
@@ -335,7 +334,7 @@ test('turning it off and on in one week does not ping twice', async () => {
 });
 
 test('the panic wipe clears the usage state with everything else', async () => {
-    expect(STORES).toContain('usage');
+    expect(STORES).toContain('settings');
     await setUsageCounts(true);
     await flushUsage();
     await noteFeature('rated');
@@ -362,24 +361,32 @@ test('the usage state is not in the backup, and the setting is not in Settings',
     expect(Object.keys(await getSettings())).not.toContain('usage');
 });
 
-test('opening a version 1 database adds the usage store and keeps the data', async () => {
-    const old = await openDB(DB_NAME, 1, {
-        upgrade(db) {
-            db.createObjectStore('settings');
-            db.createObjectStore('watched', { keyPath: 'showId' });
-            db.createObjectStore('ratings', { keyPath: 'showId' });
-            db.createObjectStore('identity');
-        },
-    });
-    await old.put('watched', { showId: 7, watchedAt: 1 });
-    old.close();
-
+test('the database stays at version 1: an older build served from the cache can still open it', async () => {
+    expect(DB_VERSION).toBe(1);
+    await setUsageCounts(true);
     await saveSettings({ region: 'CA' });
-    const db = await getDb();
-    expect([...db.objectStoreNames].sort()).toEqual(['identity', 'ratings', 'settings', 'usage', 'watched']);
-    expect(await db.get('watched', 7)).toEqual({ showId: 7, watchedAt: 1 });
-    expect(await getUsageCounts()).toBe(false);
+
+    // What a 0.5.0 page does: open version 1 and read its Settings.
+    closeDb();
+    const old = await openDB(DB_NAME, 1);
+    expect([...old.objectStoreNames].sort()).toEqual(['identity', 'ratings', 'settings', 'watched']);
+    expect((await old.get('settings', 'current')).region).toBe('CA');
+    old.close();
 });
+
+test('restoring a backup keeps this phone\'s usage state and setting', async () => {
+    await setUsageCounts(true);
+    await flushUsage();
+    const { blob } = await exportBackup('correct horse battery');
+    await setUsageCounts(false);
+    await setUsageCounts(true);
+
+    await importBackup(blob, 'correct horse battery');
+
+    expect(await getUsageCounts()).toBe(true);
+    expect((await record())?.week).toBe('2026-12-07');
+});
+
 
 test('only names from the fixed lists are ever sent, whatever the record holds', async () => {
     await setUsageCounts(true);
@@ -387,13 +394,13 @@ test('only names from the fixed lists are ever sent, whatever the record holds',
     const db = await getDb();
     const state = (await record())!;
     await db.put(
-        'usage',
+        'settings',
         {
             ...state,
             used: { '2026-12-07': ['rated', 'US', 'rated', 'show-90001'] as never },
             errors: { version, kinds: ['store', 'TypeError: secret'] as never, extra: 'x' } as never,
         },
-        'state',
+        'usage',
     );
 
     at(WED + 7 * DAY);

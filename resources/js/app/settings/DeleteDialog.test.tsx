@@ -15,7 +15,7 @@ import {
     setWatched,
     wipeEverything,
 } from '../../store';
-import { getDb } from '../../store/db';
+import { __usageRecordForTests } from '../../store/usage';
 import { __resetForTests, closeDb } from '../../store/db';
 import { deleteServerData } from '../data';
 import { ReportContext } from '../errors';
@@ -131,7 +131,7 @@ it('Delete my data clears the usage counts\' state too: the setting goes back to
     await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
 
     expect(await getUsageCounts()).toBe(false);
-    expect(await (await getDb()).get('usage', 'state')).toBeUndefined();
+    expect(await __usageRecordForTests()).toBeUndefined();
     vi.unstubAllGlobals();
 });
 

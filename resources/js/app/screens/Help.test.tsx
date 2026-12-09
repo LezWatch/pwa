@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { __usageRecordForTests } from '../../store/usage';
 import { version } from '../../../../package.json';
 import source from '../content/help.md?raw';
 import { parseSections } from '../content/markdown';
@@ -64,7 +65,7 @@ it('has the nav with Help current, and Tab reaches the feedback link before the 
 });
 
 it('with usage counts on, opening Help is noted as the help flag', async () => {
-    const { closeDb, getDb, __resetForTests } = await import('../../store/db');
+    const { closeDb, __resetForTests } = await import('../../store/db');
     const { setUsageCounts } = await import('../../store');
     closeDb();
     __resetForTests();
@@ -73,7 +74,7 @@ it('with usage counts on, opening Help is noted as the help flag', async () => {
     render(<Help />);
 
     await vi.waitFor(async () => {
-        const state = await (await getDb()).get('usage', 'state');
+        const state = await __usageRecordForTests();
         expect(Object.values(state?.used ?? {}).flat()).toEqual(['help']);
     });
 });

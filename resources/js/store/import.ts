@@ -137,7 +137,8 @@ export async function importBackup(
             throw new BackupError('key-change-needs-confirmation');
         }
         await Promise.all([
-            tx.objectStore('settings').clear(),
+            // The Settings only: the usage counts' record (#171) is this phone's, not the backup's.
+            tx.objectStore('settings').delete('current'),
             tx.objectStore('watched').clear(),
             tx.objectStore('ratings').clear(),
             tx.objectStore('identity').clear(),

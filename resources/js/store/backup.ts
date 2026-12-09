@@ -32,7 +32,8 @@ export async function exportBackup(passphrase: string): Promise<{ blob: Blob; fi
                 tx.objectStore('identity').get('primary'),
                 tx.done,
             ]);
-            return { settings, watched, ratings, identity };
+            // `current` is always the Settings; the usage counts' record sits under another key.
+            return { settings: settings as Settings | undefined, watched, ratings, identity };
         },
     );
 

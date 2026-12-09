@@ -15,7 +15,8 @@ import {
     setUsageCounts,
     type Settings as S,
 } from '../../store';
-import { __resetForTests, closeDb, getDb } from '../../store/db';
+import { __resetForTests, closeDb } from '../../store/db';
+import { __usageRecordForTests } from '../../store/usage';
 import { OfflineError } from '../data';
 import { ReportContext } from '../errors';
 import { reload } from '../reload';
@@ -268,7 +269,7 @@ describe('Send anonymous usage counts', () => {
         await userEvent.click(usageSwitch());
 
         await vi.waitFor(async () => expect(await getUsageCounts()).toBe(false));
-        const state = await (await getDb()).get('usage', 'state');
+        const state = await __usageRecordForTests();
         expect(state?.used).toEqual({});
         expect(state?.errors).toBeNull();
     });
@@ -290,7 +291,7 @@ it('with usage counts on, an export is noted as the backup flag', async () => {
         expect(await screen.findByText('Backup saved.')).toBeTruthy();
 
         await vi.waitFor(async () => {
-            const state = await (await getDb()).get('usage', 'state');
+            const state = await __usageRecordForTests();
             expect(Object.values(state?.used ?? {}).flat()).toEqual(['backup']);
         });
     } finally {

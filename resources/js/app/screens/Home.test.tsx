@@ -15,7 +15,8 @@ import {
     setWatched,
     type Settings,
 } from '../../store';
-import { __resetForTests, closeDb, getDb } from '../../store/db';
+import { __resetForTests, closeDb } from '../../store/db';
+import { __usageRecordForTests } from '../../store/usage';
 import { loadCatalogue, OfflineError } from '../data';
 import { filterShows } from '../results/filter';
 import { nothingMatches } from '../results/suggest';
@@ -926,9 +927,9 @@ it('with usage counts on, a filter change is noted as the filters flag, never it
     expect(await screen.findByText('3 shows')).toBeTruthy();
 
     await vi.waitFor(async () => {
-        const state = await (await getDb()).get('usage', 'state');
+        const state = await __usageRecordForTests();
         expect(Object.values(state?.used ?? {}).flat()).toEqual(['filters']);
     });
-    const state = await (await getDb()).get('usage', 'state');
+    const state = await __usageRecordForTests();
     expect(JSON.stringify(state)).not.toMatch(/death|hideQueerDeath|netflix|US/);
 });

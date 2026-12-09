@@ -19,7 +19,8 @@ import {
     type SendOptions,
     type Settings,
 } from '../../store';
-import { __resetForTests, closeDb, getDb } from '../../store/db';
+import { __resetForTests, closeDb } from '../../store/db';
+import { __usageRecordForTests } from '../../store/usage';
 import { OfflineError } from '../data';
 import { faceOf } from '../rating/faces';
 import { ReportContext } from '../errors';
@@ -486,7 +487,7 @@ it('names the check "Watched and rated" for a rated show', async () => {
 
 /** The feature flags the usage counts have noted, across this week and last. */
 async function usedFlags(): Promise<string[]> {
-    const state = await (await getDb()).get('usage', 'state');
+    const state = await __usageRecordForTests();
     return Object.values(state?.used ?? {}).flat();
 }
 
@@ -502,7 +503,7 @@ it('with usage counts on, notes that a show page was opened, a show marked watch
 
     await rateAndSave(4);
     await vi.waitFor(async () => expect(await usedFlags()).toEqual(['show', 'watched', 'rated']));
-    const state = await (await getDb()).get('usage', 'state');
+    const state = await __usageRecordForTests();
     expect(JSON.stringify(state)).not.toMatch(/90001|Lantern|"4"|:4\b/);
 });
 
@@ -511,5 +512,5 @@ it('with usage counts off, notes nothing', async () => {
     await open();
     await rateAndSave(4);
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(await (await getDb()).get('usage', 'state')).toBeUndefined();
+    expect(await __usageRecordForTests()).toBeUndefined();
 });

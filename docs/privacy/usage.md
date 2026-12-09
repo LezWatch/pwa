@@ -22,7 +22,7 @@ The first time the app opens in a new week (Monday to Sunday, UTC), once it is o
 | `installed` | Whether the app is running from the Home Screen |
 | `features` | Which of these were used in the week before: `filters` (changed a filter or the sort), `show` (opened a show's page), `watched` (marked a show watched), `rated` (rated a show), `backup` (exported a backup), `help` (opened Help) |
 
-A feature flag says a feature was used, never what was chosen: no filter values, services, shows, stars or terms. The phone sends flags only if its last ping was in the week just before, so every flag counted for a week comes from a phone counted that week. Otherwise it drops them.
+A feature flag says a feature was used, never what was chosen: no filter values, services, shows, stars or terms. The phone sends flags only if its last ping was in the week just before. Otherwise it drops them. So the flags counted for a week come from phones counted that week, give or take a phone whose clock is a day or more out: the phone uses its own clock to decide when its week starts, and the server uses its own to decide which week to count.
 
 ### At most once a day: `POST /api/usage/errors`
 
@@ -72,7 +72,7 @@ No IP address, user agent, device ID, platform, browser, country, screen size or
 
 ## On the phone
 
-The phone keeps its own record of when it last sent a ping and an error count, which flags and kinds are waiting, and whether the setting is on. It is separate from your settings and isn't in the backup, so a backup restored onto another phone starts with the setting off there. A phone that was wiped, or restored, may be counted twice in one week. That's acceptable.
+The phone keeps its own record of when it last sent a ping and an error count, which flags and kinds are waiting, and whether the setting is on. It is separate from your settings and isn't in the backup: restoring a backup leaves this phone's record as it was, and a backup restored onto another phone starts with the setting off there. A phone that was wiped may be counted twice in one week. That's acceptable. A request that times out isn't sent again, since the server may have counted it, so now and then a phone goes uncounted for a week instead.
 
 Turning the setting off clears the waiting flags and kinds, so nothing gathered while it was on is sent later. "Delete my data" clears the record with everything else.
 

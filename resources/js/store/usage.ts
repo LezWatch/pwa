@@ -27,7 +27,8 @@ export interface UsageRecord {
     errors: { version: string; kinds: ErrorKind[] } | null;
 }
 
-const KEY = 'state';
+/** The record's key in the `settings` store, beside `current` (the Settings). */
+const KEY = 'usage';
 const DAY_MS = 86_400_000;
 const TIMEOUT_MS = 10_000;
 
@@ -60,13 +61,13 @@ function offline(): boolean {
 }
 
 function read(): Promise<UsageRecord> {
-    return readDb(empty, async (db) => ({ ...empty(), ...(await db.get('usage', KEY)) }));
+    return readDb(empty, async (db) => ({ ...empty(), ...((await db.get('settings', KEY)) as UsageRecord | undefined) }));
 }
 
 /** Reads, changes and writes the record in one transaction, and returns what `change` returns. */
 function update<R>(change: (record: UsageRecord) => R): Promise<R> {
-    return writeTx(['usage'], async (tx) => {
-        const record: UsageRecord = { ...empty(), ...(await tx.store.get(KEY)) };
+    return writeTx(['settings'], async (tx) => {
+        const record: UsageRecord = { ...empty(), ...((await tx.store.get(KEY)) as UsageRecord | undefined) };
         const result = change(record);
         await tx.store.put(record, KEY);
         return result;
@@ -145,7 +146,8 @@ type Outcome = 'sent' | 'retry' | 'drop';
 /**
  * One bare POST. No credentials, no referrer (the page's address can name a show), and
  * keepalive so it isn't cut off if the app is closed. A network error, a 429 or a 5xx is
- * worth trying again later; any other refusal is not.
+ * worth trying again later; any other refusal is not, and neither is a timeout: the server
+ * may have counted a request whose answer never came, and counting it twice is worse.
  */
 async function post(route: '/api/usage' | '/api/usage/errors', body: object): Promise<Outcome> {
     const controller = new AbortController();
@@ -164,7 +166,7 @@ async function post(route: '/api/usage' | '/api/usage/errors', body: object): Pr
         if (res.ok) return 'sent';
         return res.status === 429 || res.status >= 500 ? 'retry' : 'drop';
     } catch {
-        return 'retry';
+        return controller.signal.aborted ? 'drop' : 'retry';
     } finally {
         clearTimeout(timer);
     }
@@ -258,6 +260,14 @@ export function flushUsage(): Promise<void> {
         flushing = null;
     });
     return flushing;
+}
+
+/** Test helper: the stored record as it is, or undefined. Not part of the public API. */
+export function __usageRecordForTests(): Promise<UsageRecord | undefined> {
+    return readDb(
+        () => undefined,
+        async (db) => (await db.get('settings', KEY)) as UsageRecord | undefined,
+    );
 }
 
 /** Test helper. Not part of the public API. */
