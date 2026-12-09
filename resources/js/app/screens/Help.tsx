@@ -4,18 +4,14 @@ import source from '../content/help.md?raw';
 import { parseSections, type Inline } from '../content/markdown';
 import { BottomNav } from '../results/BottomNav';
 
-const ISSUES = 'https://github.com/LezWatch/pwa/issues/new';
-
 /**
- * A new GitHub issue with a title and body started. It carries the app's version and nothing
- * else: no settings, filters, watched list, ratings or key. The server is never involved.
+ * The feedback form on LezWatch.TV. Name and email are optional there, so nobody has to say who
+ * they are. The link carries nothing from this phone, not even the app version: the version is
+ * shown under the button for people to copy in if they want.
  */
-export function feedbackUrl(appVersion: string = version): string {
-    const body = `What happened, or what's your idea?\n\n\n\nApp version: ${appVersion}\n`;
-    return `${ISSUES}?${new URLSearchParams({ title: 'Feedback: ', body })}`;
-}
+export const FEEDBACK_URL = 'https://lezwatchtv.com/web-apps/';
 
-/** Opens in the browser, never in the app's window, and tells GitHub nothing about this page. */
+/** Opens in the browser, never in the app's window, and tells the other site nothing about this page. */
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
 // The space sits outside the hidden span: accessible names trim each element's own text.
 const newTab = (
@@ -56,10 +52,13 @@ export function Help() {
                     ))}
                     {/* Feedback is last (#130), so its button goes under the last section. */}
                     {s === sections.length - 1 ? (
-                        <a href={feedbackUrl()} className="lw-btn lw-btn--outline lw-app-show__wide" {...external}>
-                            Send feedback on GitHub
-                            {newTab}
-                        </a>
+                        <>
+                            <a href={FEEDBACK_URL} className="lw-btn lw-btn--outline lw-app-show__wide" {...external}>
+                                Send feedback
+                                {newTab}
+                            </a>
+                            <p className="lw-app-show__hint lw-app-small">App version {version}</p>
+                        </>
                     ) : null}
                 </section>
             ))}

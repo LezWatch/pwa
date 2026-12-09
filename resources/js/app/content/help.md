@@ -9,8 +9,8 @@ What works here:
   (These notes ship in the bundle, so don't write a full address in them.)
 - Anything else (bold, lists, HTML) shows as plain text.
 
-The last section gets the "Send feedback on GitHub" button under it, so keep
-feedback last. The button and its prefilled issue are in screens/Help.tsx.
+The last section gets the "Send feedback" button and the app version under it, so
+keep feedback last. The button's address is in screens/Help.tsx.
 -->
 
 ## What is this app?
@@ -43,4 +43,4 @@ You can rate a show once you've marked it as watched. Each phone has one rating 
 
 ## Submit feedback
 
-Found a bug, or have an idea? Tell us on GitHub. You'll need a GitHub account, and what you write there is public. The form starts with the app's version, and nothing else from this phone.
+Found a bug, or have an idea? Tell us on LezWatch.TV's feedback form. You don't need an account, and your name and email are optional: leave an email only if you'd like a reply. It helps if you mention the app version, shown under the button.
