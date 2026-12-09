@@ -28,10 +28,10 @@ const ALLOWED_EXACT = [
     // The credit links under setup step 1's service grid. Links a person may follow, not requests.
     'https://www.themoviedb.org/',
     'https://www.justwatch.com/',
-    // The Help screen's links: the LezWatch.TV feedback form, and the privacy notes.
+    // The Help screen's links: the LezWatch.TV feedback form and privacy notes.
     // Links a person may follow, not requests.
     'https://lezwatchtv.com/web-apps/',
-    'https://github.com/LezWatch/pwa/blob/production/docs/privacy/ratings.md',
+    'https://lezwatchtv.com/web-apps/ratings-and-privacy/',
 ];
 
 function walk(dir, keep) {

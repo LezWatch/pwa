@@ -33,7 +33,7 @@ To stop floods, the server counts requests per address for up to two hours, unde
 
 On iPhone, Safari can clear a site's data after about a week without use unless the app is on your Home Screen. An encrypted backup, from Settings, lets you restore it.
 
-[The full privacy notes](https://github.com/LezWatch/pwa/blob/production/docs/privacy/ratings.md)
+[The full privacy notes](https://lezwatchtv.com/web-apps/ratings-and-privacy/)
 
 ## What are ratings for?
 
