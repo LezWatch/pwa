@@ -39,11 +39,11 @@ it('explains the filters reason', () => {
     expect(screen.getByText("No show on your services fits every filter you've set. Loosen one and your list will grow.")).toBeTruthy();
 });
 
-it('points to the death switch when only it hides the shows', () => {
+it('points to the death switch in the Hiding line when only it hides the shows', () => {
     setup({ reason: 'queer-death', suggestions: [] });
     expect(
         screen.getByText(
-            'Every show that fits your other filters has a queer character who dies. Turn off "Hide shows where a queer character dies" above to see them.',
+            'Every show that fits your other filters has a queer character who dies. Open "Hiding" above and turn off "Hide shows where a queer character dies" to see them.',
         ),
     ).toBeTruthy();
     expect(screen.queryByText(/Loosen one/)).toBeNull();

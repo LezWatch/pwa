@@ -12,9 +12,20 @@ export interface Settings {
     starsOnly: boolean;
     starTiers: Array<'gold' | 'silver' | 'bronze'>;
     showAnti: boolean;
-    /** List order only: on-air shows first. Hides nothing, so it is not a filter. */
-    onAirFirst: boolean;
+    /** Hide shows this device has marked watched. Checked on the device only. */
+    hideWatched: boolean;
+    /** Hide shows this device rated Hate, Dislike or Meh. Checked on the device only. */
+    hideLowRated: boolean;
+    /** List order only. Hides nothing, so it is not a filter. */
+    sort: SortOrder;
 }
+
+/**
+ * 'best': LezWatch score, then title, then id. 'on-air': the same, with every on-air show first.
+ * 'newest' and 'oldest': by first-season year, shows with no year last, ties by 'best'.
+ */
+export type SortOrder = 'best' | 'on-air' | 'newest' | 'oldest';
+export const SORT_ORDERS: readonly SortOrder[] = ['best', 'on-air', 'newest', 'oldest'];
 
 export class SettingsError extends Error {
     constructor(message: string) {
@@ -40,7 +51,9 @@ export function defaultSettings(): Settings {
         starsOnly: false,
         starTiers: ['gold', 'silver', 'bronze'],
         showAnti: false,
-        onAirFirst: true,
+        hideWatched: false,
+        hideLowRated: false,
+        sort: 'on-air',
     };
 }
 
@@ -102,6 +115,18 @@ export function validateSettings(value: unknown): Settings {
         fail('starTiers');
     }
 
+    // Added in 0.5.0, replacing 0.3.0's onAirFirst. Older records and backups load as their old
+    // order: onAirFirst on (or missing, which meant on) is 'on-air', and off is 'best'.
+    let sort: SortOrder;
+    if (v.sort === undefined) {
+        const onAirFirst = v.onAirFirst === undefined ? true : bool(v.onAirFirst, 'onAirFirst');
+        sort = onAirFirst ? 'on-air' : 'best';
+    } else if ((SORT_ORDERS as readonly unknown[]).includes(v.sort)) {
+        sort = v.sort as SortOrder;
+    } else {
+        fail('sort');
+    }
+
     return {
         schema: 1,
         setupComplete: bool(v.setupComplete, 'setupComplete'),
@@ -114,14 +139,19 @@ export function validateSettings(value: unknown): Settings {
         starsOnly: bool(v.starsOnly, 'starsOnly'),
         starTiers: [...(tiers as Settings['starTiers'])],
         showAnti: bool(v.showAnti, 'showAnti'),
-        // Added in 0.3.0. Records and backups from before it have no key and come back on.
-        onAirFirst: v.onAirFirst === undefined ? true : bool(v.onAirFirst, 'onAirFirst'),
+        // Added in 0.5.0. Records and backups from before it have no key and hide nothing.
+        hideWatched: v.hideWatched === undefined ? false : bool(v.hideWatched, 'hideWatched'),
+        hideLowRated: v.hideLowRated === undefined ? false : bool(v.hideLowRated, 'hideLowRated'),
+        sort,
     };
 }
 
 /** The stored record over the defaults, validated. Internal: the backup reads it too. */
 export function withDefaults(stored: Partial<Settings> | undefined): Settings {
-    return validateSettings({ ...defaultSettings(), ...stored });
+    const merged: Record<string, unknown> = { ...defaultSettings(), ...stored };
+    // A record from before 0.5.0 has onAirFirst and no sort: the default mustn't hide its order.
+    if (stored && !('sort' in stored)) delete merged.sort;
+    return validateSettings(merged);
 }
 
 export async function getSettings(): Promise<Settings> {
