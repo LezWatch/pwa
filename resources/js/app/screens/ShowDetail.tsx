@@ -21,12 +21,13 @@ import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon } from '../resul
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
 import { ViewerScore } from '../results/ViewerScore';
 import { backToList } from '../router';
+import { lezwatchUrl, ShowLink } from './showLink';
 
 type State =
     | { kind: 'loading' }
     | { kind: 'offline' }
     | { kind: 'missing' }
-    | { kind: 'found'; title: string; score: number | null; text: CardText };
+    | { kind: 'found'; title: string; score: number | null; text: CardText; url: string | null };
 
 /**
  * Un-marks a show as watched. A rated show's vote comes back off the server first, so the
@@ -70,6 +71,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                     title: show.title,
                     score: show.lwtv_score,
                     text: cardText({ show, services }, c.data, a.data, settings),
+                    url: lezwatchUrl(show.url),
                 });
             },
             (e) => {
@@ -249,6 +251,8 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                 </>
                             ) : null}
                         </div>
+
+                        {state.url ? <ShowLink href={state.url} /> : null}
                     </>
                 ) : null}
 
