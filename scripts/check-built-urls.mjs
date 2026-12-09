@@ -31,7 +31,9 @@ const ALLOWED_EXACT = [
     // The Help screen's links: the LezWatch.TV feedback form and privacy notes.
     // Links a person may follow, not requests.
     'https://lezwatchtv.com/web-apps/',
+    'https://lezwatchtv.com/web-apps/#feedback',
     'https://lezwatchtv.com/web-apps/ratings-and-privacy/',
+    'https://github.com/LezWatch/pwa',
 ];
 
 function walk(dir, keep) {

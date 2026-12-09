@@ -19,15 +19,15 @@ It finds shows from the LezWatch.TV catalogue that you can watch where you live.
 
 ## Who made this?
 
-The LezWatch.TV team. The app's code is public, in the LezWatch/pwa repository on GitHub.
+The LezWatch.TV team (led by Mika Epstein). The app's code is public, in the [LezWatch/pwa](https://github.com/LezWatch/pwa) repository on GitHub.
 
 ## Data retention
 
-Your region, services, filters, watched list and ratings are kept on this phone. There are no accounts. Nothing is sent to us unless you rate a show.
+Your region, services, filters, watched list and ratings are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show.
 
-When you rate, your phone sends the rating with an anonymous key it made. The server keeps that key, when it was added, and one current rating per show. It doesn't store your IP address, name, email or device ID, or your past ratings.
+When you rate, your device sends the rating with an anonymous key it made. The server keeps that key, when it was added, and one current rating per show. It doesn't store your IP address, name, email or device ID, or your past ratings.
 
-Ratings and the key stay until you tap Delete my data in Settings. That deletes them from the server at once, then clears this phone. Copies can stay in server backups until those backups age out.
+Ratings and the key stay until you tap Delete my data in Settings. That deletes them from the server at once, then clears this device. Copies can stay in server backups until those backups age out.
 
 To stop floods, the server counts requests per address for up to two hours, under a hash, not the address itself. The web server in front of the app keeps its own access log, with addresses and times.
 
