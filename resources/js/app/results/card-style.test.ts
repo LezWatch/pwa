@@ -17,3 +17,8 @@ it('stacks the score meter in a card: label and number on top, the bar below', (
     // N/A sits where the number would, not across the missing bar.
     expect(rule('.lw-card .lw-score__na')).toMatch(/grid-column:\s*2/);
 });
+
+it('colors the watched mark green, with the white edge the purple header needs', () => {
+    expect(rule('.lw-app-titlewatched')).toMatch(/color:\s*var\(--green\)/);
+    expect(rule('.lw-app-titlewatched')).toMatch(/stroke:\s*#fff/);
+});

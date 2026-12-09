@@ -461,6 +461,16 @@ h2 {
     margin-left: 0.5rem;
     vertical-align: -0.1em;
 }
+/* Watched (and rated): a white check in a green disc, named for screen readers, never color alone. */
+.lw-app-titlewatched {
+    margin-left: 0.5rem;
+    vertical-align: -0.0625em;
+    color: var(--green);
+    /* The same white edge as the stars, for the purple header. */
+    stroke: #fff;
+    stroke-width: 0.75px;
+    paint-order: stroke;
+}
 .lw-app-card__score {
     font: var(--text-heading-lg);
 }
@@ -1068,6 +1078,12 @@ h2 {
     stroke: var(--ink);
 }
 .lw-app-show__marks .lw-app-titlelove {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    stroke: none;
+}
+.lw-app-show__marks .lw-app-titlewatched {
     width: 1.5rem;
     height: 1.5rem;
     margin: 0;

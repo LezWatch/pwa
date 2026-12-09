@@ -9,6 +9,7 @@ import { ChipRow } from '../results/ChipRow';
 import { FilterSheet, type SheetPage, type TermPage } from '../results/FilterSheet';
 import { filterShows, regionKnown } from '../results/filter';
 import { FilterSummary } from '../results/FilterSummary';
+import { showMark, useMarks } from '../results/marks';
 import { cardText, chips, countLabel, filterSummary, headerLine } from '../results/labels';
 import { NothingMatches } from '../results/NothingMatches';
 import { ShowCard } from '../results/ShowCard';
@@ -61,6 +62,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const report = useReport();
     const { canInstall, install } = useInstallPrompt();
     const update = useUpdateReady();
+    /** Watched and rated, read once per visit for every card. */
+    const marks = useMarks();
 
     // App re-renders with its old read after a popstate, so the prop only seeds this.
     const [settings, setSettings] = useState(initial);
@@ -407,6 +410,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
                                                     onOpen={() => keepPlace(r.show.id)}
                                                     title={r.show.title}
                                                     text={cardText(r, data.catalogue, data.availability, settings)}
+                                                    mark={showMark(marks, r.show.id)}
                                                 />
                                             ))}
                                         </div>

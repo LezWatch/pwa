@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
-import { defaultSettings, getSettings, saveSettings, type Settings } from '../../store';
+import { defaultSettings, getSettings, listRatings, listWatched, saveSettings, setRating, setWatched, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { loadCatalogue, OfflineError } from '../data';
 import { filterShows } from '../results/filter';
@@ -44,7 +44,12 @@ vi.mock('../data', async (orig) => ({
 // The real store, with a way to hold one save open.
 vi.mock('../../store', async (orig) => {
     const store = await orig<typeof import('../../store')>();
-    return { ...store, saveSettings: vi.fn(store.saveSettings) };
+    return {
+        ...store,
+        saveSettings: vi.fn(store.saveSettings),
+        listWatched: vi.fn(store.listWatched),
+        listRatings: vi.fn(store.listRatings),
+    };
 });
 
 const base: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -61,6 +66,8 @@ beforeEach(async () => {
     await saveSettings(base);
     vi.mocked(saveSettings).mockClear();
     vi.mocked(loadCatalogue).mockClear();
+    vi.mocked(listWatched).mockClear();
+    vi.mocked(listRatings).mockClear();
 });
 
 afterEach(() => {
@@ -731,5 +738,56 @@ describe('filter sheet sub-pages and history', () => {
         history.back();
         await vi.waitFor(() => expect(dialog()).toBeNull());
         expect(history.state).toEqual(before);
+    });
+});
+
+describe('watched marks', () => {
+    // With Netflix, the list is Precinct Nine (90003) then Harbor Street (90004).
+    const card = (title: string) => screen.getByRole('heading', { level: 3, name: new RegExp(title) }).closest('article')!;
+
+    it('puts a named green check on a watched show, and none on the rest', async () => {
+        await setWatched(90003, true);
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(within(card('Precinct Nine')).getByRole('img', { name: 'Watched' })).toBeTruthy());
+        expect(within(card('Harbor Street')).queryByRole('img', { name: /^Watched/ })).toBeNull();
+    });
+
+    it('names the check "Watched and rated" on a rated show', async () => {
+        await setWatched(90004, true);
+        await setRating(90004, 5);
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() =>
+            expect(within(card('Harbor Street')).getByRole('img', { name: 'Watched and rated' })).toBeTruthy(),
+        );
+        // One mark, not two.
+        expect(card('Harbor Street').querySelectorAll('.lw-app-titlewatched')).toHaveLength(1);
+    });
+
+    it('reads the watched list and ratings once per visit, not once per card', async () => {
+        await setWatched(90003, true);
+        await setWatched(90004, true);
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(screen.getAllByRole('img', { name: 'Watched' })).toHaveLength(2));
+        expect(vi.mocked(listWatched)).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(listRatings)).toHaveBeenCalledTimes(1);
+    });
+
+    it('coming back to the list after marking or unmarking a show shows the change', async () => {
+        await setWatched(90003, true);
+        const first = render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(within(card('Precinct Nine')).getByRole('img', { name: 'Watched' })).toBeTruthy());
+        // Opening a show unmounts Home; Back mounts it again.
+        first.unmount();
+        await setWatched(90003, false);
+        await setWatched(90004, true);
+
+        render(<Home settings={base} />);
+        await loaded();
+        await vi.waitFor(() => expect(within(card('Harbor Street')).getByRole('img', { name: 'Watched' })).toBeTruthy());
+        expect(within(card('Precinct Nine')).queryByRole('img', { name: /^Watched/ })).toBeNull();
     });
 });

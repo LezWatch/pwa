@@ -123,6 +123,15 @@ export const BackIcon = () => (
     </svg>
 );
 
+/** The watched mark: a green check in a circle, named so it is never color alone. */
+export const WatchedIcon = ({ className, label }: { className?: string; label: string }) => (
+    <svg viewBox="0 0 16 16" width="16" height="16" role="img" aria-label={label} className={className}>
+        <title>{label}</title>
+        <circle cx="8" cy="8" r="8" fill="currentColor" />
+        <path d="M4.5 8.25l2.25 2.25 4.75-5" fill="none" stroke="#fff" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
 export const CheckIcon = () => (
     <svg {...props}>
         <path d="M5 12l5 5 9-10" />
