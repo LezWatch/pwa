@@ -34,6 +34,10 @@ When someone un-marks a rated show as watched, the phone takes its vote back. Th
 
 No IP address, user agent, name, email, account, device ID or enrolment address. No history of past votes, and no date of the last vote.
 
+## Your backup file
+
+A backup you export from Settings holds your rating key, private half included, so a restored phone keeps voting as the same key instead of starting over. The file is encrypted with the passphrase you choose. Anyone who has both the file and the passphrase could rate as you, or delete your ratings. The export screen says so. Keep the file somewhere private.
+
 ## How long it is kept
 
 Votes and keys stay until the phone deletes them with "Delete my data", whatever their age. When a phone deletes its key, its votes are deleted with it at once.
@@ -66,6 +70,6 @@ Database backups made by the deploy leave these counters out. Backups made befor
 
 ### The host nginx
 
-The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now.
+The host nginx access log on the server does keep request paths and addresses. That log is separate from the app, and it stays as it is for now. The steps to stop it logging the ratings paths are written down in [the deploy runbook](../runbooks/deploy.md) (setup step 8d), for when that changes.
 
 The stored times (`enrolled_at`, `updated_at` and `signed_at`) are kept to the second. Until the host nginx log changes, whoever runs the server could match a vote to an address by its time.
