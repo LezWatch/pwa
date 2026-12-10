@@ -156,6 +156,14 @@ test('carries the sort order and the hide switches', async () => {
     expect(await getSettings()).toMatchObject({ sort: 'newest', hideWatched: true, hideLowRated: true });
 });
 
+// Kept as saved even while the catalogue has no dates; the list falls back on its own (listOrder).
+test('carries a recently added order', async () => {
+    const b = base();
+    b.settings = { ...b.settings, sort: 'recent' };
+    await importBackup(await fileOf(b), PASS);
+    expect((await getSettings()).sort).toBe('recent');
+});
+
 /** A backup as 0.4.0 wrote it: onAirFirst (if given), and no sort or hide switches. */
 function backup040(onAirFirst?: boolean) {
     const old = base();

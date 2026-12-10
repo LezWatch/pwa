@@ -162,6 +162,13 @@ test('exportBackup carries the sort order and the hide switches', async () => {
     expect(out.settings).not.toHaveProperty('onAirFirst');
 });
 
+test('exportBackup carries a recently added order', async () => {
+    await saveSettings({ sort: 'recent' });
+    const { blob } = await exportBackup('correct horse');
+    const out = (await decryptBackup(await blob.text(), 'correct horse')) as BackupPlaintext;
+    expect(out.settings.sort).toBe('recent');
+});
+
 test('the header is authenticated: known-answer decrypt needs the exact additional data', async () => {
     const passphrase = 'caf\u00e9 au lait';
     const file = JSON.parse(await encryptBackup(plain, passphrase, MIN_ITERATIONS));

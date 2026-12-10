@@ -41,14 +41,19 @@ function Sheet({ onPage, onBack, ...props }: Props) {
     );
 }
 
-function setup(settings: Settings = base, onApply: (d: Settings) => Promise<void> = async () => {}, marks: Marks = NO_MARKS) {
+function setup(
+    settings: Settings = base,
+    onApply: (d: Settings) => Promise<void> = async () => {},
+    marks: Marks = NO_MARKS,
+    data: Catalogue = catalogue,
+) {
     const apply = vi.fn(onApply);
     const close = vi.fn();
     const page = vi.fn();
     const back = vi.fn();
     render(
         <Sheet
-            catalogue={catalogue}
+            catalogue={data}
             availability={availability}
             settings={settings}
             marks={marks}
@@ -283,12 +288,17 @@ it('groups the Stars controls under their heading', () => {
 });
 
 describe('list order', () => {
-    const labels = ['Best match', 'Best match, on air first', 'Newest show first', 'Oldest show first'];
+    const labels = ['Best match', 'Best match, on air first', 'Newest show first', 'Oldest show first', 'Recently added first'];
+    const orderLabels = () =>
+        within(screen.getByRole('group', { name: 'List order' }))
+            .getAllByRole('radio')
+            .map((r) => r.getAttribute('aria-label') ?? r.closest('label')!.textContent);
+    /** The catalogue as WordPress sends it today: no show has an added date (lwtv-underscores#828). */
+    const undated: Catalogue = { ...catalogue, shows: catalogue.shows.map((s) => ({ ...s, added: null })) };
 
-    it('lists the four orders under List order, with on air first picked by default', () => {
+    it('lists the five orders under List order, with on air first picked by default', () => {
         setup();
-        const order = screen.getByRole('group', { name: 'List order' });
-        expect(within(order).getAllByRole('radio').map((r) => r.getAttribute('aria-label') ?? r.closest('label')!.textContent)).toEqual(labels);
+        expect(orderLabels()).toEqual(labels);
         expect(radio('Best match, on air first').checked).toBe(true);
     });
 
@@ -296,6 +306,7 @@ describe('list order', () => {
         ['Best match', 'best'],
         ['Newest show first', 'newest'],
         ['Oldest show first', 'oldest'],
+        ['Recently added first', 'recent'],
     ] as const)('applies %s', async (label, sort) => {
         const { apply } = setup();
         await userEvent.click(radio(label));
@@ -313,6 +324,35 @@ describe('list order', () => {
         expect(screen.getByText('Shows with no year come last.')).toBeTruthy();
         await userEvent.click(radio('Best match'));
         expect(screen.queryByText('Shows with no year come last.')).toBeNull();
+    });
+
+    it('says shows with no date added come last only for recently added', async () => {
+        setup();
+        expect(screen.queryByText('Shows with no date added come last.')).toBeNull();
+        await userEvent.click(radio('Recently added first'));
+        expect(screen.getByText('Shows with no date added come last.')).toBeTruthy();
+        expect(screen.queryByText('Shows with no year come last.')).toBeNull();
+        await userEvent.click(radio('Best match'));
+        expect(screen.queryByText('Shows with no date added come last.')).toBeNull();
+    });
+
+    it('leaves out recently added while no show has a date', () => {
+        setup(base, undefined, undefined, undated);
+        expect(orderLabels()).toEqual(labels.filter((l) => l !== 'Recently added first'));
+        expect(screen.queryByRole('radio', { name: 'Recently added first' })).toBeNull();
+    });
+
+    it('opens a saved recently added on the default order while it is hidden, and applies that', async () => {
+        const { apply } = setup({ ...base, sort: 'recent' }, undefined, undefined, undated);
+        expect(radio('Best match, on air first').checked).toBe(true);
+        expect(screen.queryByText('Shows with no date added come last.')).toBeNull();
+        await userEvent.click(applyBtn());
+        expect(apply).toHaveBeenCalledWith(expect.objectContaining({ sort: defaultSettings().sort }));
+    });
+
+    it('opens a saved recently added as picked once the catalogue has dates', () => {
+        setup({ ...base, sort: 'recent' });
+        expect(radio('Recently added first').checked).toBe(true);
     });
 
     it('Reset puts it back to on air first', async () => {

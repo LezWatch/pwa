@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Add a "Recently added first" list order, for the shows that most recently reached LezWatch.TV. Shows with no date go last, and ties keep the best-match order. It appears once LezWatch.TV sends the dates; until then it stays hidden, and a saved or restored choice of it falls back to the default order.
+- Accept an optional `added` date on each show in the catalogue (ISO 8601 UTC). It stays schema 1. A show without one reads as `null`, and the sync passes that on to phones.
+
 ## [0.5.1] - 2026-12-09
 
 ### Added
