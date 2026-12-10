@@ -40,16 +40,19 @@ async function load<T>(route: DataRoute): Promise<{ data: T; fromCache: boolean 
 
 /**
  * Fills in show fields an older catalogue lacks: one cached on the phone before the
- * server had them, or synced before WordPress sent them (lwtv-underscores#792).
+ * server had them, or synced before WordPress sent them (lwtv-underscores#792, #828).
  * A missing `we_love` is false and a missing `seasons` is null, as is a value
- * that isn't a bool or a positive whole number.
+ * that isn't a bool or a positive whole number. A missing `added` is null, as is
+ * one that isn't a string a date can be read from.
  */
 export function withShowDefaults(catalogue: Catalogue): Catalogue {
     if (!Array.isArray(catalogue?.shows)) return catalogue;
     const shows = catalogue.shows.map((show: Show) => {
         const seasons: unknown = show.seasons;
+        const added: unknown = show.added;
         return {
             ...show,
+            added: typeof added === 'string' && !Number.isNaN(Date.parse(added)) ? added : null,
             we_love: show.we_love === true,
             seasons: typeof seasons === 'number' && Number.isInteger(seasons) && seasons > 0 ? seasons : null,
         };

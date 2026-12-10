@@ -17,7 +17,7 @@ import {
 
 function show(overrides: Partial<Show> = {}): Show {
     return {
-        id: 1, slug: 's', title: 'S', url: '', year_start: null, year_end: null, seasons: null, on_air: false,
+        id: 1, slug: 's', title: 'S', url: '', added: null, year_start: null, year_end: null, seasons: null, on_air: false,
         formats: [], countries: [], stations: [], genres: [], tropes: [], queer_death: false,
         trigger: null, star: null, we_love: false, lwtv_score: null, viewer_score: null, viewer_votes: null,
         tmdb_id: null, similar: [], ...overrides,
