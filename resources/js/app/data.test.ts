@@ -29,8 +29,26 @@ it('reports fromCache when the worker marks the answer', async () => {
 it('reads a show cached before we_love and seasons existed as not loved and unknown', async () => {
     stub(new Response('{"shows":[{"id":1},{"id":2,"we_love":true,"seasons":4}]}', { headers: { 'X-LWTV-Cache': 'hit' } }));
     const { data } = await loadCatalogue();
-    expect(data.shows[0]).toEqual({ id: 1, we_love: false, seasons: null });
-    expect(data.shows[1]).toEqual({ id: 2, we_love: true, seasons: 4 });
+    expect(data.shows[0]).toEqual({ id: 1, we_love: false, seasons: null, added: null });
+    expect(data.shows[1]).toEqual({ id: 2, we_love: true, seasons: 4, added: null });
+});
+
+it('reads a show without an added date as null, and keeps one that is there', async () => {
+    stub(new Response('{"shows":[{"id":1},{"id":2,"added":"2024-03-18T14:02:11Z"},{"id":3,"added":null}]}'));
+    const { data } = await loadCatalogue();
+    expect(data.shows.map((s) => s.added)).toEqual([null, '2024-03-18T14:02:11Z', null]);
+});
+
+it('withShowDefaults reads an added value that is not a date as null', () => {
+    const shows = [
+        { id: 1, added: 'soon' },
+        { id: 2, added: 1710770531 },
+        { id: 3, added: '' },
+        { id: 4, added: true },
+        { id: 5, added: '2024-03-18T14:02:11.250Z' },
+    ];
+    const out = withShowDefaults({ shows } as unknown as Catalogue);
+    expect(out.shows.map((s) => s.added)).toEqual([null, null, null, null, '2024-03-18T14:02:11.250Z']);
 });
 
 it('withShowDefaults turns values outside the contract into false and null', () => {

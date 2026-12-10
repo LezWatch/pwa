@@ -12,6 +12,7 @@ function show(overrides: Partial<Show> = {}): Show {
         slug: `show-${id}`,
         title: `Show ${id}`,
         url: '',
+        added: null,
         year_start: null,
         year_end: null,
         seasons: null,

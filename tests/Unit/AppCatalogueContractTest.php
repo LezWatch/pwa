@@ -91,7 +91,44 @@ class AppCatalogueContractTest extends TestCase
 
                 return $d;
             }, 'shows[0].we_love: missing'],
+            'added in local time' => [fn ($d) => self::setShow($d, 'added', '2024-03-18T10:02:11-04:00'), 'shows[0].added: must be an ISO 8601 time in UTC'],
+            'added as a date only' => [fn ($d) => self::setShow($d, 'added', '2024-03-18'), 'shows[0].added'],
+            'added as WordPress post_date_gmt' => [fn ($d) => self::setShow($d, 'added', '2024-03-18 14:02:11'), 'shows[0].added'],
+            'added as a timestamp' => [fn ($d) => self::setShow($d, 'added', 1710770531), 'shows[0].added'],
+            'added as false' => [fn ($d) => self::setShow($d, 'added', false), 'shows[0].added'],
         ];
+    }
+
+    /**
+     * WordPress doesn't send `added` yet (lwtv-underscores#828), so a catalogue
+     * without it must still sync.
+     */
+    public function test_catalogue_without_the_pending_fields_follows_the_contract(): void
+    {
+        $catalogue = self::sample('catalogue');
+        foreach ($catalogue['shows'] as $i => $show) {
+            foreach (array_keys(AppCatalogueContract::PENDING_SHOW_FIELDS) as $field) {
+                unset($catalogue['shows'][$i][$field]);
+            }
+        }
+
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
+    }
+
+    public function test_added_may_be_null_or_carry_fractional_seconds(): void
+    {
+        foreach ([null, '2024-03-18T14:02:11Z', '2024-03-18T14:02:11.250Z', '2024-03-18T14:02:11+00:00'] as $added) {
+            $catalogue = self::setShow(self::sample('catalogue'), 'added', $added);
+
+            $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue), json_encode($added));
+        }
+    }
+
+    public function test_every_pending_field_is_a_show_field(): void
+    {
+        foreach (array_keys(AppCatalogueContract::PENDING_SHOW_FIELDS) as $field) {
+            $this->assertContains($field, AppCatalogueContract::SHOW_FIELDS);
+        }
     }
 
     public function test_seasons_may_be_null_and_we_love_false(): void

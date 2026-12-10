@@ -23,9 +23,12 @@ export interface Settings {
 /**
  * 'best': LezWatch score, then title, then id. 'on-air': the same, with every on-air show first.
  * 'newest' and 'oldest': by first-season year, shows with no year last, ties by 'best'.
+ * 'recent' (0.6.0): by the date the show reached LezWatch.TV, newest first, shows with no date
+ * last, ties by 'best'. Saved as asked, but the list only uses it once the catalogue has dates:
+ * see `listOrder` in app/results/filter.ts.
  */
-export type SortOrder = 'best' | 'on-air' | 'newest' | 'oldest';
-export const SORT_ORDERS: readonly SortOrder[] = ['best', 'on-air', 'newest', 'oldest'];
+export type SortOrder = 'best' | 'on-air' | 'newest' | 'oldest' | 'recent';
+export const SORT_ORDERS: readonly SortOrder[] = ['best', 'on-air', 'newest', 'oldest', 'recent'];
 
 export class SettingsError extends Error {
     constructor(message: string) {

@@ -101,6 +101,43 @@ class CatalogueV2SyncTest extends TestCase
         $this->assertSame($this->catalogueFixture()['shows'], $this->stored(CatalogueSnapshot::CATALOGUE)['shows']);
     }
 
+    /** WordPress doesn't send `added` yet (lwtv-underscores#828). */
+    public function test_catalogue_without_added_syncs_and_phones_get_null(): void
+    {
+        $catalogue = $this->catalogueFixture();
+        foreach ($catalogue['shows'] as $i => $show) {
+            unset($catalogue['shows'][$i]['added']);
+        }
+        $this->fakeSource($catalogue);
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $this->assertSame(9, Show::count());
+
+        // Phones get the field even though WordPress left it out.
+        $stored = $this->stored(CatalogueSnapshot::CATALOGUE);
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($stored));
+        foreach ($stored['shows'] as $show) {
+            $this->assertArrayHasKey('added', $show);
+            $this->assertNull($show['added']);
+        }
+    }
+
+    public function test_added_is_passed_to_phones_as_sent(): void
+    {
+        $catalogue = $this->catalogueFixture();
+        unset($catalogue['shows'][1]['added']);
+        $this->fakeSource($catalogue);
+
+        $this->sync();
+
+        $shows = $this->stored(CatalogueSnapshot::CATALOGUE)['shows'];
+        $this->assertSame('2019-04-02T17:20:00Z', $shows[0]['added']);
+        $this->assertNull($shows[1]['added']);
+        $this->assertNull($shows[3]['added']);
+    }
+
     public function test_same_versions_skip_both(): void
     {
         $this->fakeSource();
