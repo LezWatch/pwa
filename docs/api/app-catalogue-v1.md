@@ -44,7 +44,7 @@ TMDB on its own schedule, and it's the bigger file.
   has moved. (That one parameter is about the client build, not the user.)
 - **Ids:** WordPress post and term ids, as integers. Object keys are those ids as strings,
   because JSON keys always are.
-- **Missing values** are `null`, never `""`, `0` or `false`. A field is always present.
+- **Missing values** are `null`, never `""`, `0` or `false`. A field is always present (for now, `added` is the exception: see Show fields).
 - **Text** is plain UTF-8 with entities already decoded (`’` not `&#8217;`), and no HTML.
 - **Order:** `shows` is sorted by `id`. The client sorts for display.
 
@@ -68,6 +68,7 @@ TMDB on its own schedule, and it's the bigger file.
       "slug": "the-lantern-years",
       "title": "The Lantern Years",
       "url": "https://lezwatchtv.com/show/the-lantern-years/",
+      "added": "2019-04-02T17:20:00Z",
       "year_start": 2019,
       "year_end": 2023,
       "seasons": 3,
@@ -97,6 +98,7 @@ TMDB on its own schedule, and it's the bigger file.
 |-------|------|---------------------|-------|
 | `id` | int | post ID | Same id `list/shows` uses today, so existing rows carry over. |
 | `slug`, `title`, `url` | string | post | `url` is the show's page on lezwatchtv.com. |
+| `added` | string (ISO 8601 UTC, e.g. `"2024-03-18T14:02:11Z"`) or null | the post's `post_date_gmt`, or a stamped-once meta (lwtv-underscores#828) | When the show reached LezWatch.TV, in the same format as `generated_at`. `null` when unknown. Drives the "Recently added" list order. |
 | `year_start` | int or null | `Airdates` start | Card meta line ("2019 · Series · Max"). |
 | `year_end` | int or null | `Airdates` finish | `null` while on air or unknown. |
 | `seasons` | positive int or null | `lezshows_seasons` | `null` when unknown, never `0`. Card meta line ("2019 · 3 seasons · Series"). |
@@ -122,6 +124,13 @@ PWA 0.4.2 they are required like any other field: the sync rejects a catalogue w
 lacks either one ([LezWatch/pwa#155](https://github.com/LezWatch/pwa/issues/155)). Phones can still
 hold a catalogue cached before 0.4.1, so the app alone reads a missing `we_love` as `false` and a
 missing `seasons` as `null`.
+
+`added` was added in PWA 0.6.0 ([LezWatch/pwa#160](https://github.com/LezWatch/pwa/issues/160),
+WordPress side [LezWatch/lwtv-underscores#828](https://github.com/LezWatch/lwtv-underscores/issues/828)),
+the same way: it stays schema 1. Until WordPress sends it, it is the one exception to "a field is
+always present": the sync accepts a show without it and gives phones `"added": null`, and the app
+reads a missing or unreadable `added` as `null` too. When present, it is checked like any other
+field. The "Recently added" list order is offered only once at least one show has a date.
 
 The `dead-queers` trope also appears in `tropes`, so the trope list stays honest; `queer_death`
 is a shortcut, so the client doesn't need to know that slug.
@@ -182,7 +191,7 @@ The per-region TMDB link isn't stored: it is `https://www.themoviedb.org/tv/{tmd
 | A2 Tropes | `catalogue.terms.tropes`, `shows[].tropes` |
 | A3 Safety filters | `queer_death`, `trigger` |
 | A4 Show stars | `star`. The Black-star switch is greyed out when no show has `"anti"`. |
-| A5, B1 List and home | `title`, `year_start`, `seasons`, `formats`, the user's matching service, `tropes`, `star`, `we_love`, `trigger`, `lwtv_score` |
+| A5, B1 List and home | `title`, `year_start`, `seasons`, `formats`, the user's matching service, `tropes`, `star`, `we_love`, `trigger`, `lwtv_score`; `added` for the list order only |
 | B2, B3 Filter sheet, empty state | All of the above, counted on the phone |
 | C1 Show detail | the above, plus `viewer_score` and `viewer_votes` |
 
