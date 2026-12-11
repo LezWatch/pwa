@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings, type SortOrder } from '../../store';
 import type { Availability, Catalogue, OfferType, Show } from '../types';
-import { compareShows, filterShows, orderServices, passesFilters, regionKnown, showServices } from './filter';
+import { compareShows, filterShows, hasAddedDates, listOrder, orderServices, passesFilters, regionKnown, showServices } from './filter';
 import { NO_MARKS, type Marks } from './marks';
 
 let nextId = 1;
@@ -12,6 +12,7 @@ function show(overrides: Partial<Show> = {}): Show {
         slug: `show-${id}`,
         title: `Show ${id}`,
         url: '',
+        added: null,
         year_start: null,
         year_end: null,
         seasons: null,
@@ -338,6 +339,51 @@ describe('filterShows', () => {
         expect(ids('newest')).toEqual([2, 1, 3]);
         expect(ids('oldest')).toEqual([3, 1, 2]);
     });
+
+    it('sorts by date added once any show has one', () => {
+        const shows = [
+            show({ id: 1, lwtv_score: 90, added: '2021-05-01T00:00:00Z' }),
+            show({ id: 2, lwtv_score: 10, added: '2024-03-18T14:02:11Z' }),
+            show({ id: 3, lwtv_score: 50, added: null }),
+        ];
+        const a = avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
+        expect(filterShows(catalogue(shows), a, settings({ sort: 'recent' })).map((x) => x.show.id)).toEqual([2, 1, 3]);
+    });
+
+    it('falls back to the default order when "recently added" is saved but no show has a date', () => {
+        const shows = [
+            show({ id: 1, lwtv_score: 90 }),
+            show({ id: 2, lwtv_score: 10, on_air: true }),
+            show({ id: 3, lwtv_score: 50 }),
+        ];
+        const a = avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
+        const ids = (sort: SortOrder) => filterShows(catalogue(shows), a, settings({ sort })).map((x) => x.show.id);
+        expect(ids('recent')).toEqual(ids(defaultSettings().sort));
+        expect(ids('recent')).toEqual([2, 1, 3]);
+    });
+});
+
+describe('listOrder', () => {
+    const undated = () => catalogue([show(), show()]);
+    const dated = () => catalogue([show(), show({ added: '2024-03-18T14:02:11Z' })]);
+
+    it('hasAddedDates is true once at least one show has a date', () => {
+        expect(hasAddedDates(undated())).toBe(false);
+        expect(hasAddedDates(dated())).toBe(true);
+        expect(hasAddedDates(catalogue([]))).toBe(false);
+    });
+
+    it('keeps "recently added" only when the catalogue has dates', () => {
+        expect(listOrder('recent', dated())).toBe('recent');
+        expect(listOrder('recent', undated())).toBe(defaultSettings().sort);
+    });
+
+    it('leaves every other order alone, dates or not', () => {
+        for (const sort of ['best', 'on-air', 'newest', 'oldest'] as const) {
+            expect(listOrder(sort, undated())).toBe(sort);
+            expect(listOrder(sort, dated())).toBe(sort);
+        }
+    });
 });
 
 describe('compareShows', () => {
@@ -433,6 +479,51 @@ describe('compareShows', () => {
             const d = show({ id: 4, title: 'Zed', year_start: 2015, lwtv_score: 90 });
             expect(sorted([a, b, c, d], 'newest')).toEqual([4, 2, 1, 3]);
             expect(sorted([a, b, c, d], 'oldest')).toEqual([4, 2, 1, 3]);
+        });
+    });
+
+    describe('recently added', () => {
+        // 1 (2021, 40), 2 (2024, on air), 3 (no date, 99), 4 (2021 same moment as 1, 80), 5 (no date, 10), 6 (2019).
+        const added = () => [
+            show({ id: 1, added: '2021-06-01T12:00:00Z', lwtv_score: 40 }),
+            show({ id: 2, added: '2024-03-18T14:02:11Z', on_air: true }),
+            show({ id: 3, added: null, lwtv_score: 99 }),
+            show({ id: 4, added: '2021-06-01T12:00:00Z', lwtv_score: 80 }),
+            show({ id: 5, added: null, lwtv_score: 10 }),
+            show({ id: 6, added: '2019-01-01T00:00:00Z' }),
+        ];
+
+        it('puts the newest added date first and no date last', () => {
+            expect(sorted(added(), 'recent')).toEqual([2, 4, 1, 6, 3, 5]);
+        });
+
+        it('compares the moment, not the text, so +00:00 and fractions sort right', () => {
+            const a = show({ id: 1, added: '2024-03-18T14:02:11+00:00' });
+            const b = show({ id: 2, added: '2024-03-18T14:02:11.500Z' });
+            const c = show({ id: 3, added: '2024-03-18T14:02:10Z' });
+            expect(sorted([c, a, b], 'recent')).toEqual([2, 1, 3]);
+        });
+
+        it('puts shows with no date last, in both argument orders', () => {
+            const none = show({ id: 1, added: null, lwtv_score: 99 });
+            const old = show({ id: 2, added: '1999-01-01T00:00:00Z', lwtv_score: 1 });
+            expect(compareShows(old, none, 'recent')).toBeLessThan(0);
+            expect(compareShows(none, old, 'recent')).toBeGreaterThan(0);
+        });
+
+        it('breaks a tie by best match: score, then title, then id', () => {
+            const when = '2022-02-02T02:02:02Z';
+            const a = show({ id: 3, title: 'Same', added: when, lwtv_score: 50 });
+            const b = show({ id: 1, title: 'Same', added: when, lwtv_score: 50 });
+            const c = show({ id: 2, title: 'Alpha', added: when, lwtv_score: 50 });
+            const d = show({ id: 4, title: 'Zed', added: when, lwtv_score: 90 });
+            expect(sorted([a, b, c, d], 'recent')).toEqual([4, 2, 1, 3]);
+        });
+
+        it('ignores on air, like the year orders', () => {
+            const on = show({ id: 1, on_air: true, added: '2020-01-01T00:00:00Z' });
+            const off = show({ id: 2, on_air: false, added: '2023-01-01T00:00:00Z' });
+            expect(sorted([on, off], 'recent')).toEqual([2, 1]);
         });
     });
 });

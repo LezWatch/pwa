@@ -101,6 +101,44 @@ class CatalogueV2SyncTest extends TestCase
         $this->assertSame($this->catalogueFixture()['shows'], $this->stored(CatalogueSnapshot::CATALOGUE)['shows']);
     }
 
+    /** WordPress always sends `added` (lwtv-underscores#828), so a show without it fails. */
+    public function test_catalogue_without_added_keeps_the_last_good_one(): void
+    {
+        $this->fakeSource();
+        $this->sync();
+        $before = [CatalogueSnapshot::of('catalogue')->body, CatalogueSnapshot::of('availability')->body];
+
+        $bad = $this->catalogueFixture();
+        $bad['data_version'] = 'sample-catalogue-no-added';
+        $bad['shows'][0]['title'] = 'Changed';
+        unset($bad['shows'][0]['added']);
+        $this->fakeSource($bad);
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_FAILED, $run->status);
+        $this->assertStringStartsWith('catalogue failed the contract: shows[0].added: missing', $run->error);
+        $this->assertSame('The Lantern Years', Show::find(90001)->title);
+        $this->assertSame($before, [CatalogueSnapshot::of('catalogue')->body, CatalogueSnapshot::of('availability')->body]);
+    }
+
+    /** WordPress sends `null` for a missing or zero post date, and phones get it as sent. */
+    public function test_added_is_passed_to_phones_as_sent(): void
+    {
+        $catalogue = $this->catalogueFixture();
+        $catalogue['shows'][1]['added'] = null;
+        $this->fakeSource($catalogue);
+
+        $run = $this->sync();
+
+        $this->assertSame(SyncRun::STATUS_SUCCEEDED, $run->status);
+        $shows = $this->stored(CatalogueSnapshot::CATALOGUE)['shows'];
+        $this->assertSame($catalogue['shows'], $shows);
+        $this->assertSame('2019-04-02T17:20:00Z', $shows[0]['added']);
+        $this->assertNull($shows[1]['added']);
+        $this->assertNull($shows[3]['added']);
+    }
+
     public function test_same_versions_skip_both(): void
     {
         $this->fakeSource();

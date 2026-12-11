@@ -14,6 +14,11 @@ export interface Show {
     slug: string;
     title: string;
     url: string;
+    /**
+     * When the show reached LezWatch.TV, ISO 8601 UTC, or null when unknown. Missing from
+     * catalogues cached before 0.6.0: see `loadCatalogue`.
+     */
+    added: string | null;
     year_start: number | null;
     year_end: number | null;
     /** A positive count, or null when unknown. Missing from older catalogues: see `loadCatalogue`. */

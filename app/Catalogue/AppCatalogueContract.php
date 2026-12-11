@@ -18,11 +18,14 @@ final class AppCatalogueContract
 
     /** Every show field, in the doc's order (the order WordPress builds them). */
     public const SHOW_FIELDS = [
-        'id', 'slug', 'title', 'url', 'year_start', 'year_end', 'seasons', 'on_air',
+        'id', 'slug', 'title', 'url', 'added', 'year_start', 'year_end', 'seasons', 'on_air',
         'formats', 'countries', 'stations', 'genres', 'tropes', 'queer_death',
         'trigger', 'star', 'we_love', 'lwtv_score', 'viewer_score', 'viewer_votes',
         'tmdb_id', 'similar',
     ];
+
+    /** An ISO 8601 time in UTC, as `generated_at` and `added` are sent. */
+    private const UTC_TIME = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|\+00:00)$/';
 
     public const TRIGGERS = ['low', 'med', 'high'];
 
@@ -77,7 +80,7 @@ final class AppCatalogueContract
         }
 
         $generated = $data['generated_at'] ?? null;
-        if (! is_string($generated) || ! preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|\+00:00)$/', $generated)) {
+        if (! is_string($generated) || ! preg_match(self::UTC_TIME, $generated)) {
             $this->fail('generated_at', 'must be an ISO 8601 time in UTC');
         }
 
@@ -185,6 +188,11 @@ final class AppCatalogueContract
         }
         if (is_string($show['url'] ?? null) && ! str_starts_with($show['url'], 'https://')) {
             $this->fail("{$path}.url", 'must be an https URL');
+        }
+
+        $added = $show['added'] ?? null;
+        if ($added !== null && (! is_string($added) || ! preg_match(self::UTC_TIME, $added))) {
+            $this->fail("{$path}.added", 'must be an ISO 8601 time in UTC, or null');
         }
 
         foreach (['year_start', 'year_end', 'tmdb_id'] as $field) {

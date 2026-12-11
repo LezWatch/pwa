@@ -145,12 +145,12 @@ test('genres save, and a bad entry is refused', async () => {
 });
 
 test('each sort order saves, and an unknown one is refused', async () => {
-    for (const sort of ['best', 'on-air', 'newest', 'oldest'] as const) {
+    for (const sort of ['best', 'on-air', 'newest', 'oldest', 'recent'] as const) {
         await saveSettings({ sort });
         expect((await getSettings()).sort).toBe(sort);
     }
-    await expect(saveSettings({ sort: 'recent' as never })).rejects.toBeInstanceOf(SettingsError);
-    expect((await getSettings()).sort).toBe('oldest');
+    await expect(saveSettings({ sort: 'random' as never })).rejects.toBeInstanceOf(SettingsError);
+    expect((await getSettings()).sort).toBe('recent');
 });
 
 test('the hide switches save, and a non-boolean is refused', async () => {
@@ -212,7 +212,7 @@ test('validateSettings checks each rule and drops unknown keys', () => {
         { ...ok, showAnti: 'no' },
         // A bad onAirFirst still fails on an old record, which has no sort to load instead.
         { ...ok, sort: undefined, onAirFirst: 'no' },
-        { ...ok, sort: 'recent' },
+        { ...ok, sort: 'random' },
         { ...ok, sort: null },
         { ...ok, hideWatched: 'no' },
         { ...ok, hideLowRated: null },

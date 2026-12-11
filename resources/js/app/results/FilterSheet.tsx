@@ -7,13 +7,14 @@ import { ChoiceCard } from '../ui/ChoiceCard';
 import { Switch } from '../ui/Switch';
 import { TermList, type TermChoices } from '../ui/TermList';
 import { useSheet } from '../ui/useSheet';
-import { filterShows } from './filter';
+import { filterShows, hasAddedDates, listOrder } from './filter';
 import { BackIcon, ChevronIcon } from './icons';
 import {
     applyLabel,
     HIDE_SWITCHES,
-    SORT_CHOICES,
+    SORT_ADDED_HELP,
     SORT_YEAR_HELP,
+    sortChoices,
     termSummary,
     TRIGGER_HELP,
     TRIGGER_SEGMENTS,
@@ -65,8 +66,9 @@ export function FilterSheet({
     onPage,
     onBack,
 }: FilterSheetProps) {
-    // One draft for as long as the sheet is open, whichever page is showing.
-    const [draft, setDraft] = useState<Settings>(settings);
+    // One draft for as long as the sheet is open, whichever page is showing. Its order is the one
+    // the list shows, so a saved "Recently added" with no dates yet opens on the default.
+    const [draft, setDraft] = useState<Settings>(() => ({ ...settings, sort: listOrder(settings.sort, catalogue) }));
     const [busy, setBusy] = useState(false);
     const panel = useRef<HTMLDivElement>(null);
     /** The current page's title. */
@@ -87,6 +89,7 @@ export function FilterSheet({
     const { grip } = useSheet(panel, heading, onClose, page === 'main' ? onClose : onBack);
 
     const hasAnti = useMemo(() => hasAntiShows(catalogue), [catalogue]);
+    const sorts = useMemo(() => sortChoices(hasAddedDates(catalogue)), [catalogue]);
     const count = useMemo(() => filterShows(catalogue, availability, draft, marks).length, [catalogue, availability, draft, marks]);
     const noTier = draft.starsOnly && draft.starTiers.length === 0;
 
@@ -181,7 +184,7 @@ export function FilterSheet({
 
                 <fieldset className="lw-app-filters__group lw-app-filters__choices">
                     <legend className="lw-app-filters__legend">List order</legend>
-                    {SORT_CHOICES.map((o) => (
+                    {sorts.map((o) => (
                         <ChoiceCard
                             key={o.value}
                             type="radio"
@@ -193,6 +196,8 @@ export function FilterSheet({
                     ))}
                     {draft.sort === 'newest' || draft.sort === 'oldest' ? (
                         <p className="lw-app-filters__help">{SORT_YEAR_HELP}</p>
+                    ) : draft.sort === 'recent' ? (
+                        <p className="lw-app-filters__help">{SORT_ADDED_HELP}</p>
                     ) : null}
                 </fieldset>
 

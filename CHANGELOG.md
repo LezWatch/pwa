@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-11
+
+### Added
+
+- Add a "Recently added first" list order, for the shows that most recently reached LezWatch.TV. Shows with no date go last, and ties keep the best-match order. It appears once LezWatch.TV sends the dates; until then it stays hidden, and a saved or restored choice of it falls back to the default order.
+- Accept an `added` date on each show in the catalogue (ISO 8601 UTC, or `null` when there's none). It stays schema 1, and the sync passes it on to phones as sent.
+
+### Changed
+
+- The app catalogue contract now requires `added` on every show, now that LezWatch.TV always sends it (as `null` when a show has no date). A catalogue missing it is refused, and the app keeps showing the last good catalogue. It stays on schema 1, and catalogues the app cached before 0.6.0 still read as no date, so "Recently added" stays hidden for them.
+
+### Security
+
+- Update laravel/framework to 13.46.0, which closes an open redirect, operator injection in `whereRelation`, memory exhaustion in validation messages, and unchecked `X-Forwarded-Prefix` values from trusted proxies.
+
 ## [0.5.1] - 2026-12-09
 
 ### Added

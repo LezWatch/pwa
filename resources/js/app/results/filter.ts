@@ -1,4 +1,4 @@
-import type { Settings, SortOrder } from '../../store';
+import { defaultSettings, type Settings, type SortOrder } from '../../store';
 import type { Availability, Catalogue, OfferType, Show, Term } from '../types';
 import { NO_MARKS, type Marks } from './marks';
 
@@ -94,14 +94,46 @@ export function passesFilters(show: Show, s: Settings, c: Catalogue, marks: Mark
     return true;
 }
 
+/** True once at least one show says when it reached LezWatch.TV (lwtv-underscores#828). */
+export function hasAddedDates(c: Catalogue): boolean {
+    return c.shows.some((s) => s.added !== null);
+}
+
+/**
+ * The order the list actually uses. "Recently added" is offered only when the catalogue has
+ * dates, so a saved setting or restored backup that asks for it before then gets the default.
+ * The saved setting is left as it is, so it applies once dates arrive.
+ */
+export function listOrder(sort: SortOrder, c: Catalogue): SortOrder {
+    return sort === 'recent' && !hasAddedDates(c) ? defaultSettings().sort : sort;
+}
+
+/** `added` as a time to compare, or null. Unreadable dates were already made null on load. */
+function addedTime(show: Show): number | null {
+    if (show.added === null) return null;
+    const t = Date.parse(show.added);
+    return Number.isNaN(t) ? null : t;
+}
+
 /**
  * Best match: highest LezWatch score first, no score last, then title, then id.
  * 'on-air' puts every on-air show before every show that isn't, then best match inside each group.
  * 'newest' and 'oldest' go by `year_start`, with no year last whichever way, then best match.
+ * 'recent' goes by `added`, newest first, no date last, then best match.
  */
 export function compareShows(x: Show, y: Show, sort: SortOrder): number {
     // On-air first only splits shows on opposite sides; a match falls through to the usual order.
     if (sort === 'on-air' && x.on_air !== y.on_air) return x.on_air ? -1 : 1;
+
+    if (sort === 'recent') {
+        const tx = addedTime(x);
+        const ty = addedTime(y);
+        if (tx !== ty) {
+            if (tx === null) return 1;
+            if (ty === null) return -1;
+            return ty - tx;
+        }
+    }
 
     if ((sort === 'newest' || sort === 'oldest') && x.year_start !== y.year_start) {
         if (x.year_start === null) return 1;
@@ -124,5 +156,6 @@ export function filterShows(c: Catalogue, a: Availability, s: Settings, marks: M
         const services = showServices(show, a, s);
         if (services.length > 0 && passesFilters(show, s, c, marks)) results.push({ show, services });
     }
-    return results.sort((x, y) => compareShows(x.show, y.show, s.sort));
+    const sort = listOrder(s.sort, c);
+    return results.sort((x, y) => compareShows(x.show, y.show, sort));
 }

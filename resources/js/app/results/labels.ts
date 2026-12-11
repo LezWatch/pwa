@@ -232,12 +232,23 @@ export const TRIGGER_HELP: Record<Settings['triggers'], string> = {
     'hide-any': 'Hiding shows with any warning. Unrated shows always appear.',
 };
 
-/** The sheet's List order choices, in the order they're listed. */
+/**
+ * The sheet's List order choices, in the order they're listed. 'recent' is left out while the
+ * catalogue has no added dates: see `sortChoices`.
+ */
 export const SORT_CHOICES: ReadonlyArray<{ value: SortOrder; label: string }> = [
     { value: 'best', label: 'Best match' },
     { value: 'on-air', label: 'Best match, on air first' },
     { value: 'newest', label: 'Newest show first' },
     { value: 'oldest', label: 'Oldest show first' },
+    { value: 'recent', label: 'Recently added first' },
 ];
 
+/** The choices to offer: every one, or all but "Recently added" when no show has a date yet. */
+export function sortChoices(hasAdded: boolean): ReadonlyArray<{ value: SortOrder; label: string }> {
+    return hasAdded ? SORT_CHOICES : SORT_CHOICES.filter((o) => o.value !== 'recent');
+}
+
 export const SORT_YEAR_HELP = 'Shows with no year come last.';
+
+export const SORT_ADDED_HELP = 'Shows with no date added come last.';
