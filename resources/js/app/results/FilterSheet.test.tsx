@@ -293,7 +293,7 @@ describe('list order', () => {
         within(screen.getByRole('group', { name: 'List order' }))
             .getAllByRole('radio')
             .map((r) => r.getAttribute('aria-label') ?? r.closest('label')!.textContent);
-    /** The catalogue as WordPress sends it today: no show has an added date (lwtv-underscores#828). */
+    /** A catalogue where no show has an added date, like one cached before 0.6.0. */
     const undated: Catalogue = { ...catalogue, shows: catalogue.shows.map((s) => ({ ...s, added: null })) };
 
     it('lists the five orders under List order, with on air first picked by default', () => {

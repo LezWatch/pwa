@@ -24,14 +24,6 @@ final class AppCatalogueContract
         'tmdb_id', 'similar',
     ];
 
-    /**
-     * Fields WordPress doesn't send yet (lwtv-underscores#828), with the value a
-     * missing one stands for. Checked when present; allowed to be missing until
-     * then, so the live sync keeps working. Phones may also hold an older cached
-     * catalogue without them.
-     */
-    public const PENDING_SHOW_FIELDS = ['added' => null];
-
     /** An ISO 8601 time in UTC, as `generated_at` and `added` are sent. */
     private const UTC_TIME = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|\+00:00)$/';
 
@@ -179,7 +171,7 @@ final class AppCatalogueContract
         }
 
         foreach (self::SHOW_FIELDS as $field) {
-            if (! array_key_exists($field, $show) && ! array_key_exists($field, self::PENDING_SHOW_FIELDS)) {
+            if (! array_key_exists($field, $show)) {
                 $this->fail("{$path}.{$field}", 'missing (missing values are null, but the field is always present)');
             }
         }

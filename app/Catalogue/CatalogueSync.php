@@ -182,7 +182,6 @@ class CatalogueSync
 
         $this->check('catalogue', AppCatalogueContract::catalogueViolations($catalogue));
 
-        $catalogue = self::fillPendingFields($catalogue);
         $records = $catalogue['shows'];
         if (! $force) {
             $this->guardShrink(count($records), Show::count());
@@ -269,24 +268,6 @@ class CatalogueSync
         $this->store(CatalogueSnapshot::AVAILABILITY, $availability, $catalogueVersion);
 
         return ['version' => $version, 'changed' => true, 'dropped' => $dropped];
-    }
-
-    /**
-     * Gives every show the fields WordPress doesn't send yet, with the value a
-     * missing one stands for, so the snapshot phones get always has them. A
-     * value WordPress did send is kept. Only the snapshot carries `added`: the
-     * shows table has no column for it, since nothing on the server reads it.
-     *
-     * @param  array<string, mixed>  $catalogue  a catalogue that passed the contract
-     * @return array<string, mixed>
-     */
-    private static function fillPendingFields(array $catalogue): array
-    {
-        foreach ($catalogue['shows'] as $i => $show) {
-            $catalogue['shows'][$i] = $show + AppCatalogueContract::PENDING_SHOW_FIELDS;
-        }
-
-        return $catalogue;
     }
 
     /**
