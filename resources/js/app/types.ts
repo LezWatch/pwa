@@ -15,8 +15,8 @@ export interface Show {
     title: string;
     url: string;
     /**
-     * When the show reached LezWatch.TV, ISO 8601 UTC, or null when unknown. WordPress doesn't
-     * send it yet (lwtv-underscores#828): see `loadCatalogue`.
+     * When the show reached LezWatch.TV, ISO 8601 UTC, or null when unknown. Missing from
+     * catalogues cached before 0.6.0: see `loadCatalogue`.
      */
     added: string | null;
     year_start: number | null;
