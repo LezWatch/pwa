@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.1] - 2026-12-18
+
+### Security
+
+- Update guzzlehttp/guzzle to 8.8.1 and symfony/http-foundation, http-kernel, mailer, mime, routing and error-handler to 7.4.27, which closes 26 advisories, including request parameters and query strings that PHP and Symfony read differently, multipart uploads that create unexpected files, and exceptions logged in full. symfony/error-handler moves from 8.0 to the 7.4 long-term line, since 8.0 has no fix.
+
 ## [0.6.0] - 2026-12-11
 
 ### Added
