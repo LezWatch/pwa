@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AvailabilityController;
+use App\Http\Controllers\Ratings\AggregatesController;
 use App\Http\Controllers\Ratings\EnrollController;
 use App\Http\Controllers\Ratings\RatingController;
 use App\Http\Controllers\ShowController;
@@ -17,6 +18,9 @@ Route::post('/enroll', [EnrollController::class, 'enroll']);
 Route::post('/ratings', [RatingController::class, 'store']);
 Route::post('/ratings/withdraw', [RatingController::class, 'withdraw']);
 Route::delete('/ratings', [RatingController::class, 'destroy']);
+
+// Totals per show for LezWatch.TV's weekly ingest (#18). Bearer secret only.
+Route::get('/ratings/aggregates', [AggregatesController::class, 'index']);
 
 // Anonymous usage and error counts (#171). Cookie-free; the bodies are checked by UsageInput.
 Route::post('/usage', [UsageController::class, 'ping']);
