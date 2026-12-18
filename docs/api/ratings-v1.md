@@ -242,6 +242,47 @@ There is no `unknown_key` here. Every request that reaches the limit check
 counts against the address's allowance, including one that then fails on shape
 or signature, because the limit is checked first.
 
+### `GET /api/ratings/aggregates`
+
+Totals per show, for LezWatch.TV's weekly viewer score ingest
+(LezWatch/lwtv-underscores#757). Phones never call it: they read
+`viewer_score` and `viewer_votes` from the catalogue, which WordPress fills
+from this. Design: `docs/superpowers/specs/2026-12-18-ratings-aggregates-design.md`.
+
+The caller sends `Authorization: Bearer <RATINGS_AGGREGATES_SECRET>`. A missing
+or wrong secret, or an empty `RATINGS_AGGREGATES_SECRET`, gets **401** with an
+empty body. There is no rate limit and no body to check.
+
+* **200**:
+
+```json
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-20T03:04:05Z",
+  "floor": 5,
+  "shows": [
+    { "show_id": 1234, "votes": 12, "average": 3.92, "low": 2, "high": 8, "controversial": false }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `floor` | The fewest current votes a listed show has. Never below 5. |
+| `shows` | Sorted by `show_id`. A show that isn't listed has fewer than `floor` votes, or none. |
+| `votes` | Current votes. A withdrawn vote doesn't count. |
+| `average` | The mean of `stars`, rounded to 2 places. Always written with a decimal point. |
+| `low`, `high` | How many votes are 1–2 (Hate, Dislike) and 4–5 (Like, Love). A 3 counts in neither. |
+| `controversial` | At least 30% of `votes` are low **and** at least 30% are high. For editors only: it never goes into the catalogue. |
+
+The response holds nothing per key or per vote, and no times other than
+`generated_at`. A show missing from the list should lose its viewer score on
+the website, since that's how a show that fell below the floor (after "Delete
+my data", say) shows up.
+
+WordPress applies its own "Minimum viewer ratings" setting on top of `floor`
+(default 10). This endpoint only guarantees the floor of 5.
+
 ---
 
 ## 4. Errors
@@ -403,8 +444,11 @@ The other settings, from `config/ratings.php`:
 | Puzzle difficulty, in bits | 18 | `RATINGS_POW_BITS` |
 | Challenge lifetime, seconds | 600 | `RATINGS_CHALLENGE_TTL` |
 | Timestamp window, seconds | 600 | `RATINGS_WINDOW` |
+| Aggregates secret | empty (refuse all) | `RATINGS_AGGREGATES_SECRET` |
+| Aggregates floor, votes | 5 | `RATINGS_AGGREGATES_FLOOR` |
+| Controversial share, percent | 30 | none: fixed in `config/ratings.php` |
 
-Values below 1 are raised to 1. The container runs `config:cache` at start, so
+Values below 1 are raised to 1, and the aggregates floor below 5 is raised to 5. The container runs `config:cache` at start, so
 a change needs a restart.
 
 The per-address numbers are flood ceilings, loose on purpose, since many

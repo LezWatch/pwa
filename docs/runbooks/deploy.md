@@ -539,6 +539,25 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    fails with `No such file or directory`, and so does Docker. The backend is also
    still experimental in Docker 29.
 
+10. **Set the viewer score secret** (1.0.0, #18). LezWatch.TV reads the ratings totals
+   from `GET /api/ratings/aggregates` with a shared secret. Until it's set, the endpoint
+   refuses every request, which is safe but means no viewer scores. Make one:
+
+   ```bash
+   openssl rand -hex 32
+   ```
+
+   Put it in the server's `.env` as `RATINGS_AGGREGATES_SECRET=`, then restart the app
+   so `config:cache` picks it up:
+
+   ```bash
+   docker compose -f compose.yaml up -d --force-recreate app
+   ```
+
+   Give the same value to LezWatch.TV's `wp-config.php` (lwtv-underscores#757 names the
+   constant). Keep it out of chat, issues and logs. The path is already left out of the
+   host access log by step 8's map, since it starts with `/api/ratings`.
+
 ### In GitHub
 
 In **Settings → Environments → New environment**, create **`production`**. Everything

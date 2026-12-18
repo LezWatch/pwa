@@ -26,4 +26,19 @@ return [
         'votes_per_ip' => max(1, (int) env('RATINGS_VOTES_PER_IP', 1200)),
     ],
 
+    /*
+    | Aggregates for LezWatch.TV (#18). WordPress reads them weekly with this
+    | secret as a bearer token. Empty or unset means every request is refused.
+    */
+    'aggregates_secret' => (string) env('RATINGS_AGGREGATES_SECRET', ''),
+
+    // Fewest current votes a show needs to be listed. It can be raised, never
+    // set below 5: with fewer raters, each one can work out the others' votes.
+    'aggregates_floor' => max(5, (int) env('RATINGS_AGGREGATES_FLOOR', 5)),
+
+    // A show is controversial when at least this percentage of its votes are
+    // 1-2 and at least this percentage are 4-5. Fixed here on purpose, not read
+    // from the environment, until editors have data to tune it with.
+    'controversial_percent' => 30,
+
 ];
