@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Add `GET /api/ratings/aggregates` for LezWatch.TV's weekly viewer score ingest (#18). It returns, per show, the number of current votes, the average, how many votes are at each end of the scale, and whether viewers are split (at least 30% at each end). It needs the `RATINGS_AGGREGATES_SECRET` bearer token and refuses every request while that is empty. A show with fewer than 5 votes is never listed, and nothing per key or per vote is returned or logged.
+
 ## [0.6.2] - 2026-12-18
 
 ### Changed
