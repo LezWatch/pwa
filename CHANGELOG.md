@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.4] - 2026-12-21
+
+### Changed
+
+- Update dependencies: laravel/framework 13.48.0, google/auth 1.56.1, laravel/pint 1.33.0, TypeScript 7.1.2, Vite 8.4.4, jsdom 31.3.0, @floating-ui/dom 1.8.1 and @fontsource/oswald 5.3.1. CI uses shivammathur/setup-php 2.41.0 and the OSV-Scanner workflows 2.8.0.
+
 ## [0.6.3] - 2026-12-21
 
 ### Security
