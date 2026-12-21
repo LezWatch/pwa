@@ -263,6 +263,32 @@ The watched list and ratings never leave the device. Home reads them once per vi
 - "Show shows I've watched" and "Show shows I rated Meh or lower" are suggestions like any other loosening, when turning the switch off brings shows back. They're the person's own marks, not a safety filter.
 - The death switch is still never suggested. Its text now says: Open "Hiding" above and turn off "Hide shows where a queer character dies" to see them.
 
+## 1.0.0: only shows I've rated
+
+**Issue:** #192. Decided with Mika, 2026-12-21: a filter on the list, not its own screen; newest rating first; ratings only, not watched-but-unrated; no "not sent yet" mark for ratings still in the send queue.
+
+### Settings
+
+- `ratedOnly`, off by default. A record or backup from before 1.0.0 has no key and loads off. Reset and "Reset all filters" turn it off.
+
+### The engine
+
+- With `ratedOnly` on, `filterShows` returns `ratedShows`: every catalogue show this device has rated, whatever region, services, terms, triggers, stars or hide switches say. A rating for a show the catalogue no longer has is skipped.
+- Order: newest `ratedAt` first, then title, then id. The saved `sort` is kept, not changed, and applies again once the switch is off.
+- Services are still worked out for each card. A rated show that streams nowhere the person picked stays in the list, with no service line.
+- Marks carry each rating's face and time (`marks.ratings`), read in the same single read as the watched list. Nothing new leaves the device.
+
+### Home
+
+- The chip row holds one chip, "Only shows I've rated", with a remove button. The other filters' chips, the summary and the Hiding line are hidden while it's on, since none of them is filtering. In their place: "Showing every show you've rated, newest rating first. Your other filters are paused."
+- "Choose your country" isn't shown: rated shows list with no region.
+- Each card adds "Your rating: <word>" with the rating's face, like the rate sheet.
+- Nothing rated yet: "You haven't rated any shows yet. Mark a show as watched, then rate it from its page." and a "Show all your shows" button that turns the switch off. B3's suggestions don't apply here.
+
+### The sheet
+
+- A "Your ratings" group under Genres and Tropes, with the switch and its help line. While the draft has it on, List order's choices are disabled with "Newest rating first while "Only shows I've rated" is on." The other groups stay editable: they're what comes back when it's off.
+
 ## Left to the builder
 
 - The file split under `resources/js/app/results/`.

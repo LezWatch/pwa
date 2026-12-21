@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add "Only shows I've rated" to the filters (#192). It lists every show this device has rated, newest rating first, with your rating's face on each card, whatever your other filters say. Those filters are paused, not changed, and come back when you turn it off. Ratings are read on the phone only, as before.
 - Add `GET /api/ratings/aggregates` for LezWatch.TV's weekly viewer score ingest (#18). It returns, per show, the number of current votes, the average, how many votes are at each end of the scale, and whether viewers are split (at least 30% at each end). It needs the `RATINGS_AGGREGATES_SECRET` bearer token and refuses every request while that is empty. A show with fewer than 5 votes is never listed, and nothing per key or per vote is returned or logged.
 
 ## [0.6.4] - 2026-12-21

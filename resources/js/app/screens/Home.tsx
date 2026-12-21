@@ -10,8 +10,9 @@ import { FilterSheet, type SheetPage, type TermPage } from '../results/FilterShe
 import { filterShows, regionKnown } from '../results/filter';
 import { FilterSummary } from '../results/FilterSummary';
 import { HidingLine } from '../results/HidingLine';
-import { NO_MARKS, showMark, useMarks } from '../results/marks';
-import { cardText, chips, countLabel, filterSummary, headerLine } from '../results/labels';
+import { NO_MARKS, showMark, useMarks, type Marks } from '../results/marks';
+import { cardText, chips, countLabel, filterSummary, headerLine, RATED_ONLY_NOTE } from '../results/labels';
+import { FACES } from '../rating/faces';
 import { NothingMatches } from '../results/NothingMatches';
 import { ShowCard } from '../results/ShowCard';
 import { nothingMatches, type Suggestion } from '../results/suggest';
@@ -56,6 +57,12 @@ function savedPlace(): Place | null {
     const { shown, scrollY, showId } = p;
     if (!Number.isSafeInteger(shown) || !Number.isFinite(scrollY) || !Number.isSafeInteger(showId)) return null;
     return { shown: Math.max(PAGE, shown as number), scrollY: Math.max(0, scrollY as number), showId: showId as number };
+}
+
+/** This device's face for a show, or null when it has none. */
+function ratingFace(marks: Marks, id: number) {
+    const value = marks.ratings.get(id)?.value;
+    return FACES.find((f) => f.value === value) ?? null;
 }
 
 export function Home({ settings: initial }: { settings: Settings }) {
@@ -335,7 +342,8 @@ export function Home({ settings: initial }: { settings: Settings }) {
     };
 
     // Hiding watched or rated shows needs this device's lists first, or they'd flash by.
-    const marksPending = marks === null && (settings.hideWatched || settings.hideLowRated);
+    const marksPending = marks === null && (settings.hideWatched || settings.hideLowRated || settings.ratedOnly);
+    const ratedOnly = settings.ratedOnly;
     const filterMarks = marks ?? NO_MARKS;
     const results = useMemo(
         () => (data ? filterShows(data.catalogue, data.availability, settings, filterMarks) : []),
@@ -344,10 +352,10 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const known = data ? regionKnown(data.availability, settings) : false;
     const empty = useMemo(
         () =>
-            data && known && !marksPending && results.length === 0
+            data && known && !ratedOnly && !marksPending && results.length === 0
                 ? nothingMatches(data.catalogue, data.availability, settings, filterMarks)
                 : null,
-        [data, known, marksPending, results, settings, filterMarks],
+        [data, known, ratedOnly, marksPending, results, settings, filterMarks],
     );
 
     return (
@@ -381,10 +389,16 @@ export function Home({ settings: initial }: { settings: Settings }) {
                             onOpen={openSheet}
                             onRemove={(patch) => void save(saveSettings(patch), focusCount)}
                         />
-                        <FilterSummary summary={filterSummary(data.catalogue, settings)} />
-                        <HidingLine settings={settings} onChange={(patch) => void save(saveSettings(patch))} />
+                        {ratedOnly ? (
+                            <p className="lw-app-home__note">{RATED_ONLY_NOTE}</p>
+                        ) : (
+                            <>
+                                <FilterSummary summary={filterSummary(data.catalogue, settings)} />
+                                <HidingLine settings={settings} onChange={(patch) => void save(saveSettings(patch))} />
+                            </>
+                        )}
 
-                        {!known ? (
+                        {!known && !ratedOnly ? (
                             <section className="lw-app-home__choose">
                                 <p>Choose your country to see shows.</p>
                                 <Button onClick={() => navigate({ name: 'setup', step: 1 })}>Choose your country</Button>
@@ -398,7 +412,14 @@ export function Home({ settings: initial }: { settings: Settings }) {
                                 {data.catalogueCached || data.availabilityCached ? (
                                     <p className="lw-app-home__note">Showing the last saved list.</p>
                                 ) : null}
-                                {empty ? (
+                                {ratedOnly && results.length === 0 ? (
+                                    <section className="lw-app-home__choose">
+                                        <p>You haven't rated any shows yet. Mark a show as watched, then rate it from its page.</p>
+                                        <Button onClick={() => void save(saveSettings({ ratedOnly: false }), focusCount)}>
+                                            Show all your shows
+                                        </Button>
+                                    </section>
+                                ) : empty ? (
                                     <NothingMatches
                                         empty={empty}
                                         regionName={data.availability.regions[settings.region as string].name}
@@ -416,6 +437,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
                                                     title={r.show.title}
                                                     text={cardText(r, data.catalogue, data.availability, settings)}
                                                     mark={showMark(marks, r.show.id)}
+                                                    rating={ratedOnly ? ratingFace(filterMarks, r.show.id) : null}
                                                 />
                                             ))}
                                         </div>

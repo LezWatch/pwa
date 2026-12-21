@@ -933,3 +933,75 @@ it('with usage counts on, a filter change is noted as the filters flag, never it
     const state = await __usageRecordForTests();
     expect(JSON.stringify(state)).not.toMatch(/death|hideQueerDeath|netflix|US/);
 });
+
+describe("only shows I've rated (#192)", () => {
+    const ratedAt = async (id: number, value: 1 | 2 | 3 | 4 | 5, at: number) => {
+        await setWatched(id, true);
+        vi.spyOn(Date, 'now').mockReturnValue(at);
+        await setRating(id, value);
+        vi.mocked(Date.now).mockRestore();
+    };
+
+    it('lists every rated show, newest first, with its face, and pauses the other filters', async () => {
+        // Precinct Nine streams on Netflix; the other two don't, and Quiet Coast would be hidden as Meh.
+        await ratedAt(90001, 5, 1_000);
+        await ratedAt(90003, 4, 3_000);
+        await ratedAt(90005, 3, 2_000);
+        const s = { ...base, ratedOnly: true, hideLowRated: true };
+        await saveSettings(s);
+        render(<Home settings={s} />);
+        expect(await screen.findByText('3 shows')).toBeTruthy();
+        expect(cards()).toEqual([expect.stringContaining('Precinct Nine'), expect.stringContaining('Quiet Coast'), expect.stringContaining('The Lantern Years')]);
+        expect(screen.getByText(/Your other filters are paused/)).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /^Hiding:/ })).toBeNull();
+        expect(screen.getAllByText(/^Your rating: /).map((p) => p.textContent)).toEqual([
+            'Your rating: Like',
+            'Your rating: Meh',
+            'Your rating: Love',
+        ]);
+    });
+
+    it('removing its chip brings the usual list back', async () => {
+        await ratedAt(90001, 5, 1_000);
+        const s = { ...base, ratedOnly: true };
+        await saveSettings(s);
+        render(<Home settings={s} />);
+        expect(await screen.findByText('1 show')).toBeTruthy();
+        await userEvent.click(screen.getByRole('button', { name: "Remove Only shows I've rated" }));
+        await vi.waitFor(async () => expect((await getSettings()).ratedOnly).toBe(false));
+        expect(screen.queryByText(/^Your rating: /)).toBeNull();
+        expect(screen.getByRole('button', { name: /^Hiding:/ })).toBeTruthy();
+    });
+
+    it('says how to rate a show when nothing is rated yet', async () => {
+        const s = { ...base, ratedOnly: true };
+        await saveSettings(s);
+        render(<Home settings={s} />);
+        expect(await screen.findByText('0 shows')).toBeTruthy();
+        expect(screen.getByText(/You haven't rated any shows yet/)).toBeTruthy();
+        await userEvent.click(screen.getByRole('button', { name: 'Show all your shows' }));
+        await vi.waitFor(async () => expect((await getSettings()).ratedOnly).toBe(false));
+    });
+
+    it('lists rated shows even with no country chosen', async () => {
+        await ratedAt(90002, 2, 1_000);
+        const s = { ...base, region: null, ratedOnly: true };
+        await saveSettings(s);
+        render(<Home settings={s} />);
+        expect(await screen.findByText('1 show')).toBeTruthy();
+        expect(screen.queryByText('Choose your country to see shows.')).toBeNull();
+    });
+
+    it('turns on from the filter sheet, which then fixes the order to newest rating first', async () => {
+        await ratedAt(90001, 5, 1_000);
+        render(<Home settings={base} />);
+        await loaded();
+        const sheet = await openSheet();
+        await userEvent.click(within(sheet).getByRole('switch', { name: /Only shows I've rated/ }));
+        expect(within(sheet).getByText(/Newest rating first while/)).toBeTruthy();
+        for (const radio of within(sheet).getAllByRole('radio', { name: /first|Best match/ })) expect((radio as HTMLInputElement).disabled).toBe(true);
+        await userEvent.click(within(sheet).getByRole('button', { name: 'Show 1 Show' }));
+        expect(await screen.findByText('Your rating: Love')).toBeTruthy();
+        expect((await getSettings()).ratedOnly).toBe(true);
+    });
+});

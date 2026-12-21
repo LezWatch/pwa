@@ -439,6 +439,17 @@ h2 {
 .lw-app-card__tail {
     white-space: nowrap;
 }
+/* "Your rating: Meh" in "Only shows I've rated": the face sits on the line, at text size. */
+.lw-app-card__rating {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+.lw-app-card__face svg {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+}
 .lw-app-titlestar {
     margin-left: 0.5rem;
     vertical-align: -0.0625em;

@@ -112,7 +112,26 @@ export function hidingText(s: Settings): string {
     return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/** The "Only shows I've rated" switch (#192): its name, and what the list and sheet say about it. */
+export const RATED_ONLY_LABEL = "Only shows I've rated";
+export const RATED_ONLY_HELP = "Every show you've rated, newest rating first. Your other filters wait until you turn this off.";
+export const RATED_ONLY_NOTE = "Showing every show you've rated, newest rating first. Your other filters are paused.";
+export const RATED_ONLY_SORT_HELP = `Newest rating first while "${RATED_ONLY_LABEL}" is on.`;
+
 export function chips(c: Catalogue, s: Settings): Chip[] {
+    // The other filters are paused, so their chips would claim filtering that isn't happening.
+    if (s.ratedOnly) {
+        return [
+            {
+                key: 'rated-only',
+                icon: null,
+                text: RATED_ONLY_LABEL,
+                name: `${RATED_ONLY_LABEL}, open filters`,
+                removeName: `Remove ${RATED_ONLY_LABEL}`,
+                remove: { ratedOnly: false },
+            },
+        ];
+    }
     const out: Chip[] = [];
 
     // Genres first, then tropes; within each, included then excluded, by name.

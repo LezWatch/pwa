@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Badge, ScoreMeter } from '../design';
+import type { Face } from '../rating/faces';
 import { navigate, routePath, SHOW_FROM_LIST } from '../router';
 import { LoveIcon, SkullIcon, StarFillIcon, WatchedIcon } from './icons';
 import { WE_LOVE_LABEL, type CardText } from './labels';
@@ -13,6 +14,7 @@ export function ShowCard({
     title,
     text,
     mark = null,
+    rating = null,
     onOpen,
 }: {
     id: number;
@@ -20,6 +22,8 @@ export function ShowCard({
     text: CardText;
     /** The watched mark's name ("Watched", "Watched and rated"), or null for none. */
     mark?: string | null;
+    /** This device's own rating, shown as its face and word in "Only shows I've rated". */
+    rating?: Face | null;
     /** Called just before the show opens, while the list's history entry is still current. */
     onOpen?(): void;
 }) {
@@ -70,6 +74,14 @@ export function ShowCard({
                     {line(text.service)}
                     <ScoreMeter score={text.score} />
                     {text.hasWarning ? line(text.warning) : null}
+                    {rating ? (
+                        <p className="lw-app-card__line lw-app-card__rating">
+                            <span className="lw-app-card__face">
+                                <rating.Icon />
+                            </span>
+                            Your rating: {rating.word}
+                        </p>
+                    ) : null}
                 </div>
             </article>
         </a>

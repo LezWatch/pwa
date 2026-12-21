@@ -72,6 +72,19 @@ describe('chips', () => {
             expect(filterSummary(cat, base({ sort: value }))).toEqual({ genres: [], include: [] });
         }
     });
+    it('has one chip for "Only shows I\'ve rated", and none for the filters it pauses', () => {
+        const s = base({ ratedOnly: true, triggers: 'hide-high', starsOnly: true, tropes: { 101: 'include' } });
+        expect(chips(cat, s)).toEqual([
+            {
+                key: 'rated-only',
+                icon: null,
+                text: "Only shows I've rated",
+                name: "Only shows I've rated, open filters",
+                removeName: "Remove Only shows I've rated",
+                remove: { ratedOnly: false },
+            },
+        ]);
+    });
     it('has no chip for the hide switches: the Hiding line names them', () => {
         expect(chips(cat, base({ hideWatched: true, hideLowRated: true, hideQueerDeath: true }))).toEqual([]);
     });
