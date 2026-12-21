@@ -31,6 +31,7 @@ const plain: BackupPlaintext = {
         showAnti: false,
         hideWatched: true,
         hideLowRated: false,
+        ratedOnly: false,
         sort: 'oldest',
     },
     watched: [{ showId: 5, watchedAt: 1000 }],

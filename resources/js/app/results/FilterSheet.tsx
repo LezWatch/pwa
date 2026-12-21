@@ -12,6 +12,9 @@ import { BackIcon, ChevronIcon } from './icons';
 import {
     applyLabel,
     HIDE_SWITCHES,
+    RATED_ONLY_HELP,
+    RATED_ONLY_LABEL,
+    RATED_ONLY_SORT_HELP,
     SORT_ADDED_HELP,
     SORT_YEAR_HELP,
     sortChoices,
@@ -182,6 +185,18 @@ export function FilterSheet({
                     })}
                 </div>
 
+                <div className="lw-app-filters__group" role="group" aria-labelledby="filters-ratings">
+                    <h3 className="lw-app-filters__legend" id="filters-ratings">
+                        Your ratings
+                    </h3>
+                    <Switch
+                        label={RATED_ONLY_LABEL}
+                        description={RATED_ONLY_HELP}
+                        checked={draft.ratedOnly}
+                        onChange={(v) => patch({ ratedOnly: v })}
+                    />
+                </div>
+
                 <fieldset className="lw-app-filters__group lw-app-filters__choices">
                     <legend className="lw-app-filters__legend">List order</legend>
                     {sorts.map((o) => (
@@ -191,10 +206,13 @@ export function FilterSheet({
                             name="sheet-sort"
                             label={o.label}
                             checked={draft.sort === o.value}
+                            disabled={draft.ratedOnly}
                             onChange={() => patch({ sort: o.value })}
                         />
                     ))}
-                    {draft.sort === 'newest' || draft.sort === 'oldest' ? (
+                    {draft.ratedOnly ? (
+                        <p className="lw-app-filters__help">{RATED_ONLY_SORT_HELP}</p>
+                    ) : draft.sort === 'newest' || draft.sort === 'oldest' ? (
                         <p className="lw-app-filters__help">{SORT_YEAR_HELP}</p>
                     ) : draft.sort === 'recent' ? (
                         <p className="lw-app-filters__help">{SORT_ADDED_HELP}</p>

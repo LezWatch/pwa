@@ -40,6 +40,7 @@ test('getSettings on an empty database returns the defaults', async () => {
         showAnti: false,
         hideWatched: false,
         hideLowRated: false,
+        ratedOnly: false,
         sort: 'on-air',
     });
 });
@@ -112,6 +113,16 @@ test('older settings load with nothing hidden by watched or rating', async () =>
     const s = await getSettings();
     expect(s.hideWatched).toBe(false);
     expect(s.hideLowRated).toBe(false);
+    expect(s.ratedOnly).toBe(false);
+});
+
+test('"Only shows I\'ve rated" saves, a non-boolean is refused, and Reset turns it off', async () => {
+    await saveSettings({ ratedOnly: true, region: 'US' });
+    expect((await getSettings()).ratedOnly).toBe(true);
+    await expect(saveSettings({ ratedOnly: 'yes' as never })).rejects.toBeInstanceOf(SettingsError);
+    expect((await getSettings()).ratedOnly).toBe(true);
+    const reset = await resetFilters();
+    expect(reset).toMatchObject({ ratedOnly: false, region: 'US' });
 });
 
 test('the first save after loading an old record keeps its order and drops onAirFirst', async () => {

@@ -16,6 +16,12 @@ export interface Settings {
     hideWatched: boolean;
     /** Hide shows this device rated Hate, Dislike or Meh. Checked on the device only. */
     hideLowRated: boolean;
+    /**
+     * List every show this device has rated, newest rating first, and nothing else (#192). While
+     * it's on, region, services and every other filter are set aside, not changed: turning it off
+     * brings them back as they were. Checked on the device only.
+     */
+    ratedOnly: boolean;
     /** List order only. Hides nothing, so it is not a filter. */
     sort: SortOrder;
 }
@@ -56,6 +62,7 @@ export function defaultSettings(): Settings {
         showAnti: false,
         hideWatched: false,
         hideLowRated: false,
+        ratedOnly: false,
         sort: 'on-air',
     };
 }
@@ -145,6 +152,8 @@ export function validateSettings(value: unknown): Settings {
         // Added in 0.5.0. Records and backups from before it have no key and hide nothing.
         hideWatched: v.hideWatched === undefined ? false : bool(v.hideWatched, 'hideWatched'),
         hideLowRated: v.hideLowRated === undefined ? false : bool(v.hideLowRated, 'hideLowRated'),
+        // Added in 1.0.0. Records and backups from before it have no key and list as usual.
+        ratedOnly: v.ratedOnly === undefined ? false : bool(v.ratedOnly, 'ratedOnly'),
         sort,
     };
 }

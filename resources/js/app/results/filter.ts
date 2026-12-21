@@ -149,8 +149,23 @@ export function compareShows(x: Show, y: Show, sort: SortOrder): number {
     return byName.compare(x.title, y.title) || x.id - y.id;
 }
 
+/**
+ * "Only shows I've rated": every show in the catalogue this device has rated, whatever the other
+ * filters say, newest rating first, then by name. Services are still worked out, so a card can say
+ * where it streams, but a show that streams nowhere the person picked stays in the list.
+ */
+export function ratedShows(c: Catalogue, a: Availability, s: Settings, marks: Marks): Result[] {
+    const results: Result[] = [];
+    for (const show of c.shows) {
+        if (marks.ratings.has(show.id)) results.push({ show, services: showServices(show, a, s) });
+    }
+    const at = (r: Result) => marks.ratings.get(r.show.id)!.ratedAt;
+    return results.sort((x, y) => at(y) - at(x) || byName.compare(x.show.title, y.show.title) || x.show.id - y.show.id);
+}
+
 /** `marks` is this device's watched and rated lists. Without them, nothing is hidden for them. */
 export function filterShows(c: Catalogue, a: Availability, s: Settings, marks: Marks = NO_MARKS): Result[] {
+    if (s.ratedOnly) return ratedShows(c, a, s, marks);
     const results: Result[] = [];
     for (const show of c.shows) {
         const services = showServices(show, a, s);

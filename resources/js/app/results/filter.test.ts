@@ -210,6 +210,11 @@ describe('watched and rated', () => {
         watched: new Set([1, 4]),
         rated: new Set([2, 3, 4]),
         lowRated: new Set([2, 4]),
+        ratings: new Map([
+            [2, { value: 3, ratedAt: 200 }],
+            [3, { value: 4, ratedAt: 300 }],
+            [4, { value: 1, ratedAt: 100 }],
+        ]),
     };
     const shown = (patch: Partial<Settings>, m: Marks = marks) =>
         [1, 2, 3, 4, 5].filter((id) => passesFilters(show({ id }), settings(patch), c, m));
@@ -525,5 +530,54 @@ describe('compareShows', () => {
             const off = show({ id: 2, on_air: false, added: '2023-01-01T00:00:00Z' });
             expect(sorted([on, off], 'recent')).toEqual([2, 1]);
         });
+    });
+});
+
+describe('only shows I have rated (#192)', () => {
+    const rated = (entries: Array<[number, number, number]>): Marks => ({
+        ...NO_MARKS,
+        rated: new Set(entries.map(([id]) => id)),
+        ratings: new Map(entries.map(([id, value, ratedAt]) => [id, { value: value as 1 | 2 | 3 | 4 | 5, ratedAt }])),
+    });
+
+    it('lists every rated show, newest rating first, whatever the other filters say', () => {
+        const shows = [
+            show({ id: 1, title: 'Alpha', queer_death: true }),
+            show({ id: 2, title: 'Bravo', trigger: 'high' }),
+            show({ id: 3, title: 'Charlie' }),
+            show({ id: 4, title: 'Delta', star: 'anti' }),
+        ];
+        // Only 3 streams on the person's services, and 3 is the one not rated.
+        const a = avail(onNetflix(3));
+        const s = settings({ ratedOnly: true, triggers: 'hide-high', hideLowRated: true, starsOnly: true, sort: 'best' });
+        const r = filterShows(catalogue(shows), a, s, rated([[1, 1, 100], [2, 5, 300], [4, 3, 200]]));
+        expect(r.map((x) => x.show.id)).toEqual([2, 4, 1]);
+    });
+
+    it('lists rated shows with no region chosen, and still names their services when they have one', () => {
+        const shows = [show({ id: 1 }), show({ id: 2 })];
+        const a = avail(onNetflix(1));
+        const m = rated([[1, 4, 10], [2, 4, 20]]);
+        expect(filterShows(catalogue(shows), a, settings({ ratedOnly: true, region: null }), m).map((x) => x.show.id)).toEqual([2, 1]);
+        const withRegion = filterShows(catalogue(shows), a, settings({ ratedOnly: true }), m);
+        expect(withRegion.map((x) => [x.show.id, x.services])).toEqual([[2, []], [1, ['netflix']]]);
+    });
+
+    it('breaks a tie on the rating time by title', () => {
+        const shows = [show({ id: 1, title: 'Zulu' }), show({ id: 2, title: 'Alpha' })];
+        const r = filterShows(catalogue(shows), avail(), settings({ ratedOnly: true }), rated([[1, 4, 50], [2, 4, 50]]));
+        expect(r.map((x) => x.show.id)).toEqual([2, 1]);
+    });
+
+    it('skips ratings for shows the catalogue no longer has, and is empty with no ratings', () => {
+        const shows = [show({ id: 1 })];
+        expect(filterShows(catalogue(shows), avail(), settings({ ratedOnly: true }), rated([[1, 2, 1], [99, 5, 2]])).map((x) => x.show.id)).toEqual([1]);
+        expect(filterShows(catalogue(shows), avail(onNetflix(1)), settings({ ratedOnly: true }), NO_MARKS)).toEqual([]);
+    });
+
+    it('leaves the usual list alone when it is off', () => {
+        const shows = [show({ id: 1 }), show({ id: 2 })];
+        const r = filterShows(catalogue(shows), avail(onNetflix(1)), settings(), rated([[2, 5, 1]]));
+        expect(r.map((x) => x.show.id)).toEqual([1]);
     });
 });
