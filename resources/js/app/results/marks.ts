@@ -9,13 +9,15 @@ export interface Marks {
     rated: ReadonlySet<number>;
     /** Rated Meh or lower: Hate, Dislike or Meh. What "Hide shows I rated Meh or lower" hides. */
     lowRated: ReadonlySet<number>;
+    /** Each rated show's face and when it was given, for "Only shows I've rated" (#192). */
+    ratings: ReadonlyMap<number, { value: RatingValue; ratedAt: number }>;
 }
 
 /** The highest rating that counts as low: the Meh face's. */
 export const LOW_RATED_MAX: RatingValue = FACES.find((f) => f.word === 'Meh')!.value;
 
 /** No marks: what the filters see while the device is still being read. Nothing is hidden. */
-export const NO_MARKS: Marks = { watched: new Set(), rated: new Set(), lowRated: new Set() };
+export const NO_MARKS: Marks = { watched: new Set(), rated: new Set(), lowRated: new Set(), ratings: new Map() };
 
 export const WATCHED_LABEL = 'Watched';
 export const WATCHED_RATED_LABEL = 'Watched and rated';
@@ -27,6 +29,7 @@ export async function readMarks(): Promise<Marks> {
         watched: new Set(watched),
         rated: new Set(ratings.map((r) => r.showId)),
         lowRated: new Set(ratings.filter((r) => r.value <= LOW_RATED_MAX).map((r) => r.showId)),
+        ratings: new Map(ratings.map((r) => [r.showId, { value: r.value, ratedAt: r.ratedAt }])),
     };
 }
 

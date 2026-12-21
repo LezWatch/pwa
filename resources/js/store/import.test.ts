@@ -23,6 +23,7 @@ const settings: BackupPlaintext['settings'] = {
     showAnti: true,
     hideWatched: true,
     hideLowRated: true,
+    ratedOnly: false,
     sort: 'newest',
 };
 

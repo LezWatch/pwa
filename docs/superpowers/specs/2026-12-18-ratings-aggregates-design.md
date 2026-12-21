@@ -1,11 +1,11 @@
 # Ratings aggregates
 
-**Release:** 1.0.0 (this spec ships in 0.6.1; the code comes later)
+**Release:** 1.0.0 (the spec shipped in 0.6.1)
 **Issue:** #18. Unblocks the last two items of #9.
 **Website side:** LezWatch/lwtv-underscores#757 (the weekly viewer score ingest)
 **Builds on:** the ratings service (0.2.0, `2026-12-04-ratings-service-design.md`), rating faces (`2026-12-04-rating-faces-design.md`), the app catalogue contract (`docs/api/app-catalogue-v1.md`)
 
-**Status:** decisions agreed with Mika on 2026-12-18. The doc itself still needs her approval.
+**Status:** decisions agreed with Mika on 2026-12-18. Decision 4 was revised the same day.
 
 ## Intent
 
@@ -24,8 +24,8 @@ The phone never reads the aggregates endpoint. It reads `viewer_score` and `view
 
 1. **The minimum rating count is a WP admin setting, default 10.** WordPress uses it at ingest to decide which scores to publish. Editors can change it without a PWA deploy.
 2. **The PWA enforces a privacy floor of 5.** The endpoint never returns a show with fewer than 5 current votes, whatever WordPress is set to. With 2 or 3 raters, each one can work out roughly what the others voted. No admin setting can turn that off.
-3. **"Controversial" means viewers are split among themselves.** It does not mean viewers disagree with the editors' score. A show is controversial when it has at least the floor's number of votes, **at least 30% of them are 1 or 2** (Hate or Dislike) **and at least 30% are 4 or 5** (Like or Love). The 30% is fixed in `config/ratings.php`, not set from the environment or WP admin, until editors have real data to tune it with.
-4. **The flag is for editors only.** WordPress shows it only on editor screens. It never goes into the catalogue, so phones never see it.
+3. **"Controversial" means viewers are split among themselves.** It does not mean viewers disagree with the editors' score. A show is controversial when it has at least the floor's number of votes, **at least 30% of them are 1 or 2** (Hate or Dislike) **and at least 30% are 4 or 5** (Like or Love). The 30% is fixed in `config/ratings.php` (`controversial_percent`, a whole number so 3 in 10 is exactly 30%), not set from the environment or WP admin, until editors have real data to tune it with.
+4. **The flag is editor-only until an administrator makes it public.** On the website, editors see it and only an administrator can show it on a show's public page. It never goes into the catalogue, so phones never see it, whatever the website does.
 
 ## Goals
 
@@ -45,7 +45,7 @@ The phone never reads the aggregates endpoint. It reads `viewer_score` and `view
 
 - **A show with fewer than 5 votes appears in the response,** even with its numbers blanked. Listing a show tells you it has some votes.
 - **Anything per vote or per key appears in the response or a log.** That includes counts by day, first or last vote times, and key ids.
-- **The controversial flag reaches the catalogue or a phone.**
+- **The controversial flag reaches the catalogue or a phone.** Making it public on the website is an administrator's choice there; the app never gets it.
 - **A missing or wrong secret gets anything but a 401** with an empty body. A 404 or a timing difference isn't worth defending against here, but the body must never carry data.
 
 ## Design
@@ -66,9 +66,9 @@ The phone never reads the aggregates endpoint. It reads `viewer_score` and `view
 ```
 
 - `votes` counts current votes only. A withdrawn vote (`stars` is `null`) doesn't count.
-- `average` is the mean of `stars`, rounded to 2 decimal places.
+- `average` is the mean of `stars`, rounded to 2 decimal places, and always written with a decimal point (`5.0`, not `5`).
 - `low` counts votes of 1 or 2, `high` counts votes of 4 or 5. A 3 counts in neither.
-- `controversial` is `low / votes >= share && high / votes >= share`.
+- `controversial` is `low * 100 >= percent * votes && high * 100 >= percent * votes`, in whole numbers.
 - `floor` is the floor actually applied, so WordPress can see it.
 - `shows` is sorted by `show_id`. A show that isn't listed has fewer than 5 votes, or none at all.
 
@@ -80,11 +80,11 @@ In `config/ratings.php`:
 // Fewest current votes a show needs before the aggregates list it. Never below 5.
 'aggregates_floor' => max(5, (int) env('RATINGS_AGGREGATES_FLOOR', 5)),
 
-// Share of votes at each end (1-2 and 4-5) that makes a show controversial.
-'controversial_share' => 0.30,
+// Percentage of votes at each end (1-2 and 4-5) that makes a show controversial.
+'controversial_percent' => 30,
 ```
 
-The floor can be raised from the environment but never lowered past 5. The share isn't read from the environment.
+The floor can be raised from the environment but never lowered past 5. The percentage isn't read from the environment.
 
 ### Where the code goes
 
@@ -99,7 +99,7 @@ What WordPress does with the response. This is a request to that repo, not work 
 
 - A WP admin setting, "Minimum viewer ratings", default 10. Values below 5 save as 5, to match the PWA.
 - At ingest, a show with `votes` at or above the setting gets `viewer_score = average` and `viewer_votes = votes`. Any other show gets `null` for both. That includes shows missing from the response, so a show that drops below the floor (after "Delete my data", say) loses its score.
-- `controversial` is stored where only editors can see it. It never goes into `/app/catalogue` or any public route.
+- `controversial` is stored where editors can see it, and stays off public pages until an administrator makes it public for that show. It never goes into `/app/catalogue`.
 
 A change to the setting reaches phones after the next ingest plus the next catalogue sync (up to a week plus 6 hours). That's fine for a threshold.
 

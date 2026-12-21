@@ -53,6 +53,15 @@ In the sheet, pick "Hide any", turn on "Only show starred shows" with only Gold 
 - [ ] Nothing scrolls sideways.
 - [ ] Every button is at least 44px tall.
 
+## 1.0.0: only shows I've rated
+
+Mark two or three shows as watched and rate them, one of them on a service you didn't pick. Then turn on "Only shows I've rated" in Filters.
+
+- [ ] The chip row holds Filters and "Only shows I've rated", and the paused-filters line sits under it. There's no Hiding line.
+- [ ] Every rated show is listed, newest rating first, the one off your services included. Each card ends with its face and "Your rating: <word>".
+- [ ] In the sheet, "Your ratings" sits under Genres and Tropes, and List order's choices are greyed out with the "Newest rating first" line.
+- [ ] Remove the chip. The usual list, chips and Hiding line come back as they were.
+
 ## Compare with the design
 
 Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.
