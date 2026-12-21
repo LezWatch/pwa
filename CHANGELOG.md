@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.3] - 2026-12-21
+
+### Security
+
+- Update phpseclib/phpseclib to 4.0.5, which closes 13 advisories published on 2026-12-21. Production CI's `composer audit` flagged them and blocked the 0.6.2 deploy. Laravel Socialite pulls the package in, and the app doesn't call it directly.
+
 ## [0.6.2] - 2026-12-18
 
 ### Changed
