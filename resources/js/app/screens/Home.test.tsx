@@ -969,8 +969,9 @@ describe("only shows I've rated (#192)", () => {
         expect(await screen.findByText('1 show')).toBeTruthy();
         await userEvent.click(screen.getByRole('button', { name: "Remove Only shows I've rated" }));
         await vi.waitFor(async () => expect((await getSettings()).ratedOnly).toBe(false));
+        // The save resolves before Home re-renders with it, so wait for the list too.
+        expect(await screen.findByRole('button', { name: /^Hiding:/ })).toBeTruthy();
         expect(screen.queryByText(/^Your rating: /)).toBeNull();
-        expect(screen.getByRole('button', { name: /^Hiding:/ })).toBeTruthy();
     });
 
     it('says how to rate a show when nothing is rated yet', async () => {
@@ -981,6 +982,7 @@ describe("only shows I've rated (#192)", () => {
         expect(screen.getByText(/You haven't rated any shows yet/)).toBeTruthy();
         await userEvent.click(screen.getByRole('button', { name: 'Show all your shows' }));
         await vi.waitFor(async () => expect((await getSettings()).ratedOnly).toBe(false));
+        expect(await screen.findByRole('button', { name: /^Hiding:/ })).toBeTruthy();
     });
 
     it('lists rated shows even with no country chosen', async () => {
