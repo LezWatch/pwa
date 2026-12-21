@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add `GET /api/ratings/aggregates` for LezWatch.TV's weekly viewer score ingest (#18). It returns, per show, the number of current votes, the average, how many votes are at each end of the scale, and whether viewers are split (at least 30% at each end). It needs the `RATINGS_AGGREGATES_SECRET` bearer token and refuses every request while that is empty. A show with fewer than 5 votes is never listed, and nothing per key or per vote is returned or logged.
 
+## [0.6.3] - 2026-12-21
+
+### Security
+
+- Update phpseclib/phpseclib to 4.0.5, which closes 13 advisories published on 2026-12-21. Production CI's `composer audit` flagged them and blocked the 0.6.2 deploy. Laravel Socialite pulls the package in, and the app doesn't call it directly.
+
 ## [0.6.2] - 2026-12-18
 
 ### Changed
