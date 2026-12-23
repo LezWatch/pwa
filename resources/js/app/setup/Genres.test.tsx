@@ -40,10 +40,10 @@ afterEach(cleanup);
 const radio = (word: string, genre: string) => screen.getByRole('radio', { name: `${word} ${genre}` }) as HTMLInputElement;
 const ready = () => screen.findByRole('radiogroup', { name: 'Drama' });
 
-it('is step 2 of 5, "Choose your genres", with the genre intro', async () => {
+it('is step 2 of 6, "Choose your genres", with the genre intro', async () => {
     render(<Genres />);
     await ready();
-    expect(screen.getByText('Step 2 of 5')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 6')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Choose your genres' })).toBeTruthy();
     const intro = document.querySelector('.lw-app-setup__intro');
     expect(intro?.textContent).toBe(
@@ -98,5 +98,5 @@ it('shows the offline alert and a disabled Continue when nothing is cached', asy
         await screen.findByText("You're offline, and the show list hasn't downloaded yet. Connect once to finish setup."),
     ).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('Step 2 of 5')).toBeTruthy();
+    expect(screen.getByText('Step 2 of 6')).toBeTruthy();
 });

@@ -1,6 +1,6 @@
 import type { SetupStep } from '../router';
 
-const STEPS = 5;
+const STEPS = 6;
 
 export interface ProgressProps {
     step: SetupStep;

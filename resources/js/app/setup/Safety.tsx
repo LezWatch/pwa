@@ -42,12 +42,12 @@ export function Safety() {
 
     const save = () => {
         saveSettings({ hideQueerDeath: death, triggers })
-            .then(() => navigate({ name: 'setup', step: 5 }))
+            .then(() => navigate({ name: 'setup', step: 6 }))
             .catch(report);
     };
 
     return (
-        <SetupLayout step={4} title="Set your safety filters" intro="Change these any time in Settings." onContinue={save}>
+        <SetupLayout step={5} title="Set your safety filters" intro="Change these any time in Settings." onContinue={save}>
             <Switch
                 label="Hide shows where a queer character dies"
                 description="On by default. Those shows are left off your list, so nothing gets spoiled."

@@ -13,6 +13,7 @@ import {
     noteFeature,
     saveSettings,
     setHidden,
+    setLiked,
     setUsageCounts,
     type Settings as S,
 } from '../../store';
@@ -88,6 +89,26 @@ it('counts the shows marked Not for me, after Region and services, and opens the
     expect(regionRow().compareDocumentPosition(hiddenRow()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await userEvent.click(hiddenRow());
     expect(location.pathname).toBe('/settings/not-for-me');
+});
+
+const lovedRow = () => screen.getByRole('link', { name: /Shows you've loved/ });
+
+it("has Shows you've loved after Region, with None yet, and opens step 4 from Settings", async () => {
+    await show();
+    await vi.waitFor(() => expect(within(lovedRow()).getByText('None yet')).toBeTruthy());
+    expect(lovedRow().getAttribute('href')).toBe('/setup/4');
+    expect(regionRow().compareDocumentPosition(lovedRow()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(lovedRow().compareDocumentPosition(hiddenRow()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(lovedRow());
+    expect(location.pathname).toBe('/setup/4');
+    expect((history.state as { from?: string }).from).toBe('settings');
+});
+
+it("counts liked shows on the Shows you've loved row", async () => {
+    await setLiked(90001, true);
+    await setLiked(90002, true);
+    await show();
+    await vi.waitFor(() => expect(within(lovedRow()).getByText('2 liked')).toBeTruthy());
 });
 
 it('says None yet when nothing is marked Not for me', async () => {

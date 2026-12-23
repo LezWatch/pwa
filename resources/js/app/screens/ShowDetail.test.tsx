@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import {
@@ -28,6 +29,7 @@ import { __resetForTests, closeDb } from '../../store/db';
 import { __usageRecordForTests } from '../../store/usage';
 import { OfflineError } from '../data';
 import { faceOf } from '../rating/faces';
+import { LoveIcon, ThumbsUpIcon } from '../results/icons';
 import { ReportContext } from '../errors';
 import { SHOW_FROM_LIST } from '../router';
 import type { Catalogue } from '../types';
@@ -567,6 +569,18 @@ it('Liked it is a toggle button with aria-pressed, shown while the show is unrat
     await pressed(likedButton, false);
     expect(await isLiked(90001)).toBe(false);
     expect(await isWatched(90001)).toBe(true);
+});
+
+it('Liked it shows a thumbs-up, never the heart that means a Show We Love', async () => {
+    await setWatched(90001, true);
+    await open();
+    await ready();
+    const own = (icon: ReactElement) =>
+        render(icon, { container: document.createElement('div') }).container.querySelector('svg')!.innerHTML;
+    const icon = likedButton().querySelector('svg:last-of-type')!;
+    expect(icon.innerHTML).toBe(own(<ThumbsUpIcon />));
+    expect(icon.innerHTML).not.toBe(own(<LoveIcon />));
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
 });
 
 it('Liked it on an unwatched show marks it watched and liked, and does not call noteFeature', async () => {

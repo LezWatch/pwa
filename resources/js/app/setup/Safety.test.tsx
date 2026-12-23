@@ -9,7 +9,7 @@ import { Safety } from './Safety';
 beforeEach(() => {
     closeDb();
     __resetForTests();
-    history.replaceState(null, '', '/setup/4');
+    history.replaceState(null, '', '/setup/5');
 });
 afterEach(cleanup);
 
@@ -45,19 +45,19 @@ it('shows the unrated alert text exactly', async () => {
     ).toBeTruthy();
 });
 
-it('saves the choices and goes to step 5', async () => {
+it('saves the choices and goes to step 6', async () => {
     render(<Safety />);
     await screen.findByRole('radio', { name: 'Show all shows' });
     await userEvent.click(death());
     await userEvent.click(screen.getByRole('radio', { name: 'Hide shows with Medium or High warnings' }));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await vi.waitFor(() => expect(location.pathname).toBe('/setup/5'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/6'));
     const s = await getSettings();
     expect(s.triggers).toBe('hide-med-high');
     expect(s.hideQueerDeath).toBe(false);
 });
 
-it('is step 4 of 5', async () => {
+it('is step 5 of 6', async () => {
     render(<Safety />);
-    expect(await screen.findByText('Step 4 of 5')).toBeTruthy();
+    expect(await screen.findByText('Step 5 of 6')).toBeTruthy();
 });

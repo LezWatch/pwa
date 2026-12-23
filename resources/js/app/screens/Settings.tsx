@@ -6,7 +6,8 @@ import { Alert, Button } from '../design';
 import { useReport } from '../errors';
 import { BottomNav } from '../results/BottomNav';
 import { headerLine } from '../results/labels';
-import { ChevronIcon, DownloadIcon, GlobeIcon, TrashIcon, UploadIcon, XIcon } from '../results/icons';
+import { ChevronIcon, DownloadIcon, GlobeIcon, ThumbsUpIcon, TrashIcon, UploadIcon, XIcon } from '../results/icons';
+import { readMarks } from '../results/marks';
 import { navigate } from '../router';
 import { DeleteDialog } from '../settings/DeleteDialog';
 import { ExportSheet } from '../settings/ExportSheet';
@@ -27,6 +28,8 @@ export function Settings({ settings }: { settings: SavedSettings }) {
     const report = useReport();
     // How many shows are marked Not for me: null until the phone has answered.
     const [hidden, setHiddenCount] = useState<number | null>(null);
+    // How many shows are liked (a Liked mark, or rated Like or Love): null until the phone has answered.
+    const [liked, setLikedCount] = useState<number | null>(null);
     // Focus goes back to whatever opened a sheet or the dialog.
     const opener = useRef<HTMLElement | null>(null);
 
@@ -46,6 +49,17 @@ export function Settings({ settings }: { settings: SavedSettings }) {
         let live = true;
         getUsageCounts().then(
             (on) => live && setUsage(on),
+            (e) => live && report(e),
+        );
+        return () => {
+            live = false;
+        };
+    }, [report]);
+
+    useEffect(() => {
+        let live = true;
+        readMarks().then(
+            (m) => live && setLikedCount(m.liked.size),
             (e) => live && report(e),
         );
         return () => {
@@ -105,6 +119,26 @@ export function Settings({ settings }: { settings: SavedSettings }) {
                 <span className="lw-app-settings__text">
                     <span className="lw-app-settings__name">Region and services</span>
                     {line ? <span className="lw-app-settings__sub">{line}</span> : null}
+                </span>
+                <ChevronIcon />
+            </a>
+
+            <a
+                href="/setup/4"
+                className="lw-app-settings__row"
+                onClick={(e) => {
+                    e.preventDefault();
+                    navigate({ name: 'setup', step: 4 }, { state: { from: 'settings' } });
+                }}
+            >
+                <span className="lw-app-settings__icon">
+                    <ThumbsUpIcon />
+                </span>
+                <span className="lw-app-settings__text">
+                    <span className="lw-app-settings__name">Shows you've loved</span>
+                    {liked !== null ? (
+                        <span className="lw-app-settings__sub">{liked === 0 ? 'None yet' : `${liked} liked`}</span>
+                    ) : null}
                 </span>
                 <ChevronIcon />
             </a>

@@ -14,12 +14,23 @@ Open it in a browser with the viewport set to 390x844 (device mode in Chrome Dev
 
 ## Setup step 2: Genres
 
-Setup has five steps since 0.4.0. Genres is step 2, before Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
+Setup has six steps since 1.1.0. Genres is step 2, before Tropes, and Shows you've loved is step 4, after Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
 
-- [ ] It reads "Step 2 of 5" and "Choose your genres", with the Include and Exclude intro.
+- [ ] It reads "Step 2 of 6" and "Choose your genres", with the Include and Exclude intro.
 - [ ] Each genre row has the Any / Include / Exclude control, and nothing scrolls sideways.
 - [ ] Pick a genre. The footer reads "N included · N excluded". Come back to the step: the picks are listed first.
-- [ ] Continue is at least 44px tall and goes to "Step 3 of 5", "Choose your tropes".
+- [ ] Continue is at least 44px tall and goes to "Step 3 of 6", "Choose your tropes".
+
+## Setup step 4: Shows you've loved
+
+Go on from Tropes, or open http://localhost:5199/setup/4. After setup it's also the "Shows you've loved" row in Settings. Check it at 360 wide as well as 390.
+
+- [ ] It reads "Step 4 of 6" and "Shows you've loved", with the search box, then "Shows We Love" and its rows.
+- [ ] Each row's thumbs-up is at least 44px square and stays beside the title, even for a long title. Nothing scrolls sideways.
+- [ ] Tap a thumbs-up, then a row's title. Both turn pink, and the footer reads "2 liked" with "Pick 3 or more for better suggestions." under it. The button reads "Continue" (it was "Skip for now").
+- [ ] A show you've rated reads "Rated" in place of the thumbs-up.
+- [ ] Type a title with the keyboard up. The results and their thumbs-ups are reachable, and Continue is still there below them.
+- [ ] From Settings: no progress bar, and "Done" goes back to Settings, where the row reads "N liked".
 
 ## B2: the filter sheet
 
