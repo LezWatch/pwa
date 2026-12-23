@@ -30,6 +30,8 @@ export function Loved({ setupComplete }: { setupComplete: boolean }) {
     const [query, setQuery] = useState('');
     // This visit's taps, laid over the marks read on mount.
     const [overrides, setOverrides] = useState<ReadonlyMap<number, boolean>>(new Map());
+    // Shows a like this visit marked watched. Un-liking leaves them watched, as the store does.
+    const [watchedNow, setWatchedNow] = useState<ReadonlySet<number>>(new Set());
     // A ref, so a second click before the re-render still sees the first write.
     const pending = useRef(new Set<number>());
 
@@ -70,13 +72,11 @@ export function Loved({ setupComplete }: { setupComplete: boolean }) {
         return ids.size;
     }, [marks, overrides]);
 
-    // A show liked now is watched now, so its check follows the tap.
+    // A show liked now is watched now, so its check follows the tap, and stays after an un-like.
     const shownMarks = useMemo<Marks | null>(() => {
         if (!marks) return null;
-        const watched = new Set(marks.watched);
-        for (const [id, on] of overrides) if (on) watched.add(id);
-        return { ...marks, watched };
-    }, [marks, overrides]);
+        return { ...marks, watched: new Set([...marks.watched, ...watchedNow]) };
+    }, [marks, watchedNow]);
 
     const toggle = (show: Show) => {
         if (!marks || marks.rated.has(show.id) || pending.current.has(show.id)) return;
@@ -85,6 +85,9 @@ export function Loved({ setupComplete }: { setupComplete: boolean }) {
         pending.current.add(show.id);
         put(!was);
         setLiked(show.id, !was)
+            .then(() => {
+                if (!was) setWatchedNow((w) => new Set(w).add(show.id));
+            })
             .catch((e) => {
                 put(was);
                 report(e);

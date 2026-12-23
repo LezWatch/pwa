@@ -222,3 +222,17 @@ it('offline after setup: its own wording', async () => {
     expect(await screen.findByText(/Connect to pick shows you've loved\./)).toBeTruthy();
     expect(screen.queryByText('Step 4 of', { exact: false })).toBeNull();
 });
+
+it('un-liking a show liked this visit keeps its watched check, as the store keeps it watched', async () => {
+    open();
+    await ready();
+    const row = () => screen.getByText('Carmilla').closest('li')!;
+    expect(within(row()).queryByRole('img', { name: 'Watched' })).toBeNull();
+    await userEvent.click(toggle('Carmilla'));
+    await pressed('Carmilla', true);
+    expect(await within(row()).findByRole('img', { name: 'Watched' })).toBeTruthy();
+    await userEvent.click(toggle('Carmilla'));
+    await pressed('Carmilla', false);
+    expect(within(row()).getByRole('img', { name: 'Watched' })).toBeTruthy();
+    await vi.waitFor(async () => expect(await isWatched(102)).toBe(true));
+});
