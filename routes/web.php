@@ -5,7 +5,7 @@ use App\Http\Controllers\SwController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', AppShellController::class);
-Route::get('/setup/{step}', AppShellController::class)->whereIn('step', ['1', '2', '3', '4', '5']);
+Route::get('/setup/{step}', AppShellController::class)->whereIn('step', ['1', '2', '3', '4', '5', '6']);
 Route::get('/settings', AppShellController::class);
 Route::get('/settings/not-for-me', AppShellController::class);
 Route::get('/search', AppShellController::class);

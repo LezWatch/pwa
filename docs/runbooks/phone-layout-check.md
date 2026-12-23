@@ -14,7 +14,7 @@ Open it in a browser with the viewport set to 390x844 (device mode in Chrome Dev
 
 ## Setup step 2: Genres
 
-Setup has five steps since 0.4.0. Genres is step 2, before Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
+Setup has six steps since 1.1.0. Genres is step 2, before Tropes, and Shows you've loved is step 4, after Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
 
 - [ ] It reads "Step 2 of 5" and "Choose your genres", with the Include and Exclude intro.
 - [ ] Each genre row has the Any / Include / Exclude control, and nothing scrolls sideways.
