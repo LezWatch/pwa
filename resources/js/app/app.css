@@ -1352,6 +1352,41 @@ h2 {
 .lw-app-pref:disabled {
     cursor: wait;
 }
+/* Shows you've loved (setup step 4): the thumbs-up beside each row, and the footer's two lines. */
+.lw-app-loved__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 2px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+}
+.lw-app-loved__toggle[aria-pressed='true'] {
+    border-color: var(--pink);
+    background: var(--pink-light);
+    color: #333333;
+}
+.lw-app-loved__toggle:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-loved__rated {
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+}
+.lw-app-loved__count,
+.lw-app-loved__hint {
+    display: block;
+}
+.lw-app-loved__count {
+    font-weight: 600;
+}
 .lw-app-show__hidden {
     margin-top: 0.75rem;
     text-align: center;
