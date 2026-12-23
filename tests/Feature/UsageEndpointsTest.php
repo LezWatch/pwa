@@ -90,10 +90,10 @@ class UsageEndpointsTest extends TestCase
 
     public function test_every_feature_on_the_list_is_accepted(): void
     {
-        $all = ['filters', 'show', 'watched', 'rated', 'backup', 'help'];
+        $all = ['filters', 'show', 'watched', 'rated', 'backup', 'help', 'search'];
         $this->ping(['version' => '0.5.1', 'installed' => true, 'features' => $all])->assertNoContent();
 
-        $this->assertSame(6, DB::table('usage_weekly')->where('dimension', 'feature')->count());
+        $this->assertSame(7, DB::table('usage_weekly')->where('dimension', 'feature')->count());
     }
 
     public function test_the_week_is_the_servers_utc_monday(): void

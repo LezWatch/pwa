@@ -147,6 +147,15 @@ test('next week, the ping carries last week\'s flags, once each, and not this we
     expect(sent[2].body).toEqual({ version, installed: false, features: ['help'] });
 });
 
+test('search is a flag like the others, sent the week after', async () => {
+    await setUsageCounts(true);
+    await flushUsage();
+    await noteFeature('search');
+    at(Date.UTC(2026, 11, 14, 8));
+    await flushUsage();
+    expect(sent[1].body).toEqual({ version, installed: false, features: ['search'] });
+});
+
 test('flags are dropped when the last ping was not the week before', async () => {
     await setUsageCounts(true);
     await flushUsage();
