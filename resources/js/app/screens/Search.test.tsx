@@ -128,6 +128,27 @@ it('the back link and the Shows tab go back when the list opened search', async 
     expect(back).toHaveBeenCalledTimes(2);
 });
 
+it('leaves a modified click on the back link to the browser', async () => {
+    open();
+    await box();
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const link = screen.getByRole('link', { name: 'Back to your shows' });
+    for (const mod of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+        const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...mod });
+        link.dispatchEvent(e);
+        expect(e.defaultPrevented).toBe(false);
+    }
+    expect(back).not.toHaveBeenCalled();
+    expect(location.pathname).toBe('/search');
+});
+
+it('focuses the box when the saved query is only spaces', async () => {
+    history.replaceState({ from: 'list', search: { query: '   ' } }, '', '/search');
+    open();
+    const input = await box();
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+});
+
 it('the back link goes home after a direct visit', async () => {
     history.replaceState(null, '', '/search');
     open();

@@ -69,7 +69,8 @@ function searchable(s: string): Words {
         .split(/[^\p{L}\p{N}'’\-.]+/u)
         .filter(Boolean)
         .flatMap((w) => (JOINS.test(w) ? w.split(/['’\-.]/) : []));
-    return { joined: words.join(' '), words: [...new Set([...words, ...parts.filter(Boolean)])] };
+    // One-letter parts ("t" from "Don't", "s" from "Grey's") would make single letters match widely.
+    return { joined: words.join(' '), words: [...new Set([...words, ...parts.filter((p) => p.length > 1)])] };
 }
 
 export function prepareSearch(c: Catalogue): PreparedSearch {

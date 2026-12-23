@@ -7,6 +7,7 @@ import { BottomNav } from '../results/BottomNav';
 import { BackIcon } from '../results/icons';
 import { useMarks } from '../results/marks';
 import { leaveSearch, navigate, SHOW_FROM_SEARCH } from '../router';
+import { normalize } from '../search/match';
 import { TitleSearch } from '../search/TitleSearch';
 import type { Availability, Catalogue, Show } from '../types';
 
@@ -106,6 +107,8 @@ export function Search({ settings }: { settings: Settings }) {
                     className="lw-app-show__back"
                     aria-label="Back to your shows"
                     onClick={(e) => {
+                        // A new tab or window is the browser's to open.
+                        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
                         e.preventDefault();
                         leaveSearch();
                     }}
@@ -126,7 +129,7 @@ export function Search({ settings }: { settings: Settings }) {
                     onPick={onPick}
                     initialShown={initial.place?.shown}
                     // Coming Back with results showing shouldn't put the keyboard over them.
-                    autoFocus={initial.query === ''}
+                    autoFocus={normalize(initial.query).length === 0}
                 />
             ) : offline ? (
                 <Alert tone="warning" label="Offline">

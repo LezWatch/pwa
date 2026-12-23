@@ -96,6 +96,8 @@ it('shows the no-region note with a link to choose a country', () => {
     render(<Harness initial="carm" settings={{ ...settings, region: null }} />);
     const link = screen.getByRole('link', { name: 'Choose your country' });
     expect(link.getAttribute('href')).toBe('/setup/1');
+    // Styled as a full-size target, not a small inline link.
+    expect(link.classList.contains('lw-app-search__country')).toBe(true);
     expect(screen.getByText(/to see which shows you can stream\./)).toBeTruthy();
 });
 

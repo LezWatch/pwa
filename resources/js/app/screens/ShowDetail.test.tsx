@@ -410,6 +410,17 @@ it('Back says Back to search and goes back when search opened the show', async (
     expect(back).toHaveBeenCalledOnce();
 });
 
+it('leaves a modified click on Back to the browser', async () => {
+    history.replaceState(SHOW_FROM_LIST, '', '/show/90001');
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true });
+    screen.getByRole('link', { name: 'Back to your shows' }).dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(back).not.toHaveBeenCalled();
+});
+
 it('Back opens the list when the show was opened directly', async () => {
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });

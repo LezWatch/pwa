@@ -79,7 +79,7 @@ Where search lives was also decided. A field at the top of the Shows list would 
 **Normalizing.** The same steps apply to titles, term names and the query:
 
 1. Unicode NFD, then remove combining marks (so "Amélie" becomes "amelie"), then lowercase.
-2. Apostrophes (`'` and `’`), hyphens and periods *inside* a word join its parts: "Don't" becomes "dont", "X-Files" becomes "xfiles". For a string being searched (not the query), each joined part is **also** kept as a word of its own, so "X-Files" has the words `xfiles`, `x` and `files`.
+2. Apostrophes (`'` and `’`), hyphens and periods *inside* a word join its parts: "Don't" becomes "dont", "X-Files" becomes "xfiles". For a string being searched (not the query), each joined part of two or more characters is **also** kept as a word of its own, so "X-Files" has the words `xfiles` and `files`. One-letter parts are dropped, so "t" doesn't match "Don't" and "s" doesn't match "Grey's".
 3. Any other character that isn't a letter or digit is a word break: "Carmilla: The Movie" has the words `carmilla`, `the` and `movie`.
 4. Empty words are dropped. A query with no words left is an empty query.
 

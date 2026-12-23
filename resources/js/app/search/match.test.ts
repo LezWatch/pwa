@@ -46,7 +46,15 @@ describe('searchShows', () => {
     it('makes each part of a joined title word a start match', () => {
         const p = prepareSearch(catalogue([show('The X-Files'), show("Grey's Anatomy")]));
         expect(searchShows(p, 'files').map((h) => [h.show.title, h.tier])).toEqual([['The X-Files', 1]]);
-        expect(searchShows(p, 's anatomy').map((h) => [h.show.title, h.tier])).toEqual([["Grey's Anatomy", 1]]);
+        expect(searchShows(p, 'grey anatomy').map((h) => [h.show.title, h.tier])).toEqual([["Grey's Anatomy", 1]]);
+    });
+
+    it("doesn't make one-letter parts into words", () => {
+        const p = prepareSearch(catalogue([show("Don't Go"), show("Grey's Anatomy"), show('X-Files')]));
+        expect(searchShows(p, 't')).toEqual([]);
+        expect(searchShows(p, 's')).toEqual([]);
+        // "x" still starts the joined word "xfiles".
+        expect(searchShows(p, 'x').map((h) => h.show.title)).toEqual(['X-Files']);
     });
 
     it('matches words in any order', () => {

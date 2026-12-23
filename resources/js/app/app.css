@@ -1566,6 +1566,21 @@ h2 {
     color: var(--ink-muted);
     font: var(--text-small);
 }
+/* The one way forward from the note: a full-size target, though it reads as a link in the sentence. */
+.lw-app-search__country {
+    /* Inline padding grows the tap area to 44px without spreading the sentence's lines apart. */
+    display: inline;
+    /* Above the lines next to it, so its padding takes the tap rather than their text. */
+    position: relative;
+    z-index: 1;
+    padding: 0.8rem 0.25rem;
+    margin: 0 -0.25rem;
+    font-weight: 600;
+}
+.lw-app-search__country:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
 .lw-app-search__list {
     list-style: none;
     margin: 0;

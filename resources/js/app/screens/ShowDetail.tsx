@@ -193,6 +193,8 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     }, [sheetOpen]);
 
     const back = (e: MouseEvent) => {
+        // A new tab or window is the browser's to open.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         backFromShow();
     };

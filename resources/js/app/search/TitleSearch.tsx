@@ -131,6 +131,7 @@ export function TitleSearch({
             {note === 'no-region' ? (
                 <p className="lw-app-search__note">
                     <a
+                        className="lw-app-search__country"
                         href={routePath({ name: 'setup', step: 1 })}
                         onClick={(e) => {
                             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
