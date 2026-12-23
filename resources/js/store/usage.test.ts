@@ -355,7 +355,7 @@ test('the usage state is not in the backup, and the setting is not in Settings',
     const { blob } = await exportBackup('correct horse battery');
     const plain = (await decryptBackup(await blob.text(), 'correct horse battery')) as unknown as Record<string, unknown>;
 
-    expect(Object.keys(plain).sort()).toEqual(['exportedAt', 'identity', 'ratings', 'schema', 'settings', 'watched']);
+    expect(Object.keys(plain).sort()).toEqual(['exportedAt', 'hidden', 'identity', 'liked', 'ratings', 'schema', 'settings', 'watched']);
     expect(JSON.stringify(plain)).not.toMatch(/usage|enabled|2026-12-07/);
     expect(Object.keys(await getSettings())).not.toContain('usage');
 });
