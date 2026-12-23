@@ -987,6 +987,12 @@ h2 {
     border-top: 1px solid var(--surface-border);
     animation: lw-app-hiding-open 0.15s ease-out;
 }
+.lw-app-hiding__link {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font: var(--text-small);
+}
 @keyframes lw-app-hiding-open {
     from {
         opacity: 0;
@@ -1050,9 +1056,23 @@ h2 {
 .lw-app-settings__name {
     font-weight: 600;
 }
+.lw-app-settings__show {
+    justify-content: center;
+    min-height: 2.75rem;
+}
 .lw-app-settings__sub {
     color: var(--ink-muted);
     overflow-wrap: anywhere;
+}
+.lw-app-settings__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.lw-app-settings__list .lw-btn {
+    flex: none;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
 }
 .lw-app-settings__card {
     margin: 1rem 0;
@@ -1135,7 +1155,8 @@ h2 {
 }
 .lw-app-show__back:focus-visible,
 .lw-app-show__wide:focus-visible,
-.lw-app-watch:focus-visible {
+.lw-app-watch:focus-visible,
+.lw-app-pref:focus-visible {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
 }
@@ -1295,6 +1316,52 @@ h2 {
 .lw-app-rate:focus-visible {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
+}
+/* Liked it and Not for me: side by side, one full width when Liked it is gone. */
+.lw-app-show__prefs {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+.lw-app-pref {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    border: 2px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lw-app-pref svg {
+    flex: none;
+}
+.lw-app-pref[aria-pressed='true'] {
+    border-color: var(--pink);
+    background: var(--pink-light);
+    color: #333333;
+}
+.lw-app-pref:disabled {
+    cursor: wait;
+}
+.lw-app-show__hidden {
+    margin-top: 0.75rem;
+    text-align: center;
+}
+.lw-app-show__hidden p {
+    margin: 0 0 0.5rem;
+    color: var(--ink-muted);
+}
+.lw-app-show__hidden button {
+    min-height: 2.75rem;
 }
 .lw-app-show__hint {
     margin: 0.75rem 0 0;

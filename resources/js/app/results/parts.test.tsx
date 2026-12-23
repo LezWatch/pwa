@@ -164,6 +164,15 @@ it('on Settings, Settings is current, and Help navigates', async () => {
     expect(location.pathname).toBe('/help');
 });
 
+it('on the Not for me screen, Settings stays highlighted and tapping it goes to Settings', async () => {
+    history.replaceState(null, '', '/settings/not-for-me');
+    render(<BottomNav current="not-for-me" />);
+    const settings = screen.getByRole('link', { name: 'Settings' });
+    expect(settings.getAttribute('aria-current')).toBe('page');
+    await userEvent.click(settings);
+    expect(location.pathname).toBe('/settings');
+});
+
 it('on a show, Shows is current and goes back to the list it came from', async () => {
     history.replaceState(SHOW_FROM_LIST, '', '/show/90001');
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});

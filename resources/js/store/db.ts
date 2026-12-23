@@ -3,11 +3,12 @@ import type { Settings } from './settings';
 import type { UsageRecord } from './usage';
 
 export const DB_NAME = 'lwtv';
-// Never raised lightly: the service worker can serve an older build's cached page, and that
-// code can't open a database newer than its own version. New state goes under a new key
-// instead, as the usage counts' does in `settings`.
-export const DB_VERSION = 1;
-export const STORES = ['settings', 'watched', 'ratings', 'identity'] as const;
+// Raised to 2 on purpose before release, for `liked` and `hidden` (testers are told to close
+// and reopen once). After release, don't raise it: the service worker can serve an older
+// build's cached page, and that code can't open a database newer than its own version. New
+// state goes under a new key instead, as the usage counts' does in `settings`.
+export const DB_VERSION = 2;
+export const STORES = ['settings', 'watched', 'ratings', 'identity', 'liked', 'hidden'] as const;
 
 export interface WatchedRecord {
     showId: number;
@@ -18,6 +19,17 @@ export interface RatingRecord {
     showId: number;
     value: 1 | 2 | 3 | 4 | 5;
     ratedAt: number;
+}
+
+export interface LikedRecord {
+    showId: number;
+    likedAt: number;
+}
+
+/** A show marked Not for me. */
+export interface HiddenRecord {
+    showId: number;
+    hiddenAt: number;
 }
 
 export interface IdentityRecord {
@@ -38,6 +50,8 @@ export interface LwtvSchema extends DBSchema {
     watched: { key: number; value: WatchedRecord };
     ratings: { key: number; value: RatingRecord };
     identity: { key: 'primary'; value: IdentityRecord };
+    liked: { key: number; value: LikedRecord };
+    hidden: { key: number; value: HiddenRecord };
 }
 
 export class StoreWipedError extends Error {
@@ -110,11 +124,17 @@ export function getDb(): Promise<IDBPDatabase<LwtvSchema>> {
     if (!dbPromise) {
         openDb = null; // any earlier connection was closed or terminated
         const opening = openDB<LwtvSchema>(DB_NAME, DB_VERSION, {
-            upgrade(db) {
-                db.createObjectStore('settings');
-                db.createObjectStore('watched', { keyPath: 'showId' });
-                db.createObjectStore('ratings', { keyPath: 'showId' });
-                db.createObjectStore('identity');
+            upgrade(db, oldVersion) {
+                if (oldVersion < 1) {
+                    db.createObjectStore('settings');
+                    db.createObjectStore('watched', { keyPath: 'showId' });
+                    db.createObjectStore('ratings', { keyPath: 'showId' });
+                    db.createObjectStore('identity');
+                }
+                if (oldVersion < 2) {
+                    db.createObjectStore('liked', { keyPath: 'showId' });
+                    db.createObjectStore('hidden', { keyPath: 'showId' });
+                }
             },
             // Another tab (or its wipe) wants to delete or upgrade the database.
             blocking() {

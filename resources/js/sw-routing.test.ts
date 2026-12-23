@@ -12,6 +12,7 @@ describe('route', () => {
         }
         expect(route(at('/settings'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/help'), 'GET', null, origin)).toBe('shell');
+        expect(route(at('/settings/not-for-me'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/show/90001'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/show/1'), 'GET', null, origin)).toBe('shell');
     });
@@ -22,6 +23,8 @@ describe('route', () => {
         expect(route(at('/setup'), 'GET', null, origin)).toBe('network');
         expect(route(at('/settings/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/settingsx'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/settings/other'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/settings/not-for-me/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/help/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/helpx'), 'GET', null, origin)).toBe('network');
         expect(route(at('/show'), 'GET', null, origin)).toBe('network');

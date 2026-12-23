@@ -49,7 +49,7 @@ vi.mock('../../store', async (orig) => {
 
 const TITLE = 'Delete everything?';
 const BODY =
-    'This removes your filters, watched list and ratings from this device, and deletes your ratings from our server. This cannot be undone.';
+    'This removes your filters, watched list, ratings, and Liked and Not for me marks from this device, and deletes your ratings from our server. This cannot be undone.';
 const FAILED = "We're sorry, our robots aren't able to confirm your ratings were deleted from our server.";
 const BUSY = 'Our robots were unable to delete your ratings right now. Please try again in a minute.';
 const REFUSED =

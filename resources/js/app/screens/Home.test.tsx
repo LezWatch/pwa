@@ -7,9 +7,11 @@ import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import {
     defaultSettings,
     getSettings,
+    listHidden,
     listRatings,
     listWatched,
     saveSettings,
+    setHidden,
     setRating,
     setUsageCounts,
     setWatched,
@@ -19,6 +21,7 @@ import { __resetForTests, closeDb } from '../../store/db';
 import { __usageRecordForTests } from '../../store/usage';
 import { loadCatalogue, OfflineError } from '../data';
 import { filterShows } from '../results/filter';
+import { NOT_FOR_ME_LINK } from '../results/labels';
 import { nothingMatches } from '../results/suggest';
 import type { Availability, Catalogue, Show } from '../types';
 import { Home } from './Home';
@@ -60,6 +63,7 @@ vi.mock('../../store', async (orig) => {
         saveSettings: vi.fn(store.saveSettings),
         listWatched: vi.fn(store.listWatched),
         listRatings: vi.fn(store.listRatings),
+        listHidden: vi.fn(store.listHidden),
     };
 });
 
@@ -274,6 +278,51 @@ describe('the Hiding line', () => {
         render(<Home settings={plain} />);
         await loaded();
         expect(hidingBtn().textContent).toBe('Hiding: Nothing');
+    });
+
+    it('the Hiding panel links to /settings/not-for-me when a listed show is hidden', async () => {
+        await setHidden(90003, true);
+        render(<Home settings={base} />);
+        expect((await loaded()).textContent).toBe('1 show');
+        expect(cards().join()).not.toContain('Precinct Nine');
+        expect(hidingBtn().textContent).toBe('Hiding: Queer character deaths, 1 show I marked Not for me');
+        await openHiding();
+        const link = screen.getByRole('link', { name: NOT_FOR_ME_LINK });
+        expect(link.getAttribute('href')).toBe('/settings/not-for-me');
+        await userEvent.click(link);
+        expect(location.pathname).toBe('/settings/not-for-me');
+    });
+
+    it('does not say Nothing before the marks are read', async () => {
+        await setHidden(90003, true);
+        let answer!: (ids: number[]) => void;
+        vi.mocked(listHidden).mockImplementationOnce(() => new Promise<number[]>((resolve) => (answer = resolve)));
+        const plain: Settings = { ...base, hideQueerDeath: false };
+        await saveSettings(plain);
+        render(<Home settings={plain} />);
+        // The catalogue is here; the marks are not.
+        await screen.findByRole('group', { name: 'Active filters' });
+        expect(hidingBtn().textContent?.trim()).toBe('Hiding:');
+        await act(async () => answer([90003]));
+        await loaded();
+        expect(hidingBtn().textContent).toBe('Hiding: 1 show I marked Not for me');
+    });
+
+    it('has no Not for me link with nothing hidden', async () => {
+        render(<Home settings={base} />);
+        await loaded();
+        await openHiding();
+        expect(screen.queryByRole('link', { name: NOT_FOR_ME_LINK })).toBeNull();
+    });
+
+    it('holds the list until the Not for me marks are read, so a hidden show never flashes by', async () => {
+        let answer!: (ids: number[]) => void;
+        vi.mocked(listHidden).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+        render(<Home settings={base} />);
+        await screen.findByText('United States · Netflix');
+        expect(screen.queryByRole('article')).toBeNull();
+        await act(async () => answer([90003]));
+        expect((await loaded()).textContent).toBe('1 show');
     });
 
     it("hides shows I've watched, at once, and names them on the line", async () => {

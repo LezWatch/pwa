@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from 'vitest';
-import { setRating, setWatched } from '../../store';
-import { __resetForTests, closeDb } from '../../store/db';
+import { setHidden, setLiked, setRating, setWatched } from '../../store';
+import { __resetForTests, closeDb, writeTx } from '../../store/db';
 import { markLabel, readMarks, showMark } from './marks';
 
 beforeEach(() => {
@@ -27,4 +27,21 @@ it('reads both lists in one go, and gives no mark until they are read', async ()
     expect(showMark(marks, 9)).toBe('Watched and rated');
     expect(showMark(marks, 8)).toBeNull();
     expect(showMark(null, 9)).toBeNull();
+});
+
+it('readMarks gives effective liked', async () => {
+    await setLiked(1, true);
+    for (const [id, value] of [[2, 5], [3, 4], [4, 3], [5, 5]] as const) {
+        await setWatched(id, true);
+        await setRating(id, value);
+    }
+    // The store drops Liked on rating, so a stale record has to be put straight in.
+    await writeTx(['liked'], async (tx) => {
+        await tx.objectStore('liked').put({ showId: 4, likedAt: 1 });
+    });
+    await setHidden(5, true);
+
+    const marks = await readMarks();
+    expect([...marks.liked].sort()).toEqual([1, 2, 3]);
+    expect([...marks.hidden]).toEqual([5]);
 });

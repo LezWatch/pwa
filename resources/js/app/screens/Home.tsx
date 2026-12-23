@@ -7,7 +7,7 @@ import { useReport } from '../errors';
 import { BottomNav } from '../results/BottomNav';
 import { ChipRow } from '../results/ChipRow';
 import { FilterSheet, type SheetPage, type TermPage } from '../results/FilterSheet';
-import { filterShows, regionKnown } from '../results/filter';
+import { filterShows, hiddenCount, regionKnown } from '../results/filter';
 import { FilterSummary } from '../results/FilterSummary';
 import { HidingLine } from '../results/HidingLine';
 import { NO_MARKS, showMark, useMarks, type Marks } from '../results/marks';
@@ -69,7 +69,7 @@ export function Home({ settings: initial }: { settings: Settings }) {
     const report = useReport();
     const { canInstall, install } = useInstallPrompt();
     const update = useUpdateReady();
-    /** Watched and rated, read once per visit for every card. */
+    /** This device's marks, read once per visit for every card. */
     const marks = useMarks();
 
     // App re-renders with its old read after a popstate, so the prop only seeds this.
@@ -230,16 +230,6 @@ export function Home({ settings: initial }: { settings: Settings }) {
         setShown(PAGE);
     }, [settings]);
 
-    // Before paint, so the list doesn't flash at the top first.
-    useLayoutEffect(() => {
-        const p = place.current;
-        if (!data || !p) return;
-        place.current = null;
-        const card = cardList.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`);
-        card?.focus({ preventScroll: true });
-        window.scrollTo(0, p.scrollY);
-    }, [data]);
-
     /** Saves the list's place in its own entry, before the show's entry is pushed. */
     const keepPlace = (showId: number) => {
         history.replaceState({ list: { shown, scrollY: window.scrollY, showId } }, '', location.pathname);
@@ -341,12 +331,16 @@ export function Home({ settings: initial }: { settings: Settings }) {
         else void save(saveSettings(s.patch), focusCount);
     };
 
-    // Hiding watched or rated shows needs this device's lists first, or they'd flash by.
-    const marksPending = marks === null && (settings.hideWatched || settings.hideLowRated || settings.ratedOnly);
+    // Not for me always hides, so the list waits for this device's marks, or hidden shows would flash by.
+    const marksPending = marks === null;
     const ratedOnly = settings.ratedOnly;
     const filterMarks = marks ?? NO_MARKS;
     const results = useMemo(
         () => (data ? filterShows(data.catalogue, data.availability, settings, filterMarks) : []),
+        [data, settings, filterMarks],
+    );
+    const hidden = useMemo(
+        () => (data ? hiddenCount(data.catalogue, data.availability, settings, filterMarks) : 0),
         [data, settings, filterMarks],
     );
     const known = data ? regionKnown(data.availability, settings) : false;
@@ -357,6 +351,17 @@ export function Home({ settings: initial }: { settings: Settings }) {
                 : null,
         [data, known, ratedOnly, marksPending, results, settings, filterMarks],
     );
+
+    // Before paint, so the list doesn't flash at the top first.
+    useLayoutEffect(() => {
+        const p = place.current;
+        // Not until the cards are there: the list waits for the marks too.
+        if (!data || marksPending || !p) return;
+        place.current = null;
+        const card = cardList.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`);
+        card?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+    }, [data, marksPending]);
 
     return (
         <main className="lw-app-home lw-app-has-nav" ref={main}>
@@ -394,7 +399,11 @@ export function Home({ settings: initial }: { settings: Settings }) {
                         ) : (
                             <>
                                 <FilterSummary summary={filterSummary(data.catalogue, settings)} />
-                                <HidingLine settings={settings} onChange={(patch) => void save(saveSettings(patch))} />
+                                <HidingLine
+                                    settings={settings}
+                                    hidden={marksPending ? null : hidden}
+                                    onChange={(patch) => void save(saveSettings(patch))}
+                                />
                             </>
                         )}
 

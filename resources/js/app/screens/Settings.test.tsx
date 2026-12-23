@@ -12,6 +12,7 @@ import {
     getUsageCounts,
     noteFeature,
     saveSettings,
+    setHidden,
     setUsageCounts,
     type Settings as S,
 } from '../../store';
@@ -74,6 +75,25 @@ it('offline, the region row has no summary and nothing is reported', async () =>
     expect(regionRow().textContent).not.toContain('United States');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(report).not.toHaveBeenCalled();
+});
+
+const hiddenRow = () => screen.getByRole('link', { name: /^Not for me/ });
+
+it('counts the shows marked Not for me, after Region and services, and opens the list', async () => {
+    await setHidden(90001, true);
+    await setHidden(90002, true);
+    await show();
+    await vi.waitFor(() => expect(hiddenRow().textContent).toBe('Not for me (2)'));
+    expect(hiddenRow().getAttribute('href')).toBe('/settings/not-for-me');
+    expect(regionRow().compareDocumentPosition(hiddenRow()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(hiddenRow());
+    expect(location.pathname).toBe('/settings/not-for-me');
+});
+
+it('says None yet when nothing is marked Not for me', async () => {
+    await show();
+    await vi.waitFor(() => expect(hiddenRow().textContent).toContain('Not for me (0)'));
+    expect(within(hiddenRow()).getByText('None yet')).toBeTruthy();
 });
 
 it('has the Backup card with its note, and a danger Delete my data', async () => {

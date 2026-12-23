@@ -10,8 +10,11 @@ export function BottomNav({
     onFilters,
     filtersDisabled = false,
 }: {
-    /** 'show' is a show's detail screen: part of Shows, so Shows is marked current there. */
-    current: 'shows' | 'show' | 'settings' | 'help';
+    /**
+     * 'show' is a show's detail screen: part of Shows, so Shows is marked current there.
+     * 'not-for-me' is part of Settings the same way, and its Settings tab goes back there.
+     */
+    current: 'shows' | 'show' | 'settings' | 'not-for-me' | 'help';
     /** On Shows, Filters opens the sheet in place. Elsewhere it goes to Shows and opens it there. */
     onFilters?(from: HTMLElement): void;
     /** The sheet can't open before the list loads; say so rather than do nothing. */
@@ -22,7 +25,11 @@ export function BottomNav({
         navigate(route);
     };
     const here = (screen: 'shows' | 'help' | 'settings') =>
-        current === screen || (screen === 'shows' && current === 'show') ? 'page' : undefined;
+        current === screen ||
+        (screen === 'shows' && current === 'show') ||
+        (screen === 'settings' && current === 'not-for-me')
+            ? 'page'
+            : undefined;
     const onShows = (e: MouseEvent) => {
         e.preventDefault();
         if (current === 'show') backToList();

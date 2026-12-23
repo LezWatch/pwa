@@ -100,10 +100,23 @@ export const StarFillIcon = ({ className, label }: { className?: string; label: 
     </svg>
 );
 
-/** Bootstrap Icons "heart-fill" (MIT, https://icons.getbootstrap.com/icons/heart-fill/): a Show We Love. */
-export const LoveIcon = ({ className, label }: { className?: string; label: string }) => (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label={label} className={className}>
-        <title>{label}</title>
+/**
+ * Bootstrap Icons "heart-fill" (MIT, https://icons.getbootstrap.com/icons/heart-fill/): a Show We
+ * Love, with a label. Without one it's decoration, for a button whose text already says it.
+ */
+export const LoveIcon = ({ className, label }: { className?: string; label?: string }) => (
+    <svg
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        fill="currentColor"
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+        focusable={false}
+        className={className}
+    >
+        {label ? <title>{label}</title> : null}
         <path fillRule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314" />
     </svg>
 );

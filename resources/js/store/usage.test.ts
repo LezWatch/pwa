@@ -1,9 +1,8 @@
-import { openDB } from 'idb';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { version } from '../../../package.json';
 import { exportBackup } from './backup';
 import { decryptBackup } from './backup-format';
-import { DB_NAME, DB_VERSION, STORES, __resetForTests, closeDb, getDb } from './db';
+import { STORES, __resetForTests, closeDb, getDb } from './db';
 import { importBackup } from './import';
 import { getSettings, saveSettings } from './settings';
 import {
@@ -356,22 +355,18 @@ test('the usage state is not in the backup, and the setting is not in Settings',
     const { blob } = await exportBackup('correct horse battery');
     const plain = (await decryptBackup(await blob.text(), 'correct horse battery')) as unknown as Record<string, unknown>;
 
-    expect(Object.keys(plain).sort()).toEqual(['exportedAt', 'identity', 'ratings', 'schema', 'settings', 'watched']);
+    expect(Object.keys(plain).sort()).toEqual(['exportedAt', 'hidden', 'identity', 'liked', 'ratings', 'schema', 'settings', 'watched']);
     expect(JSON.stringify(plain)).not.toMatch(/usage|enabled|2026-12-07/);
     expect(Object.keys(await getSettings())).not.toContain('usage');
 });
 
-test('the database stays at version 1: an older build served from the cache can still open it', async () => {
-    expect(DB_VERSION).toBe(1);
+test('the usage state has no store of its own: it shares settings under its own key', async () => {
     await setUsageCounts(true);
     await saveSettings({ region: 'CA' });
 
-    // What a 0.5.0 page does: open version 1 and read its Settings.
-    closeDb();
-    const old = await openDB(DB_NAME, 1);
-    expect([...old.objectStoreNames].sort()).toEqual(['identity', 'ratings', 'settings', 'watched']);
-    expect((await old.get('settings', 'current')).region).toBe('CA');
-    old.close();
+    const db = await getDb();
+    expect([...db.objectStoreNames]).not.toContain('usage');
+    expect((await db.getAllKeys('settings')).sort()).toEqual(['current', 'usage']);
 });
 
 test('restoring a backup keeps this phone\'s usage state and setting', async () => {
