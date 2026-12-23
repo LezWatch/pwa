@@ -116,3 +116,12 @@ it('backToList goes back when the list opened the show, and to home otherwise', 
     expect(location.pathname).toBe('/');
     back.mockRestore();
 });
+
+it('round-trips the Not for me path, and needs finished setup', () => {
+    expect(parseRoute('/settings/not-for-me')).toEqual({ name: 'not-for-me' });
+    expect(routePath({ name: 'not-for-me' })).toBe('/settings/not-for-me');
+    expect(parseRoute('/settings/not-for-me/')).toBeNull();
+    expect(parseRoute('/settings/other')).toBeNull();
+    expect(resolveRoute({ name: 'not-for-me' }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'not-for-me' }, done)).toEqual({ name: 'not-for-me' });
+});

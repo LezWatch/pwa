@@ -7,6 +7,7 @@ export type SetupStep = 1 | 2 | 3 | 4 | 5;
 export type Route =
     | { name: 'home' }
     | { name: 'settings' }
+    | { name: 'not-for-me' }
     | { name: 'help' }
     | { name: 'show'; id: number }
     | { name: 'setup'; step: SetupStep };
@@ -14,6 +15,7 @@ export type Route =
 export function parseRoute(pathname: string): Route | null {
     if (pathname === '/') return { name: 'home' };
     if (pathname === '/settings') return { name: 'settings' };
+    if (pathname === '/settings/not-for-me') return { name: 'not-for-me' };
     if (pathname === '/help') return { name: 'help' };
     // The same shape the server and the service worker accept: no leading zero, no sign.
     const show = /^\/show\/([1-9]\d*)$/.exec(pathname);
@@ -28,6 +30,7 @@ export function parseRoute(pathname: string): Route | null {
 export function routePath(route: Route): string {
     if (route.name === 'home') return '/';
     if (route.name === 'settings') return '/settings';
+    if (route.name === 'not-for-me') return '/settings/not-for-me';
     if (route.name === 'help') return '/help';
     if (route.name === 'show') return `/show/${route.id}`;
     return `/setup/${route.step}`;
