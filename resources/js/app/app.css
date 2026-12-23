@@ -1047,6 +1047,11 @@ h2 {
     background: var(--surface);
     color: var(--pink-deep);
 }
+/* Every row's icon at the same size, the 16px thumbs-up included. */
+.lw-app-settings__icon svg {
+    width: 24px;
+    height: 24px;
+}
 .lw-app-settings__text {
     display: flex;
     flex: 1;
