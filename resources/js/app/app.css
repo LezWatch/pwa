@@ -1627,6 +1627,14 @@ h2 {
 .lw-app-search__action {
     flex: none;
 }
+/* A row that isn't a link (onboarding): a tap still toggles, through the row's own click. */
+.lw-app-search__text {
+    cursor: pointer;
+}
+.lw-app-search__heading {
+    margin: 1rem 0 0.25rem;
+    font-size: 1.125rem;
+}
 .lw-app-home__search {
     display: inline-flex;
     align-items: center;

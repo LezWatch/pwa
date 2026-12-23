@@ -29,6 +29,15 @@ export interface TitleSearchProps {
     autoFocus?: boolean;
     /** Rows to show at first, to come back to a place after "Show more". Never fewer than a page. */
     initialShown?: number;
+    /** Shown as rows while the query is empty, in the order given, under `emptyHeading`. */
+    emptyShows?: Show[];
+    emptyHeading?: string;
+    /** false: no hidden-reason lines and no streaming note, for callers where "is it in my list" doesn't matter. */
+    reasons?: boolean;
+    /** false: a row's text isn't a link to the show, and `rowAction` is its only control. */
+    rowLink?: boolean;
+    /** With `rowLink` false: a click on the row outside its action. Touch and mouse only: the action is the accessible control. */
+    onRowClick?(show: Show): void;
 }
 
 /** "2014–2016", "2019–" while on air, "2014" for one year, or "" with no start year. */
@@ -58,6 +67,11 @@ export function TitleSearch({
     label = 'Search shows',
     autoFocus = false,
     initialShown = PAGE,
+    emptyShows,
+    emptyHeading,
+    reasons = true,
+    rowLink = true,
+    onRowClick,
 }: TitleSearchProps) {
     const inputId = useId();
     const input = useRef<HTMLInputElement>(null);
@@ -75,7 +89,8 @@ export function TitleSearch({
     const prepared = useMemo(() => prepareSearch(catalogue), [catalogue]);
     const hits = useMemo(() => searchShows(prepared, query), [prepared, query]);
     const empty = normalize(query).length === 0;
-    const note = streamingNote(availability, settings);
+    const note = reasons ? streamingNote(availability, settings) : null;
+    const rows: Array<{ show: Show; term?: (typeof hits)[number]['term'] }> = empty ? (emptyShows ?? []).map((show) => ({ show })) : hits;
 
     useEffect(() => {
         if (autoFocus) input.current?.focus();
@@ -93,7 +108,8 @@ export function TitleSearch({
         if (firstAdded.current === null) return;
         const row = list.current?.children[firstAdded.current];
         firstAdded.current = null;
-        row?.querySelector<HTMLElement>('a')?.focus();
+        // The row's link, or its action when rows aren't links.
+        row?.querySelector<HTMLElement>('a, .lw-app-search__action button')?.focus();
     }, [shown]);
 
     const pick = (show: Show) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -153,41 +169,65 @@ export function TitleSearch({
                 {status}
             </p>
 
-            {hits.length > 0 ? (
+            {empty && emptyHeading && rows.length > 0 ? <h2 className="lw-app-search__heading">{emptyHeading}</h2> : null}
+
+            {rows.length > 0 ? (
                 <>
                     <ul className="lw-app-search__list" ref={list}>
-                        {hits.slice(0, shown).map(({ show, term }) => {
+                        {rows.slice(0, shown).map(({ show, term }) => {
                             // No reason until the device's marks are read, rather than a wrong one.
-                            const reason = marks ? hiddenReason(show, catalogue, availability, settings, marks) : null;
+                            const reason = marks && reasons ? hiddenReason(show, catalogue, availability, settings, marks) : null;
                             const years = yearsText(show);
                             const mark = showMark(marks, show.id);
-                            return (
-                                <li key={show.id} className="lw-app-search__row">
-                                    <a
-                                        className="lw-app-search__link"
-                                        href={routePath({ name: 'show', id: show.id })}
-                                        data-show-id={show.id}
-                                        onClick={pick(show)}
-                                    >
-                                        <span className="lw-app-search__title">
-                                            {show.title}
-                                            {mark ? <WatchedIcon className="lw-app-titlewatched" label={mark} /> : null}
+                            const body = (
+                                <>
+                                    <span className="lw-app-search__title">
+                                        {show.title}
+                                        {mark ? <WatchedIcon className="lw-app-titlewatched" label={mark} /> : null}
+                                    </span>
+                                    {years ? <span className="lw-app-search__line">{years}</span> : null}
+                                    {reason ? (
+                                        <span className="lw-app-search__line lw-app-search__reason">{REASON_TEXT[reason]}</span>
+                                    ) : term ? (
+                                        <span className="lw-app-search__line lw-app-search__term">
+                                            {TERM_LABEL[term.kind]}: {term.name}
                                         </span>
-                                        {years ? <span className="lw-app-search__line">{years}</span> : null}
-                                        {reason ? (
-                                            <span className="lw-app-search__line lw-app-search__reason">{REASON_TEXT[reason]}</span>
-                                        ) : term ? (
-                                            <span className="lw-app-search__line lw-app-search__term">
-                                                {TERM_LABEL[term.kind]}: {term.name}
-                                            </span>
-                                        ) : null}
-                                    </a>
+                                    ) : null}
+                                </>
+                            );
+                            return (
+                                <li
+                                    key={show.id}
+                                    className="lw-app-search__row"
+                                    onClick={
+                                        rowLink
+                                            ? undefined
+                                            : (e) => {
+                                                  if ((e.target as Element).closest('.lw-app-search__action')) return;
+                                                  onRowClick?.(show);
+                                              }
+                                    }
+                                >
+                                    {rowLink ? (
+                                        <a
+                                            className="lw-app-search__link"
+                                            href={routePath({ name: 'show', id: show.id })}
+                                            data-show-id={show.id}
+                                            onClick={pick(show)}
+                                        >
+                                            {body}
+                                        </a>
+                                    ) : (
+                                        <div className="lw-app-search__link lw-app-search__text" data-show-id={show.id}>
+                                            {body}
+                                        </div>
+                                    )}
                                     {rowAction ? <div className="lw-app-search__action">{rowAction(show)}</div> : null}
                                 </li>
                             );
                         })}
                     </ul>
-                    {shown < hits.length ? (
+                    {shown < rows.length ? (
                         <div className="lw-app-home__more">
                             <Button
                                 onClick={() => {

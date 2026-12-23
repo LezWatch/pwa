@@ -183,3 +183,76 @@ it('formats years', () => {
     expect(yearsText(show('A', { year_start: 2014 }))).toBe('2014');
     expect(yearsText(show('A'))).toBe('');
 });
+
+// The empty-query list, and the modes onboarding uses.
+
+const titles = () => rows().map((r) => r.querySelector('.lw-app-search__title')!.textContent);
+
+it('with emptyShows and no query, shows the heading and those rows in order', () => {
+    render(<Harness emptyShows={[dracula, carmilla]} emptyHeading="Shows We Love" />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Shows We Love' })).toBeTruthy();
+    expect(titles()).toEqual(['Dracula', 'Carmilla']);
+    expect(screen.getByText('Search titles, tropes, genres and networks.')).toBeTruthy();
+});
+
+it('typing replaces the empty list with results, and clearing brings it back', async () => {
+    render(<Harness emptyShows={[dracula, carmilla]} emptyHeading="Shows We Love" />);
+    await userEvent.type(input(), 'zed');
+    expect(screen.queryByRole('heading', { name: 'Shows We Love' })).toBeNull();
+    expect(titles()).toEqual(['Zed']);
+    await userEvent.clear(input());
+    expect(screen.getByRole('heading', { level: 2, name: 'Shows We Love' })).toBeTruthy();
+    expect(titles()).toEqual(['Dracula', 'Carmilla']);
+});
+
+it('an empty emptyShows shows only the hint', () => {
+    render(<Harness emptyShows={[]} emptyHeading="Shows We Love" />);
+    expect(screen.queryByRole('heading', { name: 'Shows We Love' })).toBeNull();
+    expect(rows()).toHaveLength(0);
+});
+
+it('pages the empty list by 40 with Show more', async () => {
+    const many = Array.from({ length: 45 }, (_, i) => show(`Many ${i}`));
+    render(<Harness emptyShows={many} emptyHeading="Shows We Love" />);
+    expect(rows()).toHaveLength(40);
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(rows()).toHaveLength(45);
+});
+
+it('draws rowAction on empty-list rows', () => {
+    render(<Harness emptyShows={[carmilla]} rowAction={(s) => <button type="button">Act {s.title}</button>} />);
+    expect(screen.getByRole('button', { name: 'Act Carmilla' })).toBeTruthy();
+});
+
+it('reasons false drops the reason line and the streaming note', () => {
+    const marks: Marks = { ...NO_MARKS, hidden: new Set([carmilla.id]) };
+    render(<Harness initial="carm" marks={marks} availability={null} reasons={false} />);
+    expect(screen.queryByText('Marked Not for me')).toBeNull();
+    expect(screen.queryByText(/Streaming details aren't available/)).toBeNull();
+    expect(titles()).toEqual(['Carmilla']);
+});
+
+it('rowLink false draws no link, and a row click calls onRowClick', async () => {
+    const onRowClick = vi.fn();
+    const onPick = vi.fn();
+    render(<Harness emptyShows={[carmilla]} rowLink={false} onRowClick={onRowClick} onPick={onPick} />);
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    await userEvent.click(screen.getByText('Carmilla'));
+    expect(onRowClick).toHaveBeenCalledOnce();
+    expect(onRowClick).toHaveBeenCalledWith(carmilla);
+    expect(onPick).not.toHaveBeenCalled();
+});
+
+it('a click on the action does not call onRowClick', async () => {
+    const onRowClick = vi.fn();
+    render(
+        <Harness
+            emptyShows={[carmilla]}
+            rowLink={false}
+            onRowClick={onRowClick}
+            rowAction={() => <button type="button">x</button>}
+        />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'x' }));
+    expect(onRowClick).not.toHaveBeenCalled();
+});
