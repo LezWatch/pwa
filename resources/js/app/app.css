@@ -987,6 +987,12 @@ h2 {
     border-top: 1px solid var(--surface-border);
     animation: lw-app-hiding-open 0.15s ease-out;
 }
+.lw-app-hiding__link {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font: var(--text-small);
+}
 @keyframes lw-app-hiding-open {
     from {
         opacity: 0;

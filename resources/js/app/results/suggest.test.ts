@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../store';
 import type { Availability, Catalogue, OfferType, Show } from '../types';
-import type { Marks } from './marks';
+import { NO_MARKS, type Marks } from './marks';
 import { nothingMatches, TRIGGER_LADDER, UNHIDE_LOW_RATED, UNHIDE_WATCHED, type Empty } from './suggest';
 
 let nextId = 1;
@@ -361,7 +361,7 @@ describe('reason', () => {
 
 describe('watched and rated suggestions', () => {
     // 1 and 2 are watched; 2 and 3 are rated Meh or lower.
-    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]), ratings: new Map() };
+    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]), ratings: new Map(), liked: new Set(), hidden: new Set() };
     const three = () => [show({ id: 1 }), show({ id: 2 }), show({ id: 3 })];
     const a = () => avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
 
@@ -396,6 +396,18 @@ describe('watched and rated suggestions', () => {
     it('still names the death switch when it is all that hides the shows', () => {
         const e = run([show({ id: 5, queer_death: true })], avail(onNetflix(5)), settings({ hideWatched: true, hideLowRated: true }), undefined, marks);
         expect(e.reason).toBe('queer-death');
+        expect(e.suggestions).toEqual([]);
+    });
+});
+
+describe('Not for me', () => {
+    it('nothingMatches never offers to undo Not for me', () => {
+        const shows = () => [show({ id: 1, trigger: 'high' }), show({ id: 2, trigger: 'high' })];
+        const a = avail({ ...onNetflix(1), ...onHulu(2) });
+        const s = settings({ triggers: 'hide-high' });
+        // Unhidden, there are suggestions to make; hidden, nothing brings a show back.
+        expect(run(shows(), a, s).suggestions).not.toEqual([]);
+        const e = run(shows(), a, s, undefined, { ...NO_MARKS, hidden: new Set([1, 2]) });
         expect(e.suggestions).toEqual([]);
     });
 });

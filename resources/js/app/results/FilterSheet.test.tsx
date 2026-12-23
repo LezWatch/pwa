@@ -387,7 +387,7 @@ describe('hide switches', () => {
     it("counts with this device's lists, so hiding watched shows lowers the count", async () => {
         const all = filterShows(catalogue, availability, base);
         const watched = all.slice(0, 2).map((r) => r.show.id);
-        const marks: Marks = { watched: new Set(watched), rated: new Set(), lowRated: new Set(), ratings: new Map() };
+        const marks: Marks = { ...NO_MARKS, watched: new Set(watched), rated: new Set(), lowRated: new Set(), ratings: new Map() };
         setup(base, undefined, marks);
         expect(applyBtn().textContent).toBe(`Show ${all.length} Shows`);
         await userEvent.click(screen.getByRole('switch', { name: names[0] }));

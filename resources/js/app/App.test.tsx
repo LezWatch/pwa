@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { saveSettings, setUsageCounts, StoreWipedError } from '../store';
+import { saveSettings, setHidden, setUsageCounts, StoreWipedError } from '../store';
 import { CatalogueError } from './data';
 import { __resetForTests, closeDb } from '../store/db';
 import { App } from './App';
@@ -134,6 +134,20 @@ it('sends /show/:id to setup step 1 until setup is complete', async () => {
     render(<App />);
     expect(await screen.findByText('step 1')).toBeTruthy();
     expect(location.pathname).toBe('/setup/1');
+});
+
+it('a show brought back with Undo on Not for me is listed on Shows', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: 'all' });
+    await setHidden(90001, true);
+    render(<App />);
+    await screen.findByText(/^\d+ shows?$/);
+    expect(screen.queryByRole('link', { name: /^The Lantern Years/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Hiding:/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'See shows marked Not for me' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo Not for me for The Lantern Years' }));
+    await screen.findByText('None yet');
+    await userEvent.click(screen.getByRole('link', { name: 'Shows' }));
+    expect(await screen.findByRole('link', { name: /^The Lantern Years/ })).toBeTruthy();
 });
 
 it('tapping a card opens the show, and Back returns to the list', async () => {

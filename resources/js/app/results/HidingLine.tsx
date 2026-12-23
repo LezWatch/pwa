@@ -1,16 +1,18 @@
 import { useId, useState } from 'react';
 import type { Settings } from '../../store';
+import { navigate } from '../router';
 import { Switch } from '../ui/Switch';
 import { ChevronIcon } from './icons';
-import { HIDE_SWITCHES, hidingText } from './labels';
+import { HIDE_SWITCHES, hidingText, NOT_FOR_ME_LINK } from './labels';
 
 type HidePatch = Partial<Pick<Settings, (typeof HIDE_SWITCHES)[number]['key']>>;
 
 /**
- * "Hiding: Nothing", or what the three hide switches leave out. Tapping the line opens the
- * switches under it, and each one saves at once. Watched and rated are this device's own lists.
+ * "Hiding: Nothing", or what the three hide switches and Not for me leave out. Tapping the line
+ * opens the switches under it, and each one saves at once. `hidden` counts the Not for me shows
+ * left out, and with any there the panel links to them.
  */
-export function HidingLine({ settings, onChange }: { settings: Settings; onChange(patch: HidePatch): void }) {
+export function HidingLine({ settings, hidden, onChange }: { settings: Settings; hidden: number; onChange(patch: HidePatch): void }) {
     const [open, setOpen] = useState(false);
     const panel = useId();
     return (
@@ -23,7 +25,7 @@ export function HidingLine({ settings, onChange }: { settings: Settings; onChang
                 onClick={() => setOpen((o) => !o)}
             >
                 <span className="lw-app-hiding__text">
-                    <strong>Hiding:</strong> {hidingText(settings)}
+                    <strong>Hiding:</strong> {hidingText(settings, hidden)}
                 </span>
                 <ChevronIcon />
             </button>
@@ -38,6 +40,18 @@ export function HidingLine({ settings, onChange }: { settings: Settings; onChang
                             onChange={(v) => onChange({ [h.key]: v })}
                         />
                     ))}
+                    {hidden > 0 ? (
+                        <a
+                            href="/settings/not-for-me"
+                            className="lw-app-hiding__link"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                navigate({ name: 'not-for-me' });
+                            }}
+                        >
+                            {NOT_FOR_ME_LINK}
+                        </a>
+                    ) : null}
                 </div>
             ) : null}
         </section>

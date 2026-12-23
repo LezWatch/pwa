@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { listRatings, listWatched, type RatingValue } from '../../store';
+import { listHidden, listLiked, listRatings, listWatched, type RatingValue } from '../../store';
 import { useReport } from '../errors';
 import { FACES } from '../rating/faces';
 
-/** The shows this device has watched and rated. Read on the device only; nothing is sent. */
+/** The shows this device has watched, rated, liked and marked Not for me. Read on the device only; nothing is sent. */
 export interface Marks {
     watched: ReadonlySet<number>;
     rated: ReadonlySet<number>;
@@ -11,30 +11,50 @@ export interface Marks {
     lowRated: ReadonlySet<number>;
     /** Each rated show's face and when it was given, for "Only shows I've rated" (#192). */
     ratings: ReadonlyMap<number, { value: RatingValue; ratedAt: number }>;
+    /** Rated Like or Love, or marked Liked and not rated. Never a Not-for-me show. */
+    liked: ReadonlySet<number>;
+    /** Marked Not for me. The list always leaves these out. */
+    hidden: ReadonlySet<number>;
 }
 
 /** The highest rating that counts as low: the Meh face's. */
 export const LOW_RATED_MAX: RatingValue = FACES.find((f) => f.word === 'Meh')!.value;
 
+/** The lowest rating that counts as liked: the Like face's. */
+export const LIKED_MIN: RatingValue = FACES.find((f) => f.word === 'Like')!.value;
+
 /** No marks: what the filters see while the device is still being read. Nothing is hidden. */
-export const NO_MARKS: Marks = { watched: new Set(), rated: new Set(), lowRated: new Set(), ratings: new Map() };
+export const NO_MARKS: Marks = {
+    watched: new Set(),
+    rated: new Set(),
+    lowRated: new Set(),
+    ratings: new Map(),
+    liked: new Set(),
+    hidden: new Set(),
+};
 
 export const WATCHED_LABEL = 'Watched';
 export const WATCHED_RATED_LABEL = 'Watched and rated';
 
-/** Reads both lists from the device. One read covers every card on the screen. */
+/** Reads every list from the device. One read covers every card on the screen. */
 export async function readMarks(): Promise<Marks> {
-    const [watched, ratings] = await Promise.all([listWatched(), listRatings()]);
+    const [watched, ratings, storedLiked, hiddenIds] = await Promise.all([listWatched(), listRatings(), listLiked(), listHidden()]);
+    const rated = new Set(ratings.map((r) => r.showId));
+    const hidden = new Set(hiddenIds);
+    // A rating, once there is one, decides; a stored Liked mark only speaks for an unrated show.
+    const liked = [...ratings.filter((r) => r.value >= LIKED_MIN).map((r) => r.showId), ...storedLiked.filter((id) => !rated.has(id))];
     return {
         watched: new Set(watched),
-        rated: new Set(ratings.map((r) => r.showId)),
+        rated,
         lowRated: new Set(ratings.filter((r) => r.value <= LOW_RATED_MAX).map((r) => r.showId)),
         ratings: new Map(ratings.map((r) => [r.showId, { value: r.value, ratedAt: r.ratedAt }])),
+        liked: new Set(liked.filter((id) => !hidden.has(id))),
+        hidden,
     };
 }
 
 /**
- * The watched and rated lists, read once when the screen mounts. Home mounts again each time
+ * The device's marks, read once when the screen mounts. Home mounts again each time
  * the list is opened, Back from a show included, so a show marked or unmarked there is current.
  * null until the device has answered. If the read fails, it's reported and the lists come back empty.
  */
