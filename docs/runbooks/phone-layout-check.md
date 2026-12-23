@@ -82,6 +82,17 @@ Set the viewport to 360 wide. Open a show that's watched and not rated, which ha
 - [ ] With Not for me on, its line and Undo show, and Undo clears them.
 - [ ] Every button is at least 44px tall, nothing is clipped, and nothing scrolls sideways.
 
+## 1.1.0: More like this
+
+Set the viewport to 360 wide, then check 390 too. Open The Lantern Years (http://localhost:5199/show/90001).
+
+- [ ] "More like this" is below the buttons and above the LezWatch.TV link. Diamond Girls is first, and its line reads "Picked by LWTV" after the years.
+- [ ] The other rows name what they share ("Drama", "Period drama"). Quiet Coast and Cross Fade aren't there, because the default filters hide them.
+- [ ] Each row is at least 44px tall, long titles wrap, and nothing scrolls sideways.
+- [ ] In Settings, narrow the services to one the fixture shows don't use. The rows then read "Not on your services".
+- [ ] Scroll down and tap Diamond Girls. It opens at the top, and its back link is named "Back to The Lantern Years". Back returns to The Lantern Years at the same place, with the Diamond Girls row focused.
+- [ ] On Diamond Girls, tap Not for me, then Back. The Lantern Years no longer lists it, focus is on "More like this", and the page is where it was (or at its new bottom, now that it is one row shorter).
+
 ## Compare with the design
 
 Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.
