@@ -89,15 +89,21 @@ export function backToList(): void {
 /** The state a show is opened with from Search, so its Back returns to the results. */
 export const SHOW_FROM_SEARCH = { from: 'search' } as const;
 
+/**
+ * The state a show is opened with from another show's More like this, with that show's title for
+ * the back link: `{ ...SHOW_FROM_SIMILAR, title }`. Back returns to that show's entry and place.
+ */
+export const SHOW_FROM_SIMILAR = { from: 'similar' } as const;
+
 /** The state Search is opened with from the list, so its Back returns to the list's place. */
 export const SEARCH_FROM_LIST = { from: 'list' } as const;
 
 const from = () => (history.state as { from?: unknown } | null)?.from;
 
-/** The show page's own Back: to the list or the search results that opened it, else to a new list. */
+/** The show page's own Back: to the list, search results or show that opened it, else to a new list. */
 export function backFromShow(): void {
     const f = from();
-    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from) history.back();
+    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from || f === SHOW_FROM_SIMILAR.from) history.back();
     else navigate({ name: 'home' });
 }
 
