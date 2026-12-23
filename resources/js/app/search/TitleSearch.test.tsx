@@ -256,3 +256,25 @@ it('a click on the action does not call onRowClick', async () => {
     await userEvent.click(screen.getByRole('button', { name: 'x' }));
     expect(onRowClick).not.toHaveBeenCalled();
 });
+
+it('Show more focuses the first added row that has a control, past rows without one', async () => {
+    const many = Array.from({ length: 43 }, (_, i) => show(`Paged ${i}`));
+    render(
+        <Harness
+            emptyShows={many}
+            rowLink={false}
+            onRowClick={() => {}}
+            // Row 41 has no button, as a rated show in onboarding has none.
+            rowAction={(s) => (s.id === many[40].id ? <span>Rated</span> : <button type="button">Act {s.title}</button>)}
+        />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Act Paged 41' }));
+});
+
+it('Show more focuses the list when no added row has a control', async () => {
+    const many = Array.from({ length: 41 }, (_, i) => show(`Plain ${i}`));
+    render(<Harness emptyShows={many} rowLink={false} onRowClick={() => {}} rowAction={() => <span>Rated</span>} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(document.activeElement).toBe(screen.getByRole('list'));
+});
