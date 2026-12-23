@@ -125,7 +125,7 @@ Shows We Love
 
 - A `<button type="button">` with `aria-pressed`, the accessible name `Liked: {title}`, and `ThumbsUpIcon` (decorative). At least 44×44px. Pressed shows the same pink border and fill as the show page's `.lw-app-pref[aria-pressed='true']`.
 - **Rated shows** (`marks.rated` has the id): the rating decides, so there's no toggle. The action slot shows the text "Rated" (muted), and a tap on the row does nothing. My call: the person can change a rating on the show page later, and changing it here would mean a ratings request mid-setup.
-- **While the device is still read** (`marks` is null), the toggles aren't drawn and a row tap does nothing, so none flashes the wrong state.
+- **While the device is still read** (`marks` is null), the step draws nothing yet, like the other steps while they load. No row is ever shown without its toggle, so no tap is lost and none flashes the wrong state.
 - **Leaving with a write pending:** Continue, Skip and Done don't wait. Each write is one IndexedDB transaction, which finishes after the screen changes.
 - **State:** a `Map<number, boolean>` of this visit's toggles, laid over `marks.liked`. A tap flips the shown state at once and calls `setLiked(id, next)`. One write per show at a time: a second tap on the same show while its write is pending is ignored, as the show page does with Liked it. If the write fails, the shown state goes back and the error goes to `report`.
 - **Not for me** shows: liking one clears Not for me, because `setLiked(true)` does. That's the intended rule from piece 1. The row needs no special note.
