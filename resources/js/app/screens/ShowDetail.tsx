@@ -22,7 +22,7 @@ import { faceOf } from '../rating/faces';
 import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
-import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, WatchedIcon } from '../results/icons';
+import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, ThumbsUpIcon, WatchedIcon } from '../results/icons';
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
 import { markLabel } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
@@ -327,7 +327,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                             onClick={toggleLiked}
                                         >
                                             {liked ? <CheckIcon /> : null}
-                                            <LoveIcon />
+                                            <ThumbsUpIcon />
                                             Liked it
                                         </button>
                                     ) : null}
