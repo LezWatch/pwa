@@ -1,7 +1,7 @@
 // Which shows are like which, worked out on this device from the cached catalogue. Seeds may be
 // the person's liked set, so nothing here is ever sent anywhere.
-import { byName } from "../results/filter";
-import type { Catalogue, Show, Term } from "../types";
+import { byName } from '../results/filter';
+import type { Catalogue, Show, Term } from '../types';
 
 export interface SimilarHit {
     show: Show;
@@ -19,14 +19,7 @@ export interface SimilarHit {
  * What each shared part adds against one seed. Genres weigh most, then tropes; era counts more
  * than network (agreed 2026-12-23); format and country only break ties.
  */
-export const WEIGHTS = {
-    genre: 3,
-    trope: 2,
-    era: 1.5,
-    network: 1,
-    format: 0.5,
-    country: 0.5,
-} as const;
+export const WEIGHTS = { genre: 3, trope: 2, era: 1.5, network: 1, format: 0.5, country: 0.5 } as const;
 
 /** Years apart at which era stops adding anything. */
 const ERA_FADE = 10;
@@ -97,15 +90,10 @@ function eraScore(a: Show, b: Show, year: number): number {
 export function rankSimilar(
     p: PreparedSimilar,
     seeds: Iterable<number>,
-    {
-        eligible = () => true,
-        year = new Date().getFullYear(),
-    }: { eligible?: (show: Show) => boolean; year?: number } = {},
+    { eligible = () => true, year = new Date().getFullYear() }: { eligible?: (show: Show) => boolean; year?: number } = {},
 ): SimilarHit[] {
     const { terms } = p.catalogue;
-    const seedShows = [...new Set(seeds)]
-        .map((id) => p.byId.get(id))
-        .filter((s): s is Show => s !== undefined);
+    const seedShows = [...new Set(seeds)].map((id) => p.byId.get(id)).filter((s): s is Show => s !== undefined);
     if (seedShows.length === 0) return [];
     const seedIds = new Set(seedShows.map((s) => s.id));
 
@@ -134,25 +122,15 @@ export function rankSimilar(
                     g * WEIGHTS.genre +
                     t * WEIGHTS.trope +
                     eraScore(seed, show, year) +
-                    countShared(seed.stations, show.stations) *
-                        WEIGHTS.network +
+                    countShared(seed.stations, show.stations) * WEIGHTS.network +
                     countShared(seed.formats, show.formats) * WEIGHTS.format +
-                    countShared(seed.countries, show.countries) *
-                        WEIGHTS.country;
-                const note = (
-                    ids: number[],
-                    dictionary: Record<string, Term>,
-                    genre: boolean,
-                ) => {
+                    countShared(seed.countries, show.countries) * WEIGHTS.country;
+                const note = (ids: number[], dictionary: Record<string, Term>, genre: boolean) => {
                     const mine = new Set(ids);
-                    for (const id of seed[genre ? "genres" : "tropes"]) {
-                        if (!mine.has(id) || !(String(id) in dictionary))
-                            continue;
+                    for (const id of seed[genre ? 'genres' : 'tropes']) {
+                        if (!mine.has(id) || !(String(id) in dictionary)) continue;
                         const name = dictionary[String(id)].name;
-                        sharedCount.set(name, {
-                            n: (sharedCount.get(name)?.n ?? 0) + 1,
-                            genre,
-                        });
+                        sharedCount.set(name, { n: (sharedCount.get(name)?.n ?? 0) + 1, genre });
                     }
                 };
                 note(genres, terms.genres, true);
@@ -164,20 +142,13 @@ export function rankSimilar(
             const better =
                 !best ||
                 (seedPicked && !best.picked) ||
-                (seedPicked === best.picked &&
-                    (s > best.score ||
-                        (s === best.score && seed.id < best.id)));
+                (seedPicked === best.picked && (s > best.score || (s === best.score && seed.id < best.id)));
             if (better) best = { picked: seedPicked, score: s, id: seed.id };
         }
         if (!best) continue;
 
         const shared = [...sharedCount.entries()]
-            .sort(
-                ([an, a], [bn, b]) =>
-                    b.n - a.n ||
-                    Number(b.genre) - Number(a.genre) ||
-                    byName.compare(an, bn),
-            )
+            .sort(([an, a], [bn, b]) => b.n - a.n || Number(b.genre) - Number(a.genre) || byName.compare(an, bn))
             .slice(0, MAX_SHARED)
             .map(([name]) => name);
         hits.push({ show, picked, score, shared, because: best.id });
@@ -187,8 +158,7 @@ export function rankSimilar(
         (x, y) =>
             Number(y.picked) - Number(x.picked) ||
             y.score - x.score ||
-            (y.show.lwtv_score ?? -Infinity) -
-                (x.show.lwtv_score ?? -Infinity) ||
+            (y.show.lwtv_score ?? -Infinity) - (x.show.lwtv_score ?? -Infinity) ||
             byName.compare(x.show.title, y.show.title) ||
             x.show.id - y.show.id,
     );
