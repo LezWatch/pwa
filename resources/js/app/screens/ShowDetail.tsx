@@ -84,6 +84,8 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     const [liked, setLikedState] = useState<boolean | null>(null);
     const [hidden, setHiddenState] = useState<boolean | null>(null);
     const [rating, setRatingState] = useState<RatingValue | null>(null);
+    // True once this show's own marks have answered, or failed: its buttons are drawn by then.
+    const [ownRead, setOwnRead] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [watchError, setWatchError] = useState<string | null>(null);
     const saving = useRef(false);
@@ -137,8 +139,13 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 setRatingState(r);
                 setLikedState(l);
                 setHiddenState(h);
+                setOwnRead(true);
             },
-            (e) => live && report(e),
+            (e) => {
+                if (!live) return;
+                report(e);
+                setOwnRead(true);
+            },
         );
         return () => {
             live = false;
@@ -247,11 +254,11 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         if (entry.from === SHOW_FROM_SIMILAR.from && !entry.similar) window.scrollTo(0, 0);
     }, [entry]);
 
-    // Back from a show opened here: before paint, once the section can be drawn, return to the place
-    // and the row. If the row is gone (marked Not for me since), the heading, or the page with no section.
+    // Back from a show opened here: before paint, once the section and this show's own buttons (which
+    // sit above it) can be drawn, return to the place and the row. If the row is gone (marked Not for me since), the heading, or the page with no section.
     useLayoutEffect(() => {
         const p = restore.current;
-        if (!p || state.kind !== 'found' || !marks) return;
+        if (!p || state.kind !== 'found' || !marks || !ownRead) return;
         restore.current = null;
         const target =
             page.current?.querySelector<HTMLElement>(`.lw-app-similar [data-show-id="${p.showId}"]`) ?? similarHeading.current ?? page.current;
@@ -259,7 +266,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         window.scrollTo(0, p.scrollY);
         const { similar: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
         history.replaceState(rest, '', location.pathname);
-    }, [state.kind, marks]);
+    }, [state.kind, marks, ownRead]);
 
     const openSimilar = (show: Show) => {
         if (state.kind !== 'found') return;

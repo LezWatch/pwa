@@ -797,6 +797,29 @@ describe('More like this', () => {
         expect(scrollTo).toHaveBeenCalledWith(0, 640);
     });
 
+    it("waits for the page's own buttons before restoring, so they can't push the row down after", async () => {
+        let answer!: (v: boolean) => void;
+        vi.mocked(isLiked).mockImplementationOnce(() => new Promise((r) => (answer = r)));
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        await diamond();
+        expect(scrollTo).not.toHaveBeenCalledWith(0, 640);
+        await act(async () => answer(false));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+        expect(document.activeElement).toBe(await diamond());
+    });
+
+    it('restores anyway when the page\'s own marks fail to read', async () => {
+        vi.mocked(isLiked).mockImplementationOnce(async () => {
+            throw new Error('read failed');
+        });
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        const report = await open();
+        await diamond();
+        await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 640));
+        expect(report).toHaveBeenCalled();
+    });
+
     it('the middle page of a chain restores its place rather than jumping to the top', async () => {
         history.replaceState({ ...SHOW_FROM_SIMILAR, title: 'X', similar: { scrollY: 300, showId: 90002 } }, '', '/show/90001');
         await open();

@@ -102,7 +102,10 @@ function prepareSimilar(c: Catalogue): PreparedSimilar; // memoized on the catal
 function rankSimilar(
     p: PreparedSimilar,
     seeds: Iterable<number>,
-    eligible?: (show: Show) => boolean, // default: every show
+    opts?: {
+        eligible?: (show: Show) => boolean; // default: every show
+        year?: number; // "this year" for on-air runs; default new Date().getFullYear()
+    },
 ): SimilarHit[];
 ```
 
