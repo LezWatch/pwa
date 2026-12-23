@@ -44,9 +44,34 @@ export async function listRatings(): Promise<Rating[]> {
     return all.sort((a, b) => a.showId - b.showId);
 }
 
+export async function isLiked(showId: number): Promise<boolean> {
+    return readDb(
+        () => false,
+        async (db) => (await db.get('liked', showId)) !== undefined,
+    );
+}
+
+export async function listLiked(): Promise<number[]> {
+    const keys = await readDb(() => [], (db) => db.getAllKeys('liked'));
+    return keys.sort((a, b) => a - b);
+}
+
+/** True if the show is marked Not for me. */
+export async function isHidden(showId: number): Promise<boolean> {
+    return readDb(
+        () => false,
+        async (db) => (await db.get('hidden', showId)) !== undefined,
+    );
+}
+
+export async function listHidden(): Promise<number[]> {
+    const keys = await readDb(() => [], (db) => db.getAllKeys('hidden'));
+    return keys.sort((a, b) => a - b);
+}
+
 export async function setWatched(showId: number, watched: boolean): Promise<void> {
     checkId(showId);
-    await writeTx(['watched', 'ratings'], async (tx) => {
+    await writeTx(['watched', 'ratings', 'liked'], async (tx) => {
         if (watched) {
             if ((await tx.objectStore('watched').get(showId)) === undefined) {
                 await tx.objectStore('watched').put({ showId, watchedAt: Date.now() });
@@ -54,6 +79,7 @@ export async function setWatched(showId: number, watched: boolean): Promise<void
         } else {
             await tx.objectStore('watched').delete(showId);
             await tx.objectStore('ratings').delete(showId);
+            await tx.objectStore('liked').delete(showId);
         }
     });
 }
@@ -61,10 +87,45 @@ export async function setWatched(showId: number, watched: boolean): Promise<void
 export async function setRating(showId: number, value: RatingValue): Promise<void> {
     checkId(showId);
     checkValue(value);
-    await writeTx(['watched', 'ratings'], async (tx) => {
+    await writeTx(['watched', 'ratings', 'liked'], async (tx) => {
         if ((await tx.objectStore('watched').get(showId)) === undefined) {
             throw new ShowError('Mark the show as watched before rating it.');
         }
         await tx.objectStore('ratings').put({ showId, value, ratedAt: Date.now() });
+        // From now on the rating says whether the show is liked.
+        await tx.objectStore('liked').delete(showId);
+    });
+}
+
+/** Liking a show also marks it watched and clears Not for me. */
+export async function setLiked(showId: number, liked: boolean): Promise<void> {
+    checkId(showId);
+    await writeTx(['watched', 'liked', 'hidden'], async (tx) => {
+        if (!liked) {
+            await tx.objectStore('liked').delete(showId);
+            return;
+        }
+        if ((await tx.objectStore('watched').get(showId)) === undefined) {
+            await tx.objectStore('watched').put({ showId, watchedAt: Date.now() });
+        }
+        if ((await tx.objectStore('liked').get(showId)) === undefined) {
+            await tx.objectStore('liked').put({ showId, likedAt: Date.now() });
+        }
+        await tx.objectStore('hidden').delete(showId);
+    });
+}
+
+/** Sets or clears Not for me. Setting it clears Liked; watched and the rating stay. */
+export async function setHidden(showId: number, hidden: boolean): Promise<void> {
+    checkId(showId);
+    await writeTx(['liked', 'hidden'], async (tx) => {
+        if (!hidden) {
+            await tx.objectStore('hidden').delete(showId);
+            return;
+        }
+        if ((await tx.objectStore('hidden').get(showId)) === undefined) {
+            await tx.objectStore('hidden').put({ showId, hiddenAt: Date.now() });
+        }
+        await tx.objectStore('liked').delete(showId);
     });
 }
