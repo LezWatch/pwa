@@ -2,9 +2,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { isHidden, isLiked, isWatched, saveSettings, sendRating, setHidden, setLiked, setRating, setWatched } from '../../store';
+import { isHidden, isLiked, isWatched, listLiked, saveSettings, sendRating, setHidden, setLiked, setRating, setWatched } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
-import { OfflineError } from '../data';
+import { loadCatalogue, OfflineError } from '../data';
 import { ReportContext } from '../errors';
 import { catalogue, show } from '../search/test-helpers';
 import { Loved } from './Loved';
@@ -24,6 +24,7 @@ vi.mock('../../store', async (orig) => {
     return {
         ...store,
         setLiked: vi.fn(store.setLiked),
+        listLiked: vi.fn(store.listLiked),
         setRating: vi.fn(store.setRating),
         sendRating: vi.fn(store.sendRating),
     };
@@ -235,4 +236,16 @@ it('un-liking a show liked this visit keeps its watched check, as the store keep
     await pressed('Carmilla', false);
     expect(within(row()).getByRole('img', { name: 'Watched' })).toBeTruthy();
     await vi.waitFor(async () => expect(await isWatched(102)).toBe(true));
+});
+
+it('shows no rows until the device has said what is liked, so a tap is never lost', async () => {
+    let answer: (ids: number[]) => void = () => {};
+    vi.mocked(listLiked).mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    open();
+    await vi.waitFor(() => expect(vi.mocked(loadCatalogue)).toHaveBeenCalled());
+    // Let the catalogue and settings arrive while the marks are still held.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('Carmilla')).toBeNull();
+    answer([]);
+    expect(await screen.findByRole('button', { name: 'Liked: Carmilla' })).toBeTruthy();
 });

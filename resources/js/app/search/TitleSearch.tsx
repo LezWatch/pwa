@@ -106,10 +106,18 @@ export function TitleSearch({
 
     useEffect(() => {
         if (firstAdded.current === null) return;
-        const row = list.current?.children[firstAdded.current];
+        const ul = list.current;
+        const from = firstAdded.current;
         firstAdded.current = null;
-        // The row's link, or its action when rows aren't links.
-        row?.querySelector<HTMLElement>('a, .lw-app-search__action button')?.focus();
+        if (!ul) return;
+        // The first added row's link, or its action when rows aren't links. A row with neither
+        // (a rated show in onboarding) is passed over, and with none at all the list itself
+        // takes focus, so keyboard users never drop to the top of the page.
+        const target = [...ul.children]
+            .slice(from)
+            .map((row) => row.querySelector<HTMLElement>('a, .lw-app-search__action button'))
+            .find((el) => el !== null);
+        (target ?? ul).focus();
     }, [shown]);
 
     const pick = (show: Show) => (e: MouseEvent<HTMLAnchorElement>) => {
@@ -173,7 +181,7 @@ export function TitleSearch({
 
             {rows.length > 0 ? (
                 <>
-                    <ul className="lw-app-search__list" ref={list}>
+                    <ul className="lw-app-search__list" ref={list} tabIndex={-1}>
                         {rows.slice(0, shown).map(({ show, term }) => {
                             // No reason until the device's marks are read, rather than a wrong one.
                             const reason = marks && reasons ? hiddenReason(show, catalogue, availability, settings, marks) : null;

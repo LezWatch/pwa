@@ -115,7 +115,8 @@ export function Loved({ setupComplete }: { setupComplete: boolean }) {
             </SetupLayout>
         );
     }
-    if (!catalogue || !settings) return null;
+    // The marks too, so no row is drawn without its toggle and no tap is lost.
+    if (!catalogue || !settings || !marks) return null;
 
     return (
         <SetupLayout
@@ -144,7 +145,6 @@ export function Loved({ setupComplete }: { setupComplete: boolean }) {
                 rowLink={false}
                 onRowClick={toggle}
                 rowAction={(show) => {
-                    if (!marks) return null;
                     if (marks.rated.has(show.id)) return <span className="lw-app-loved__rated">Rated</span>;
                     return (
                         <button
