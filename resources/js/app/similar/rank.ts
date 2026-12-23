@@ -17,9 +17,14 @@ export interface SimilarHit {
 
 /**
  * What each shared part adds against one seed. Genres weigh most, then tropes; era counts more
- * than network (agreed 2026-12-23); format and country only break ties.
+ * than network (agreed 2026-12-23); format and country only break ties. The death trope counts for
+ * less than any other trope (Mika, 2026-12-23): two shows killing off queer characters says little
+ * about whether someone will enjoy the second.
  */
-export const WEIGHTS = { genre: 3, trope: 2, era: 1.5, network: 1, format: 0.5, country: 0.5 } as const;
+export const WEIGHTS = { genre: 3, trope: 2, deathTrope: 0.5, era: 1.5, network: 1, format: 0.5, country: 0.5 } as const;
+
+/** "Bury Your Queers": the trope that sets `queer_death` (AppCatalogueContract::QUEER_DEATH_TROPE). */
+export const DEATH_TROPE = 'dead-queers';
 
 /** Years apart at which era stops adding anything. */
 const ERA_FADE = 10;
@@ -30,6 +35,8 @@ export interface PreparedSimilar {
     byId: ReadonlyMap<number, Show>;
     /** Both directions of `similar`: each show to the shows it lists or that list it. */
     picks: ReadonlyMap<number, ReadonlySet<number>>;
+    /** The trope ids with the DEATH_TROPE slug. */
+    death: ReadonlySet<number>;
 }
 
 const prepared = new WeakMap<Catalogue, PreparedSimilar>();
@@ -53,7 +60,12 @@ export function prepareSimilar(c: Catalogue): PreparedSimilar {
             link(other, s.id);
         }
     }
-    const p = { catalogue: c, byId, picks };
+    const death = new Set(
+        Object.entries(c.terms.tropes)
+            .filter(([, t]) => t.slug === DEATH_TROPE)
+            .map(([id]) => Number(id)),
+    );
+    const p = { catalogue: c, byId, picks, death };
     prepared.set(c, p);
     return p;
 }
@@ -84,7 +96,8 @@ function eraScore(a: Show, b: Show, year: number): number {
 
 /**
  * Ranks every show that isn't a seed against the seeds. A show is a hit when it's picked, or shares
- * a genre or trope with some seed: era, network, format or country alone never make it "like this".
+ * a genre or trope with some seed: era, network, format, country or the death trope alone never
+ * make it "like this".
  * `eligible` is the caller's rule for candidates (filters, watched, Not for me); seeds always seed.
  */
 export function rankSimilar(
@@ -101,14 +114,15 @@ export function rankSimilar(
     for (const show of p.catalogue.shows) {
         if (seedIds.has(show.id) || !eligible(show)) continue;
         const genres = known(show.genres, terms.genres);
-        const tropes = known(show.tropes, terms.tropes);
+        const tropes = known(show.tropes, terms.tropes).filter((id) => !p.death.has(id));
+        const deaths = show.tropes.filter((id) => p.death.has(id));
         const showPicks = p.picks.get(show.id);
 
         let picked = false;
         let score = 0;
         let best: { picked: boolean; score: number; id: number } | null = null;
-        // Term name to how many seeds share it, genres and tropes apart for the tie rule.
-        const sharedCount = new Map<string, { n: number; genre: boolean }>();
+        // Term name to how many seeds share it: genres, other tropes and the death trope apart for the order.
+        const sharedCount = new Map<string, { n: number; rank: number }>();
 
         for (const seed of seedShows) {
             const seedPicked = showPicks?.has(seed.id) ?? false;
@@ -116,25 +130,29 @@ export function rankSimilar(
             const seedTropes = known(seed.tropes, terms.tropes);
             const g = countShared(seedGenres, genres);
             const t = countShared(seedTropes, tropes);
+            const d = countShared(seedTropes, deaths);
             let s = 0;
             if (g + t > 0) {
                 s =
                     g * WEIGHTS.genre +
                     t * WEIGHTS.trope +
+                    d * WEIGHTS.deathTrope +
                     eraScore(seed, show, year) +
                     countShared(seed.stations, show.stations) * WEIGHTS.network +
                     countShared(seed.formats, show.formats) * WEIGHTS.format +
                     countShared(seed.countries, show.countries) * WEIGHTS.country;
-                const note = (ids: number[], dictionary: Record<string, Term>, genre: boolean) => {
-                    const mine = new Set(ids);
-                    for (const id of seed[genre ? 'genres' : 'tropes']) {
-                        if (!mine.has(id) || !(String(id) in dictionary)) continue;
+                // rank: 0 genre, 1 trope, 2 the death trope, named only when nothing else fills the line.
+                const note = (seedIds: number[], mine: number[], dictionary: Record<string, Term>, rank: number) => {
+                    const set = new Set(mine);
+                    for (const id of seedIds) {
+                        if (!set.has(id)) continue;
                         const name = dictionary[String(id)].name;
-                        sharedCount.set(name, { n: (sharedCount.get(name)?.n ?? 0) + 1, genre });
+                        sharedCount.set(name, { n: (sharedCount.get(name)?.n ?? 0) + 1, rank });
                     }
                 };
-                note(genres, terms.genres, true);
-                note(tropes, terms.tropes, false);
+                note(seedGenres, genres, terms.genres, 0);
+                note(seedTropes, tropes, terms.tropes, 1);
+                note(seedTropes, deaths, terms.tropes, 2);
             }
             if (!seedPicked && s === 0) continue;
             picked ||= seedPicked;
@@ -148,7 +166,7 @@ export function rankSimilar(
         if (!best) continue;
 
         const shared = [...sharedCount.entries()]
-            .sort(([an, a], [bn, b]) => b.n - a.n || Number(b.genre) - Number(a.genre) || byName.compare(an, bn))
+            .sort(([an, a], [bn, b]) => Number(a.rank === 2) - Number(b.rank === 2) || b.n - a.n || a.rank - b.rank || byName.compare(an, bn))
             .slice(0, MAX_SHARED)
             .map(([name]) => name);
         hits.push({ show, picked, score, shared, because: best.id });

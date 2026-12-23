@@ -137,6 +137,37 @@ describe('rankSimilar', () => {
     });
 });
 
+describe('the death trope', () => {
+    // "Bury Your Queers": the catalogue's queer-death trope (AppCatalogueContract::QUEER_DEATH_TROPE).
+    const DEATH = 14;
+    const rankWithDeath = (shows: Show[], seeds: number[]) => {
+        const c = catalogue(shows, { genres: GENRES, tropes: { ...TROPES, [DEATH]: 'Bury Your Queers' } });
+        c.terms.tropes[String(DEATH)].slug = 'dead-queers';
+        return rankSimilar(prepareSimilar(c), seeds, { year: YEAR });
+    };
+
+    it('counts for less than any other shared trope, but still counts', () => {
+        const a = show('A', { genres: [1], tropes: [11, DEATH] });
+        const death = show('Death', { genres: [1], tropes: [DEATH] });
+        const other = show('Other', { genres: [1], tropes: [11] });
+        const plain = show('Plain', { genres: [1] });
+        expect(titles(rankWithDeath([a, death, other, plain], [a.id]))).toEqual(['Other', 'Death', 'Plain']);
+    });
+
+    it('never makes a show "like this" on its own', () => {
+        const a = show('A', { genres: [1], tropes: [DEATH] });
+        const b = show('B', { genres: [2], tropes: [DEATH] });
+        expect(rankWithDeath([a, b], [a.id])).toEqual([]);
+    });
+
+    it('is named last in the shared list', () => {
+        const s1 = show('S1', { genres: [1], tropes: [DEATH] });
+        const s2 = show('S2', { genres: [1], tropes: [DEATH, 12] });
+        const c = show('C', { genres: [1], tropes: [DEATH, 12] });
+        expect(rankWithDeath([s1, s2, c], [s1.id, s2.id])[0].shared).toEqual(['Drama', 'Coming out']);
+    });
+});
+
 describe('prepareSimilar', () => {
     it('is memoized per catalogue object', () => {
         const c = catalogue([show('A')]);

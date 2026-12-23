@@ -121,6 +121,7 @@ function rankSimilar(
 |---|---|
 | Each shared genre | highest |
 | Each shared trope | next |
+| The death trope ("Bury Your Queers", slug `dead-queers`) | less than any other trope, and never a hit on its own (Mika, after review) |
 | Era: the year ranges overlap, or are close | above network |
 | Each shared network | below era |
 | Same format, shared country | small tie-breakers |
@@ -131,7 +132,7 @@ Era uses `year_start` and `year_end` (an on-air show runs to this year; a show w
 
 **Order:** picked hits first, then by score, highest first, then by `lwtv_score` (null last), then `byName.compare(title)`, then id. Among picked hits the same order applies, so the closest pick leads.
 
-**`shared`:** the genre and trope names the candidate shares with the seeds, most-shared across seeds first, genres before tropes on a tie, then by name; at most two.
+**`shared`:** the genre and trope names the candidate shares with the seeds, most-shared across seeds first, genres before tropes on a tie, then by name; at most two. The death trope is named last, only when nothing else fills the two.
 
 **Not this module's job:** filters, services, Not for me, watched. Callers pass `eligible`. That keeps Tonight free to use its own rules (for example, unwatched only).
 
