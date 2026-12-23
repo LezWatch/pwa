@@ -125,11 +125,27 @@ it('calls onPick on a plain click, and leaves a modified click to the browser', 
     const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
     link.dispatchEvent(plain);
     expect(plain.defaultPrevented).toBe(true);
-    expect(onPick).toHaveBeenCalledWith(carmilla);
+    expect(onPick).toHaveBeenCalledWith(carmilla, 40);
     onPick.mockClear();
     fireEvent.click(link, { metaKey: true });
     fireEvent.click(link, { ctrlKey: true });
     expect(onPick).not.toHaveBeenCalled();
+});
+
+it('starts at initialShown rows, and tells onPick how many were shown', async () => {
+    const many: Show[] = Array.from({ length: 90 }, (_, i) => show(`Girl ${String(i).padStart(2, '0')}`));
+    const onPick = vi.fn();
+    render(<Harness initial="girl" catalogue={catalogue(many)} initialShown={80} onPick={onPick} />);
+    expect(rows()).toHaveLength(80);
+    await userEvent.click(within(rows()[70]).getByRole('link'));
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ title: 'Girl 70' }), 80);
+});
+
+it('shows no reason lines until the marks are read', () => {
+    render(<Harness initial="vamp" marks={null} settings={{ ...settings, ratedOnly: true }} />);
+    expect(rows()).toHaveLength(2);
+    expect(screen.queryByText(/Not rated/)).toBeNull();
+    expect(screen.queryByText('Marked Not for me')).toBeNull();
 });
 
 it('puts rowAction next to the link, not inside it', () => {

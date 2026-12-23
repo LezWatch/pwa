@@ -91,12 +91,29 @@ it('comes back with the saved query and its results, without focusing the box', 
     expect(document.activeElement).not.toBe(input);
 });
 
-it('opens a picked show with from search', async () => {
+it('opens a picked show with from search, keeping the place in the results', async () => {
     history.replaceState({ from: 'list', search: { query: 'lant' } }, '', '/search');
     open();
-    await userEvent.click(await screen.findByRole('link', { name: /The Lantern Years/ }));
+    const link = await screen.findByRole('link', { name: /The Lantern Years/ });
+    window.scrollY = 321;
+    const replace = vi.spyOn(history, 'replaceState');
+    await userEvent.click(link);
+    expect(replace).toHaveBeenLastCalledWith(
+        { from: 'list', search: { query: 'lant', shown: 40, scrollY: 321, showId: 90001 } },
+        '',
+        '/search',
+    );
     expect(location.pathname).toBe('/show/90001');
     expect(history.state).toEqual({ from: 'search' });
+});
+
+it('Back from a show restores the scroll and focuses the opened row', async () => {
+    history.replaceState({ from: 'list', search: { query: 'e', shown: 80, scrollY: 500, showId: 90004 } }, '', '/search');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    const row = await screen.findByRole('link', { name: /Harbor Street/ });
+    await vi.waitFor(() => expect(document.activeElement).toBe(row));
+    expect(scrollTo).toHaveBeenCalledWith(0, 500);
 });
 
 it('the back link and the Shows tab go back when the list opened search', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Settings } from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError, onDataUpdated } from '../data';
 import { Alert } from '../design';
@@ -8,25 +8,43 @@ import { BackIcon } from '../results/icons';
 import { useMarks } from '../results/marks';
 import { leaveSearch, navigate, SHOW_FROM_SEARCH } from '../router';
 import { TitleSearch } from '../search/TitleSearch';
-import type { Availability, Catalogue } from '../types';
+import type { Availability, Catalogue, Show } from '../types';
 
-/** The query kept in this screen's own history entry, so Back from a show brings it back. */
-function savedQuery(): string {
-    const q = (history.state as { search?: { query?: unknown } } | null)?.search?.query;
-    return typeof q === 'string' ? q : '';
+/**
+ * What this screen keeps in its own history entry, so Back from a show brings it back: the query,
+ * and once a show was opened, how many rows were showing, the scroll and the show to focus.
+ */
+interface Saved {
+    query: string;
+    place: { shown: number; scrollY: number; showId: number } | null;
 }
+
+function saved(): Saved {
+    const s = (history.state as { search?: Record<string, unknown> } | null)?.search;
+    const query = typeof s?.query === 'string' ? s.query : '';
+    const { shown, scrollY, showId } = s ?? {};
+    const place =
+        Number.isSafeInteger(shown) && Number.isFinite(scrollY) && Number.isSafeInteger(showId)
+            ? { shown: shown as number, scrollY: Math.max(0, scrollY as number), showId: showId as number }
+            : null;
+    return { query, place };
+}
+
+const entry = () => (history.state as object | null) ?? {};
 
 export function Search({ settings }: { settings: Settings }) {
     const report = useReport();
     const marks = useMarks();
     // Read once, on mount.
-    const [initial] = useState(savedQuery);
-    const [query, setQuery] = useState(initial);
+    const [initial] = useState(saved);
+    const place = useRef(initial.place);
+    const [query, setQuery] = useState(initial.query);
     const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
     /** null until it loads, and if it can't: results still show without streaming. */
     const [availability, setAvailability] = useState<Availability | null>(null);
     const [offline, setOffline] = useState(false);
     const live = useRef(true);
+    const main = useRef<HTMLElement>(null);
 
     useEffect(() => {
         live.current = true;
@@ -60,14 +78,28 @@ export function Search({ settings }: { settings: Settings }) {
         };
     }, [report]);
 
+    // Before paint, once the rows are there: back where the person was, on the show they opened.
+    useLayoutEffect(() => {
+        const p = place.current;
+        if (!catalogue || !p) return;
+        place.current = null;
+        main.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`)?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+    }, [catalogue]);
+
+    // Kept beside `from`, which says where Back goes. A new query drops any saved place.
     const onQuery = (q: string) => {
         setQuery(q);
-        // Kept beside `from`, which says where Back goes.
-        history.replaceState({ ...((history.state as object | null) ?? {}), search: { query: q } }, '', location.pathname);
+        history.replaceState({ ...entry(), search: { query: q } }, '', location.pathname);
+    };
+
+    const onPick = (show: Show, shown: number) => {
+        history.replaceState({ ...entry(), search: { query, shown, scrollY: window.scrollY, showId: show.id } }, '', location.pathname);
+        navigate({ name: 'show', id: show.id }, { state: SHOW_FROM_SEARCH });
     };
 
     return (
-        <main className="lw-app-settings lw-app-has-nav">
+        <main className="lw-app-settings lw-app-has-nav" ref={main}>
             <header className="lw-app-show__top">
                 <a
                     href="/"
@@ -91,9 +123,10 @@ export function Search({ settings }: { settings: Settings }) {
                     marks={marks}
                     query={query}
                     onQuery={onQuery}
-                    onPick={(show) => navigate({ name: 'show', id: show.id }, { state: SHOW_FROM_SEARCH })}
+                    onPick={onPick}
+                    initialShown={initial.place?.shown}
                     // Coming Back with results showing shouldn't put the keyboard over them.
-                    autoFocus={initial === ''}
+                    autoFocus={initial.query === ''}
                 />
             ) : offline ? (
                 <Alert tone="warning" label="Offline">

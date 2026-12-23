@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type MouseEvent, type Reac
 import { noteFeature, type Settings } from '../../store';
 import { Button } from '../design';
 import { WatchedIcon } from '../results/icons';
-import { NO_MARKS, showMark, type Marks } from '../results/marks';
+import { showMark, type Marks } from '../results/marks';
 import { navigate, routePath } from '../router';
 import type { Availability, Catalogue, Show } from '../types';
 import { hiddenReason, REASON_TEXT, streamingNote } from './hidden';
@@ -20,13 +20,15 @@ export interface TitleSearchProps {
     marks: Marks | null;
     query: string;
     onQuery(q: string): void;
-    /** A plain click on a row. A modified click is left to the browser. */
-    onPick(show: Show): void;
+    /** A plain click on a row, with how many rows were showing. A modified click is left to the browser. */
+    onPick(show: Show, shown: number): void;
     /** A control at the end of each row, beside its link: onboarding's Liked toggle. */
     rowAction?(show: Show): ReactNode;
     label?: string;
     /** Focus the input on mount. */
     autoFocus?: boolean;
+    /** Rows to show at first, to come back to a place after "Show more". Never fewer than a page. */
+    initialShown?: number;
 }
 
 /** "2014–2016", "2019–" while on air, "2014" for one year, or "" with no start year. */
@@ -55,13 +57,14 @@ export function TitleSearch({
     rowAction,
     label = 'Search shows',
     autoFocus = false,
+    initialShown = PAGE,
 }: TitleSearchProps) {
     const inputId = useId();
     const input = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLUListElement>(null);
     const noted = useRef(false);
     const firstAdded = useRef<number | null>(null);
-    const [shown, setShown] = useState(PAGE);
+    const [shown, setShown] = useState(() => Math.max(PAGE, initialShown));
     // Any change to the query starts again at one page, even back to an earlier query.
     const [shownFor, setShownFor] = useState(query);
     if (shownFor !== query) {
@@ -73,7 +76,6 @@ export function TitleSearch({
     const hits = useMemo(() => searchShows(prepared, query), [prepared, query]);
     const empty = normalize(query).length === 0;
     const note = streamingNote(availability, settings);
-    const m = marks ?? NO_MARKS;
 
     useEffect(() => {
         if (autoFocus) input.current?.focus();
@@ -97,7 +99,7 @@ export function TitleSearch({
     const pick = (show: Show) => (e: MouseEvent<HTMLAnchorElement>) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        onPick(show);
+        onPick(show, shown);
     };
 
     const status = empty ? 'Search titles, tropes, genres and networks.' : hits.length === 0 ? `No shows match “${query.trim()}”.` : countText(hits.length);
@@ -154,7 +156,8 @@ export function TitleSearch({
                 <>
                     <ul className="lw-app-search__list" ref={list}>
                         {hits.slice(0, shown).map(({ show, term }) => {
-                            const reason = hiddenReason(show, catalogue, availability, settings, m);
+                            // No reason until the device's marks are read, rather than a wrong one.
+                            const reason = marks ? hiddenReason(show, catalogue, availability, settings, marks) : null;
                             const years = yearsText(show);
                             const mark = showMark(marks, show.id);
                             return (
