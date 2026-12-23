@@ -24,16 +24,43 @@ import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
 import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, ThumbsUpIcon, WatchedIcon } from '../results/icons';
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
-import { markLabel } from '../results/marks';
+import { markLabel, useMarks } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
-import { backFromShow, SHOW_FROM_SEARCH } from '../router';
+import { backFromShow, navigate, SHOW_FROM_SEARCH, SHOW_FROM_SIMILAR } from '../router';
+import { MoreLikeThis } from '../similar/MoreLikeThis';
+import type { Availability, Catalogue, Show } from '../types';
 import { lezwatchUrl, ShowLink } from './showLink';
 
 type State =
     | { kind: 'loading' }
     | { kind: 'offline' }
     | { kind: 'missing' }
-    | { kind: 'found'; title: string; score: number | null; text: CardText; url: string | null };
+    | {
+          kind: 'found';
+          title: string;
+          score: number | null;
+          text: CardText;
+          url: string | null;
+          catalogue: Catalogue;
+          availability: Availability;
+      };
+
+/** Where More like this left this page, kept in its own history entry so Back can return to it. */
+interface SimilarPlace {
+    scrollY: number;
+    showId: number;
+}
+
+/** What this page's history entry says, read once on mount. */
+function readEntry(): { from: unknown; title: string | null; similar: SimilarPlace | null } {
+    const state = history.state as { from?: unknown; title?: unknown; similar?: Partial<SimilarPlace> } | null;
+    const similar = state?.similar;
+    return {
+        from: state?.from,
+        title: typeof state?.title === 'string' ? state.title : null,
+        similar: typeof similar?.scrollY === 'number' && typeof similar.showId === 'number' ? { scrollY: similar.scrollY, showId: similar.showId } : null,
+    };
+}
 
 /**
  * Un-marks a show as watched. A rated show's vote comes back off the server first, so the
@@ -62,6 +89,13 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     const saving = useRef(false);
     const page = useRef<HTMLElement>(null);
     const rateButton = useRef<HTMLButtonElement>(null);
+    const similarHeading = useRef<HTMLHeadingElement>(null);
+    // Watched, rated and Not for me for every show, for More like this's filters. This page's own
+    // marks are read on their own above, so its buttons don't wait on the whole list.
+    const marks = useMarks();
+    // Read once: the page's own entry says where it was opened from, and where it was left.
+    const [entry] = useState(readEntry);
+    const restore = useRef(entry.similar);
     const hideButton = useRef<HTMLButtonElement>(null);
 
     // A flag for the usage counts, if they're on: a show's page was opened, never which.
@@ -86,6 +120,8 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                     score: show.lwtv_score,
                     text: cardText({ show, services }, c.data, a.data, settings),
                     url: lezwatchUrl(show.url),
+                    catalogue: c.data,
+                    availability: a.data,
                 });
             },
             (e) => {
@@ -198,20 +234,51 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         e.preventDefault();
         backFromShow();
     };
-    // Read once: the page's own entry says where it was opened from.
-    const [fromSearch] = useState(() => (history.state as { from?: unknown } | null)?.from === SHOW_FROM_SEARCH.from);
+    const backName =
+        entry.from === SHOW_FROM_SIMILAR.from && entry.title !== null
+            ? `Back to ${entry.title}`
+            : entry.from === SHOW_FROM_SEARCH.from
+              ? 'Back to search'
+              : 'Back to your shows';
+
+    // A suggested show opens at the top: `navigate` doesn't scroll, and the row was near the bottom.
+    // An entry with a saved place is being come back to, so it's restored below instead.
+    useLayoutEffect(() => {
+        if (entry.from === SHOW_FROM_SIMILAR.from && !entry.similar) window.scrollTo(0, 0);
+    }, [entry]);
+
+    // Back from a show opened here: before paint, once the section can be drawn, return to the place
+    // and the row. If the row is gone (marked Not for me since), the heading, or the page with no section.
+    useLayoutEffect(() => {
+        const p = restore.current;
+        if (!p || state.kind !== 'found' || !marks) return;
+        restore.current = null;
+        const target =
+            page.current?.querySelector<HTMLElement>(`.lw-app-similar [data-show-id="${p.showId}"]`) ?? similarHeading.current ?? page.current;
+        target?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+        const { similar: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
+        history.replaceState(rest, '', location.pathname);
+    }, [state.kind, marks]);
+
+    const openSimilar = (show: Show) => {
+        if (state.kind !== 'found') return;
+        const place: SimilarPlace = { scrollY: window.scrollY, showId: show.id };
+        history.replaceState({ ...(history.state ?? {}), similar: place }, '', location.pathname);
+        navigate({ name: 'show', id: show.id }, { state: { ...SHOW_FROM_SIMILAR, title: state.title } });
+    };
     // From this screen's own state, so it follows Mark as watched and the rate sheet at once.
     const mark = markLabel(watched === true, rating !== null);
 
     const backLink = (className: string, children: ReactNode) => (
-        <a href="/" className={className} onClick={back} aria-label={fromSearch ? 'Back to search' : 'Back to your shows'}>
+        <a href="/" className={className} onClick={back} aria-label={backName}>
             {children}
         </a>
     );
 
     return (
         <>
-            <main className="lw-app-show lw-app-has-nav" ref={page}>
+            <main className="lw-app-show lw-app-has-nav" ref={page} tabIndex={-1}>
                 <header className="lw-app-show__top">
                     {/* The offline and not-found states have their own, larger way back. */}
                     {state.kind === 'found' || state.kind === 'loading'
@@ -360,6 +427,18 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                 </div>
                             ) : null}
                         </div>
+
+                        {marks ? (
+                            <MoreLikeThis
+                                showId={id}
+                                catalogue={state.catalogue}
+                                availability={state.availability}
+                                settings={settings}
+                                marks={marks}
+                                onOpen={openSimilar}
+                                headingRef={similarHeading}
+                            />
+                        ) : null}
 
                         {state.url ? <ShowLink href={state.url} /> : null}
                     </>
