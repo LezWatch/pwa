@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import {
     defaultSettings,
@@ -10,6 +10,7 @@ import {
     isHidden,
     isLiked,
     isWatched,
+    listWatched,
     noteFeature,
     RatingsApiError,
     saveSettings,
@@ -31,7 +32,7 @@ import { OfflineError } from '../data';
 import { faceOf } from '../rating/faces';
 import { LoveIcon, ThumbsUpIcon } from '../results/icons';
 import { ReportContext } from '../errors';
-import { SHOW_FROM_LIST } from '../router';
+import { SHOW_FROM_LIST, SHOW_FROM_SIMILAR } from '../router';
 import type { Catalogue } from '../types';
 import { ShowDetail } from './ShowDetail';
 
@@ -60,6 +61,7 @@ vi.mock('../../store', async (orig) => {
         setWatched: vi.fn(store.setWatched),
         setLiked: vi.fn(store.setLiked),
         isLiked: vi.fn(store.isLiked),
+        listWatched: vi.fn(store.listWatched),
         noteFeature: vi.fn(store.noteFeature),
         getIdentity: vi.fn(async () => fakeIdentity),
         getOrCreateIdentity: vi.fn(async () => fakeIdentity),
@@ -731,4 +733,98 @@ it('opening an already-rated show never renders Liked it', async () => {
 
     expect(notForMeButton()).toBeTruthy();
     expect(seen).toBe(false);
+});
+
+describe('More like this', () => {
+    const section = () => screen.findByRole('region', { name: 'More like this' });
+    const diamond = async () => within(await section()).getByRole('link', { name: /Diamond Girls/ });
+    let scrollTo: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+        scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+
+    it('comes after the actions and before the LezWatch.TV link, picked shows first', async () => {
+        await open();
+        const region = await section();
+        expect(within(region).getAllByRole('link')[0].textContent).toContain('Diamond Girls');
+        const more = screen.getByRole('link', { name: 'Read more on LezWatch.TV (opens in your browser)' });
+        expect(region.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(likedButton().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('draws nothing until the device has been read', async () => {
+        vi.mocked(listWatched).mockImplementationOnce(() => new Promise(() => {}));
+        await open();
+        await screen.findByRole('heading', { name: 'The Lantern Years', level: 1 });
+        expect(screen.queryByRole('region', { name: 'More like this' })).toBeNull();
+    });
+
+    it('opening a suggestion saves this page\'s place and opens the show', async () => {
+        history.replaceState(SHOW_FROM_LIST, '', '/show/90001');
+        await open();
+        const link = await diamond();
+        const replace = vi.spyOn(history, 'replaceState');
+        fireEvent.click(link);
+        expect(replace).toHaveBeenCalledWith({ ...SHOW_FROM_LIST, similar: { scrollY: window.scrollY, showId: 90002 } }, '', '/show/90001');
+        expect(location.pathname).toBe('/show/90002');
+        expect(history.state).toEqual({ ...SHOW_FROM_SIMILAR, title: 'The Lantern Years' });
+    });
+
+    it('opens a suggested show at the top, with a back link named for the show it came from', async () => {
+        history.replaceState({ ...SHOW_FROM_SIMILAR, title: 'Diamond Girls' }, '', '/show/90001');
+        const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+        await open();
+        expect(scrollTo).toHaveBeenCalledWith(0, 0);
+        await userEvent.click(screen.getByRole('link', { name: 'Back to Diamond Girls' }));
+        expect(back).toHaveBeenCalled();
+    });
+
+    it('coming back restores the place and focuses the row it opened', async () => {
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        const link = await diamond();
+        await vi.waitFor(() => expect(document.activeElement).toBe(link));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+        expect(history.state).toEqual(SHOW_FROM_LIST);
+    });
+
+    it('coming back with that row gone restores the place and focuses the heading', async () => {
+        await setHidden(90002, true);
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        const region = await section();
+        await vi.waitFor(() => expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'More like this' })));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+    });
+
+    it("waits for the page's own buttons before restoring, so they can't push the row down after", async () => {
+        let answer!: (v: boolean) => void;
+        vi.mocked(isLiked).mockImplementationOnce(() => new Promise((r) => (answer = r)));
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        await diamond();
+        expect(scrollTo).not.toHaveBeenCalledWith(0, 640);
+        await act(async () => answer(false));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+        expect(document.activeElement).toBe(await diamond());
+    });
+
+    it('restores anyway when the page\'s own marks fail to read', async () => {
+        vi.mocked(isLiked).mockImplementationOnce(async () => {
+            throw new Error('read failed');
+        });
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        const report = await open();
+        await diamond();
+        await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 640));
+        expect(report).toHaveBeenCalled();
+    });
+
+    it('the middle page of a chain restores its place rather than jumping to the top', async () => {
+        history.replaceState({ ...SHOW_FROM_SIMILAR, title: 'X', similar: { scrollY: 300, showId: 90002 } }, '', '/show/90001');
+        await open();
+        await diamond();
+        await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 300));
+        expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+    });
 });
