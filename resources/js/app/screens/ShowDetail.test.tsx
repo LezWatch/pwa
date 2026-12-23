@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import {
     defaultSettings,
     getRating,
+    isHidden,
+    isLiked,
     isWatched,
+    noteFeature,
     RatingsApiError,
     saveSettings,
     sendRating,
     setUsageCounts,
+    setHidden,
+    setLiked,
     setRating,
     setWatched,
     withdrawRating,
@@ -51,6 +56,9 @@ vi.mock('../../store', async (orig) => {
     return {
         ...store,
         setWatched: vi.fn(store.setWatched),
+        setLiked: vi.fn(store.setLiked),
+        isLiked: vi.fn(store.isLiked),
+        noteFeature: vi.fn(store.noteFeature),
         getIdentity: vi.fn(async () => fakeIdentity),
         getOrCreateIdentity: vi.fn(async () => fakeIdentity),
         sendRating: vi.fn(async () => 'saved' as const),
@@ -513,4 +521,160 @@ it('with usage counts off, notes nothing', async () => {
     await rateAndSave(4);
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await __usageRecordForTests()).toBeUndefined();
+});
+
+const likedButton = () => screen.getByRole('button', { name: 'Liked it' });
+const notForMeButton = () => screen.getByRole('button', { name: 'Not for me' });
+const HIDDEN_LINE = "You won't see this in suggestions or the show list.";
+/** Waits until the device has answered and the button can be pressed. */
+const ready = () => vi.waitFor(() => expect(likedButton().hasAttribute('disabled')).toBe(false));
+const pressed = (button: () => HTMLElement, value: boolean) =>
+    vi.waitFor(() => expect(button().getAttribute('aria-pressed')).toBe(String(value)));
+
+it('Liked it is a toggle button with aria-pressed, shown while the show is unrated', async () => {
+    await setWatched(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    expect(likedButton().getAttribute('aria-pressed')).toBe('false');
+
+    await userEvent.click(likedButton());
+    await pressed(likedButton, true);
+    expect(await isLiked(90001)).toBe(true);
+
+    await userEvent.click(likedButton());
+    await pressed(likedButton, false);
+    expect(await isLiked(90001)).toBe(false);
+    expect(await isWatched(90001)).toBe(true);
+});
+
+it('Liked it on an unwatched show marks it watched and liked, and does not call noteFeature', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    vi.mocked(noteFeature).mockClear();
+
+    await userEvent.click(likedButton());
+
+    await pressed(likedButton, true);
+    expect(watchButton().getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Rate this show' })).toBeTruthy();
+    expect(await isWatched(90001)).toBe(true);
+    expect(await isLiked(90001)).toBe(true);
+    expect(vi.mocked(noteFeature)).not.toHaveBeenCalled();
+});
+
+it('after rating, Liked it is gone', async () => {
+    await setLiked(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await pressed(likedButton, true);
+
+    await rateAndSave(4);
+
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Liked it' })).toBeNull());
+    expect(await isLiked(90001)).toBe(false);
+
+    // Un-watching takes the rating back, and the button returns unpressed.
+    await userEvent.click(watchButton());
+    await pressed(likedButton, false);
+});
+
+it('Not for me toggles and shows its line with an Undo button', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    expect(notForMeButton().getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+
+    await userEvent.click(notForMeButton());
+    await pressed(notForMeButton, true);
+    expect(screen.getByText(HIDDEN_LINE)).toBeTruthy();
+    expect(await isHidden(90001)).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await pressed(notForMeButton, false);
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(await isHidden(90001)).toBe(false);
+    // Undo goes away with the line, so focus moves to the toggle it belongs to.
+    expect(document.activeElement).toBe(notForMeButton());
+
+    // The button itself turns it back off too.
+    await userEvent.click(notForMeButton());
+    await pressed(notForMeButton, true);
+    await userEvent.click(notForMeButton());
+    await pressed(notForMeButton, false);
+    expect(await isHidden(90001)).toBe(false);
+});
+
+it('Not for me on a liked show clears Liked it', async () => {
+    await setLiked(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await pressed(likedButton, true);
+
+    await userEvent.click(notForMeButton());
+
+    await pressed(likedButton, false);
+    expect(await isLiked(90001)).toBe(false);
+    expect(watchButton().getAttribute('aria-pressed')).toBe('true');
+
+    // And Liked it clears Not for me.
+    await userEvent.click(likedButton());
+    await pressed(notForMeButton, false);
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+    expect(await isHidden(90001)).toBe(false);
+});
+
+it('two quick clicks on Liked it change the state once', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    vi.mocked(setLiked).mockClear();
+
+    fireEvent.click(likedButton());
+    fireEvent.click(likedButton());
+
+    await pressed(likedButton, true);
+    expect(vi.mocked(setLiked)).toHaveBeenCalledOnce();
+    expect(await isLiked(90001)).toBe(true);
+});
+
+it('un-marking watched on a liked, unrated show drops Liked and makes no ratings request', async () => {
+    await setLiked(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await pressed(likedButton, true);
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    vi.mocked(withdrawRating).mockClear();
+
+    await userEvent.click(watchButton());
+
+    await pressed(likedButton, false);
+    expect(await isLiked(90001)).toBe(false);
+    expect(fetched.mock.calls.filter(([url]) => String(url).includes('/api/ratings'))).toEqual([]);
+    expect(vi.mocked(withdrawRating)).not.toHaveBeenCalled();
+});
+
+it('a hidden show opened at /show/:id renders its page with the Undo line', async () => {
+    await setHidden(90001, true);
+    await open();
+    expect(await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' })).toBeTruthy();
+    expect(await screen.findByText(HIDDEN_LINE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(notForMeButton().getAttribute('aria-pressed')).toBe('true');
+});
+
+it('neither button shows its state until the device answers', async () => {
+    await setHidden(90001, true);
+    // Hold the answer back, so the unanswered page can be looked at.
+    vi.mocked(isLiked).mockImplementationOnce(() => new Promise<boolean>(() => {}));
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    for (const button of [likedButton(), notForMeButton()]) {
+        expect(button.hasAttribute('disabled')).toBe(true);
+        expect(button.getAttribute('aria-pressed')).toBe('false');
+    }
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
 });

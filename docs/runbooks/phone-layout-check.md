@@ -62,6 +62,15 @@ Mark two or three shows as watched and rate them, one of them on a service you d
 - [ ] In the sheet, "Your ratings" sits under Genres and Tropes, and List order's choices are greyed out with the "Newest rating first" line.
 - [ ] Remove the chip. The usual list, chips and Hiding line come back as they were.
 
+## 1.1.0: Liked it and Not for me
+
+Set the viewport to 360 wide. Open a show that's watched and not rated, which has the most buttons.
+
+- [ ] Mark as watched, Rate this show, Liked it and Not for me all show, with Liked it and Not for me side by side.
+- [ ] Tap Liked it, then Not for me. The pressed one has a check mark, and Liked it un-presses.
+- [ ] With Not for me on, its line and Undo show, and Undo clears them.
+- [ ] Every button is at least 44px tall, nothing is clipped, and nothing scrolls sideways.
+
 ## Compare with the design
 
 Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.
@@ -78,6 +87,14 @@ As of 0.4.0:
 - On the sub-pages and the setup term steps, "Search genres" or "Search tropes" shows twice, once as the field's label and once as its placeholder.
 
 ## Last check
+
+1.1.0, 2026-12-23, only the "Liked it and Not for me" section, at 360x780 in the built-in browser, all boxes passed (Liked it and Not for me are 158x44 each). Screenshots in `docs/design/checks/1.1.0/`:
+
+- `c1-marks-unpressed-360x780.jpg`: a watched, unrated show.
+- `c1-marks-liked-360x780.jpg`: the same with Liked it on.
+- `c1-marks-not-for-me-360x780.jpg`: the same with Not for me on, scrolled to the end.
+
+The full check last ran at 0.4.0:
 
 0.4.0, 2026-12-07, at 390x844 in the built-in browser, all boxes passed. Screenshots in `docs/design/checks/0.4.0/`:
 

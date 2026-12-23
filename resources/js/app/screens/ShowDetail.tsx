@@ -3,9 +3,13 @@ import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import {
     getIdentity,
     getRating,
+    isHidden,
+    isLiked,
     isWatched,
     noteFeature,
     RatingsApiError,
+    setHidden,
+    setLiked,
     setWatched,
     withdrawRating,
     type RatingValue,
@@ -44,18 +48,21 @@ async function unwatch(id: number, rated: boolean): Promise<void> {
     await setWatched(id, false);
 }
 
-/** C1: one show, its LWTV score, the viewer score, Mark as watched, and the way into C2. */
+/** C1: one show, its LWTV score, the viewer score, this device's marks, and the way into C2. */
 export function ShowDetail({ id, settings }: { id: number; settings: Settings }) {
     const report = useReport();
     const [state, setState] = useState<State>({ kind: 'loading' });
-    // null until the device has answered, so the button never shows the wrong state first.
+    // null until the device has answered, so a button never shows the wrong state first.
     const [watched, setWatchedState] = useState<boolean | null>(null);
+    const [liked, setLikedState] = useState<boolean | null>(null);
+    const [hidden, setHiddenState] = useState<boolean | null>(null);
     const [rating, setRatingState] = useState<RatingValue | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [watchError, setWatchError] = useState<string | null>(null);
     const saving = useRef(false);
     const page = useRef<HTMLElement>(null);
     const rateButton = useRef<HTMLButtonElement>(null);
+    const hideButton = useRef<HTMLButtonElement>(null);
 
     // A flag for the usage counts, if they're on: a show's page was opened, never which.
     useEffect(() => {
@@ -87,11 +94,13 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 else report(e);
             },
         );
-        Promise.all([isWatched(id), getRating(id)]).then(
-            ([w, r]) => {
+        Promise.all([isWatched(id), getRating(id), isLiked(id), isHidden(id)]).then(
+            ([w, r, l, h]) => {
                 if (!live) return;
                 setWatchedState(w);
                 setRatingState(r);
+                setLikedState(l);
+                setHiddenState(h);
             },
             (e) => live && report(e),
         );
@@ -100,17 +109,14 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         };
     }, [id, settings, report]);
 
-    const toggle = () => {
-        if (watched === null || saving.current) return;
-        const next = !watched;
+    // One save at a time, so a double click can't change anything twice. `then` shows what the
+    // store's rules did, without reading it back.
+    const save = (write: () => Promise<void>, then: () => void) => {
+        if (saving.current) return;
         saving.current = true;
         setWatchError(null);
-        (next ? setWatched(id, true) : unwatch(id, rating !== null))
-            .then(() => {
-                setWatchedState(next);
-                if (next) void noteFeature('watched');
-                else setRatingState(null);
-            })
+        write()
+            .then(then)
             .catch((e) => {
                 // Still watched and still rated: nothing changed on the server or the device.
                 if (e instanceof RatingsApiError) {
@@ -122,6 +128,49 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
             .finally(() => {
                 saving.current = false;
             });
+    };
+
+    const toggle = () => {
+        if (watched === null) return;
+        const next = !watched;
+        save(
+            () => (next ? setWatched(id, true) : unwatch(id, rating !== null)),
+            () => {
+                setWatchedState(next);
+                if (next) void noteFeature('watched');
+                else {
+                    setRatingState(null);
+                    setLikedState(false);
+                }
+            },
+        );
+    };
+
+    // Liked and Not for me stay on this device: neither is sent or counted.
+    const toggleLiked = () => {
+        if (liked === null) return;
+        const next = !liked;
+        save(
+            () => setLiked(id, next),
+            () => {
+                setLikedState(next);
+                if (!next) return;
+                setWatchedState(true);
+                setHiddenState(false);
+            },
+        );
+    };
+
+    const toggleHidden = () => {
+        if (hidden === null) return;
+        const next = !hidden;
+        save(
+            () => setHidden(id, next),
+            () => {
+                setHiddenState(next);
+                if (next) setLikedState(false);
+            },
+        );
     };
 
     const closeSheet = useCallback(() => setSheetOpen(false), []);
@@ -262,6 +311,49 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                     ) : null}
                                 </>
                             ) : null}
+                            <div className="lw-app-show__prefs">
+                                {/* Once rated, the rating says whether the show is liked. */}
+                                {rating === null ? (
+                                    <button
+                                        type="button"
+                                        className="lw-app-pref"
+                                        aria-pressed={liked === true}
+                                        disabled={liked === null}
+                                        onClick={toggleLiked}
+                                    >
+                                        {liked ? <CheckIcon /> : null}
+                                        <LoveIcon />
+                                        Liked it
+                                    </button>
+                                ) : null}
+                                <button
+                                    type="button"
+                                    className="lw-app-pref"
+                                    ref={hideButton}
+                                    aria-pressed={hidden === true}
+                                    disabled={hidden === null}
+                                    onClick={toggleHidden}
+                                >
+                                    {hidden ? <CheckIcon /> : null}
+                                    Not for me
+                                </button>
+                            </div>
+                            {hidden ? (
+                                <div className="lw-app-show__hidden">
+                                    <p>You won't see this in suggestions or the show list.</p>
+                                    <button
+                                        type="button"
+                                        className="lw-btn lw-btn--outline"
+                                        onClick={() => {
+                                            // This button goes away with the line.
+                                            hideButton.current?.focus();
+                                            toggleHidden();
+                                        }}
+                                    >
+                                        Undo
+                                    </button>
+                                </div>
+                            ) : null}
                         </div>
 
                         {state.url ? <ShowLink href={state.url} /> : null}
@@ -277,6 +369,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                     current={rating}
                     onSaved={(v) => {
                         setRatingState(v);
+                        setLikedState(false);
                         setSheetOpen(false);
                     }}
                     onUnwatch={() => {
