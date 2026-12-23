@@ -311,33 +311,34 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                     ) : null}
                                 </>
                             ) : null}
-                            <div className="lw-app-show__prefs">
-                                {/* Once rated, the rating says whether the show is liked. */}
-                                {rating === null ? (
+                            {/* Only once the device has answered, so neither flashes the wrong state. */}
+                            {liked !== null ? (
+                                <div className="lw-app-show__prefs">
+                                    {/* Once rated, the rating says whether the show is liked. */}
+                                    {rating === null ? (
+                                        <button
+                                            type="button"
+                                            className="lw-app-pref"
+                                            aria-pressed={liked}
+                                            onClick={toggleLiked}
+                                        >
+                                            {liked ? <CheckIcon /> : null}
+                                            <LoveIcon />
+                                            Liked it
+                                        </button>
+                                    ) : null}
                                     <button
                                         type="button"
                                         className="lw-app-pref"
-                                        aria-pressed={liked === true}
-                                        disabled={liked === null}
-                                        onClick={toggleLiked}
+                                        ref={hideButton}
+                                        aria-pressed={hidden === true}
+                                        onClick={toggleHidden}
                                     >
-                                        {liked ? <CheckIcon /> : null}
-                                        <LoveIcon />
-                                        Liked it
+                                        {hidden ? <CheckIcon /> : null}
+                                        Not for me
                                     </button>
-                                ) : null}
-                                <button
-                                    type="button"
-                                    className="lw-app-pref"
-                                    ref={hideButton}
-                                    aria-pressed={hidden === true}
-                                    disabled={hidden === null}
-                                    onClick={toggleHidden}
-                                >
-                                    {hidden ? <CheckIcon /> : null}
-                                    Not for me
-                                </button>
-                            </div>
+                                </div>
+                            ) : null}
                             {hidden ? (
                                 <div className="lw-app-show__hidden">
                                     <p>You won't see this in suggestions or the show list.</p>

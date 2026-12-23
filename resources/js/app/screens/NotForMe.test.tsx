@@ -44,7 +44,7 @@ const open = async (...hidden: number[]) => {
     );
     return report;
 };
-const rows = async () => (await screen.findAllByRole('listitem')).map((li) => li.querySelector('span')!.textContent);
+const rows = async () => (await screen.findAllByRole('listitem')).map((li) => li.querySelector('.lw-app-settings__name')!.textContent);
 const undo = (title: string) => screen.getByRole('button', { name: `Undo Not for me for ${title}` });
 
 it('lists the hidden shows by title, sorted by name', async () => {
@@ -97,4 +97,41 @@ it('Back goes to Settings', async () => {
     await open();
     await userEvent.click(screen.getByRole('link', { name: 'Back to Settings' }));
     expect(location.pathname).toBe('/settings');
+});
+
+it('the Settings tab is highlighted and goes back to Settings', async () => {
+    await open();
+    const tab = screen.getByRole('link', { name: 'Settings' });
+    expect(tab.getAttribute('aria-current')).toBe('page');
+    await userEvent.click(tab);
+    expect(location.pathname).toBe('/settings');
+});
+
+it('after Undo, focus goes to the next row, else the previous one, else None yet', async () => {
+    await open(...NAMED);
+    const [first, middle, last] = NAMED.map(titleOf).sort((a, b) => a.localeCompare(b, 'en'));
+    await rows();
+    await userEvent.click(undo(middle));
+    await vi.waitFor(() => expect(document.activeElement).toBe(undo(last)));
+    await userEvent.click(undo(last));
+    await vi.waitFor(() => expect(document.activeElement).toBe(undo(first)));
+    await userEvent.click(undo(first));
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByText('None yet')));
+});
+
+it('links a listed title to its show, and leaves an unlisted one as text', async () => {
+    await open(5, NAMED[0]);
+    await rows();
+    expect(screen.queryByRole('link', { name: 'A show no longer listed' })).toBeNull();
+    const link = screen.getByRole('link', { name: titleOf(NAMED[0]) });
+    expect(link.getAttribute('href')).toBe(`/show/${NAMED[0]}`);
+    await userEvent.click(link);
+    expect(location.pathname).toBe(`/show/${NAMED[0]}`);
+});
+
+it('without a catalogue, titles are not links', async () => {
+    data.error = new OfflineError();
+    await open(7);
+    await rows();
+    expect(screen.queryByRole('link', { name: 'Show #7' })).toBeNull();
 });

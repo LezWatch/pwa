@@ -185,11 +185,11 @@ describe('hidingText', () => {
         );
     });
     it('counts Not for me shows in place of Nothing', () => {
-        expect(hidingText(base(none), 3)).toBe('3 shows you marked Not for me');
+        expect(hidingText(base(none), 3)).toBe('3 shows I marked Not for me');
         expect(hidingText(base(none), 0)).toBe('Nothing');
     });
     it('names Not for me shows after the switches', () => {
-        expect(hidingText(base({ ...none, hideWatched: true }), 1)).toBe("Shows I've watched, 1 show you marked Not for me");
+        expect(hidingText(base({ ...none, hideWatched: true }), 1)).toBe("Shows I've watched, 1 show I marked Not for me");
     });
     it('ignores the trigger level and excluded terms, which have chips', () => {
         expect(hidingText(base({ ...none, triggers: 'hide-any', tropes: { 103: 'exclude' } }))).toBe('Nothing');

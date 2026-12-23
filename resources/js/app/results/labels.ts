@@ -109,11 +109,11 @@ export const NOT_FOR_ME_LINK = 'See shows marked Not for me';
 
 /**
  * After "Hiding:": "Nothing", or what the switches and Not for me hide, like
- * "Shows I've watched, 1 show you marked Not for me". `hidden` is hiddenCount's answer.
+ * "Shows I've watched, 1 show I marked Not for me". `hidden` is hiddenCount's answer.
  */
 export function hidingText(s: Settings, hidden = 0): string {
     const on = HIDE_SWITCHES.filter((h) => s[h.key]).map((h) => h.hiding);
-    if (hidden > 0) on.push(`${countLabel(hidden)} you marked Not for me`);
+    if (hidden > 0) on.push(`${countLabel(hidden)} I marked Not for me`);
     if (on.length === 0) return 'Nothing';
     const text = on.join(', ');
     return text.charAt(0).toUpperCase() + text.slice(1);

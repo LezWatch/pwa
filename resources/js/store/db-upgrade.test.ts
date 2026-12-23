@@ -1,6 +1,6 @@
 import { test, expect, beforeEach, afterEach } from 'vitest';
 import { openDB } from 'idb';
-import { closeDb, DB_NAME, getDb, __resetForTests } from './db';
+import { closeDb, DB_NAME, DB_VERSION, getDb, __resetForTests } from './db';
 
 beforeEach(() => {
     closeDb();
@@ -42,4 +42,10 @@ test('a fresh install opens at v2 with all six stores', async () => {
 
     expect(db.version).toBe(2);
     expect([...db.objectStoreNames].sort()).toEqual(['hidden', 'identity', 'liked', 'ratings', 'settings', 'watched']);
+});
+
+// Do not raise this again after release without a plan for cached older builds: the service
+// worker can serve an older build's page, and that code can't open a newer database. See db.ts.
+test('the database version stays at 2', () => {
+    expect(DB_VERSION).toBe(2);
 });

@@ -399,7 +399,11 @@ export function Home({ settings: initial }: { settings: Settings }) {
                         ) : (
                             <>
                                 <FilterSummary summary={filterSummary(data.catalogue, settings)} />
-                                <HidingLine settings={settings} hidden={hidden} onChange={(patch) => void save(saveSettings(patch))} />
+                                <HidingLine
+                                    settings={settings}
+                                    hidden={marksPending ? null : hidden}
+                                    onChange={(patch) => void save(saveSettings(patch))}
+                                />
                             </>
                         )}
 

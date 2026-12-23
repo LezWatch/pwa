@@ -285,12 +285,27 @@ describe('the Hiding line', () => {
         render(<Home settings={base} />);
         expect((await loaded()).textContent).toBe('1 show');
         expect(cards().join()).not.toContain('Precinct Nine');
-        expect(hidingBtn().textContent).toBe('Hiding: Queer character deaths, 1 show you marked Not for me');
+        expect(hidingBtn().textContent).toBe('Hiding: Queer character deaths, 1 show I marked Not for me');
         await openHiding();
         const link = screen.getByRole('link', { name: NOT_FOR_ME_LINK });
         expect(link.getAttribute('href')).toBe('/settings/not-for-me');
         await userEvent.click(link);
         expect(location.pathname).toBe('/settings/not-for-me');
+    });
+
+    it('does not say Nothing before the marks are read', async () => {
+        await setHidden(90003, true);
+        let answer!: (ids: number[]) => void;
+        vi.mocked(listHidden).mockImplementationOnce(() => new Promise<number[]>((resolve) => (answer = resolve)));
+        const plain: Settings = { ...base, hideQueerDeath: false };
+        await saveSettings(plain);
+        render(<Home settings={plain} />);
+        // The catalogue is here; the marks are not.
+        await screen.findByRole('group', { name: 'Active filters' });
+        expect(hidingBtn().textContent?.trim()).toBe('Hiding:');
+        await act(async () => answer([90003]));
+        await loaded();
+        expect(hidingBtn().textContent).toBe('Hiding: 1 show I marked Not for me');
     });
 
     it('has no Not for me link with nothing hidden', async () => {

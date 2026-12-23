@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
@@ -666,15 +666,34 @@ it('a hidden show opened at /show/:id renders its page with the Undo line', asyn
     expect(notForMeButton().getAttribute('aria-pressed')).toBe('true');
 });
 
-it('neither button shows its state until the device answers', async () => {
+it('neither button shows until the device answers', async () => {
     await setHidden(90001, true);
     // Hold the answer back, so the unanswered page can be looked at.
     vi.mocked(isLiked).mockImplementationOnce(() => new Promise<boolean>(() => {}));
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
-    for (const button of [likedButton(), notForMeButton()]) {
-        expect(button.hasAttribute('disabled')).toBe(true);
-        expect(button.getAttribute('aria-pressed')).toBe('false');
-    }
+    expect(screen.queryByRole('button', { name: 'Liked it' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Not for me' })).toBeNull();
     expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+});
+
+it('opening an already-rated show never renders Liked it', async () => {
+    await setWatched(90001, true);
+    await setRating(90001, 4);
+    let answer!: (liked: boolean) => void;
+    vi.mocked(isLiked).mockImplementationOnce(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    let seen = false;
+    const watcher = new MutationObserver(() => {
+        seen ||= screen.queryByRole('button', { name: 'Liked it' }) !== null;
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await act(async () => answer(false));
+    await screen.findByRole('button', { name: 'Change your rating' });
+    watcher.disconnect();
+
+    expect(notForMeButton()).toBeTruthy();
+    expect(seen).toBe(false);
 });
