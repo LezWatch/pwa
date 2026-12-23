@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { backToList, navigate, type Route } from '../router';
+import { backToList, leaveSearch, navigate, type Route } from '../router';
 import { HelpIcon, SettingsIcon, SlidersIcon, TvIcon } from './icons';
 
 /** Asks Home to open the filter sheet once it has the list: how Filters works from Settings. */
@@ -13,8 +13,9 @@ export function BottomNav({
     /**
      * 'show' is a show's detail screen: part of Shows, so Shows is marked current there.
      * 'not-for-me' is part of Settings the same way, and its Settings tab goes back there.
+     * 'search' is part of Shows too, and its Shows tab goes back to the list it came from.
      */
-    current: 'shows' | 'show' | 'settings' | 'not-for-me' | 'help';
+    current: 'shows' | 'show' | 'search' | 'settings' | 'not-for-me' | 'help';
     /** On Shows, Filters opens the sheet in place. Elsewhere it goes to Shows and opens it there. */
     onFilters?(from: HTMLElement): void;
     /** The sheet can't open before the list loads; say so rather than do nothing. */
@@ -26,13 +27,14 @@ export function BottomNav({
     };
     const here = (screen: 'shows' | 'help' | 'settings') =>
         current === screen ||
-        (screen === 'shows' && current === 'show') ||
+        (screen === 'shows' && (current === 'show' || current === 'search')) ||
         (screen === 'settings' && current === 'not-for-me')
             ? 'page'
             : undefined;
     const onShows = (e: MouseEvent) => {
         e.preventDefault();
         if (current === 'show') backToList();
+        else if (current === 'search') leaveSearch();
         else if (current !== 'shows') navigate({ name: 'home' });
     };
 

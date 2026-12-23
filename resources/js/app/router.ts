@@ -9,6 +9,7 @@ export type Route =
     | { name: 'settings' }
     | { name: 'not-for-me' }
     | { name: 'help' }
+    | { name: 'search' }
     | { name: 'show'; id: number }
     | { name: 'setup'; step: SetupStep };
 
@@ -17,6 +18,7 @@ export function parseRoute(pathname: string): Route | null {
     if (pathname === '/settings') return { name: 'settings' };
     if (pathname === '/settings/not-for-me') return { name: 'not-for-me' };
     if (pathname === '/help') return { name: 'help' };
+    if (pathname === '/search') return { name: 'search' };
     // The same shape the server and the service worker accept: no leading zero, no sign.
     const show = /^\/show\/([1-9]\d*)$/.exec(pathname);
     if (show) {
@@ -32,6 +34,7 @@ export function routePath(route: Route): string {
     if (route.name === 'settings') return '/settings';
     if (route.name === 'not-for-me') return '/settings/not-for-me';
     if (route.name === 'help') return '/help';
+    if (route.name === 'search') return '/search';
     if (route.name === 'show') return `/show/${route.id}`;
     return `/setup/${route.step}`;
 }
@@ -80,6 +83,27 @@ export const SHOW_FROM_LIST = { from: 'list' } as const;
  */
 export function backToList(): void {
     if ((history.state as { from?: unknown } | null)?.from === SHOW_FROM_LIST.from) history.back();
+    else navigate({ name: 'home' });
+}
+
+/** The state a show is opened with from Search, so its Back returns to the results. */
+export const SHOW_FROM_SEARCH = { from: 'search' } as const;
+
+/** The state Search is opened with from the list, so its Back returns to the list's place. */
+export const SEARCH_FROM_LIST = { from: 'list' } as const;
+
+const from = () => (history.state as { from?: unknown } | null)?.from;
+
+/** The show page's own Back: to the list or the search results that opened it, else to a new list. */
+export function backFromShow(): void {
+    const f = from();
+    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from) history.back();
+    else navigate({ name: 'home' });
+}
+
+/** Leaves Search for the list. Opened from the list, it goes back to its entry and saved place. */
+export function leaveSearch(): void {
+    if (from() === SEARCH_FROM_LIST.from) history.back();
     else navigate({ name: 'home' });
 }
 

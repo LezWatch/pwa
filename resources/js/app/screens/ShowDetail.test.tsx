@@ -400,6 +400,16 @@ it('Back goes back in history when the list opened the show', async () => {
     expect(back).toHaveBeenCalledOnce();
 });
 
+it('Back says Back to search and goes back when search opened the show', async () => {
+    history.replaceState({ from: 'search' }, '', '/show/90001');
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    expect(screen.queryByRole('link', { name: 'Back to your shows' })).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Back to search' }));
+    expect(back).toHaveBeenCalledOnce();
+});
+
 it('Back opens the list when the show was opened directly', async () => {
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
