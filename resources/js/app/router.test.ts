@@ -1,7 +1,19 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import { defaultSettings } from '../store';
-import { backToList, navigate, parseRoute, regionOpener, resolveRoute, routePath, SHOW_FROM_LIST } from './router';
+import {
+    backFromShow,
+    backToList,
+    leaveSearch,
+    navigate,
+    parseRoute,
+    regionOpener,
+    resolveRoute,
+    routePath,
+    SEARCH_FROM_LIST,
+    SHOW_FROM_LIST,
+    SHOW_FROM_SEARCH,
+} from './router';
 
 const fresh = defaultSettings();
 const done = { ...defaultSettings(), setupComplete: true, region: 'US' };
@@ -112,6 +124,40 @@ it('backToList goes back when the list opened the show, and to home otherwise', 
 
     history.replaceState(null, '', '/show/90001');
     backToList();
+    expect(back).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe('/');
+    back.mockRestore();
+});
+
+it('round-trips the Search path, and needs finished setup', () => {
+    expect(parseRoute('/search')).toEqual({ name: 'search' });
+    expect(routePath({ name: 'search' })).toBe('/search');
+    expect(parseRoute('/search/')).toBeNull();
+    expect(resolveRoute({ name: 'search' }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'search' }, done)).toEqual({ name: 'search' });
+});
+
+it('backFromShow goes back when the list or search opened the show, and home otherwise', () => {
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    for (const state of [SHOW_FROM_LIST, SHOW_FROM_SEARCH]) {
+        history.replaceState(state, '', '/show/90001');
+        backFromShow();
+    }
+    expect(back).toHaveBeenCalledTimes(2);
+    history.replaceState(null, '', '/show/90001');
+    backFromShow();
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(location.pathname).toBe('/');
+    back.mockRestore();
+});
+
+it('leaveSearch goes back when the list opened search, and home otherwise', () => {
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    history.replaceState({ ...SEARCH_FROM_LIST, search: { query: 'x' } }, '', '/search');
+    leaveSearch();
+    expect(back).toHaveBeenCalledOnce();
+    history.replaceState({ search: { query: 'x' } }, '', '/search');
+    leaveSearch();
     expect(back).toHaveBeenCalledOnce();
     expect(location.pathname).toBe('/');
     back.mockRestore();

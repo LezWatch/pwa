@@ -26,6 +26,7 @@ class AppShellTest extends TestCase
             'settings' => ['/settings'],
             'not for me' => ['/settings/not-for-me'],
             'help' => ['/help'],
+            'search' => ['/search'],
             'show' => ['/show/90001'],
         ];
     }

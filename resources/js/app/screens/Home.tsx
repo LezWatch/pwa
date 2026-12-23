@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import { noteFeature, resetFilters, saveSettings, type Settings } from '../../store';
 import { loadAvailability, loadCatalogue, OfflineError, onDataUpdated } from '../data';
@@ -14,9 +14,10 @@ import { NO_MARKS, showMark, useMarks, type Marks } from '../results/marks';
 import { cardText, chips, countLabel, filterSummary, headerLine, RATED_ONLY_NOTE } from '../results/labels';
 import { FACES } from '../rating/faces';
 import { NothingMatches } from '../results/NothingMatches';
+import { SearchIcon } from '../results/icons';
 import { ShowCard } from '../results/ShowCard';
 import { nothingMatches, type Suggestion } from '../results/suggest';
-import { navigate } from '../router';
+import { navigate, SEARCH_FROM_LIST } from '../router';
 import { useInstallPrompt } from '../setup/finish';
 import { useUpdateReady } from '../sw-register';
 import type { Availability, Catalogue } from '../types';
@@ -48,15 +49,19 @@ const filtersAsked = () => (history.state as { openFilters?: boolean } | null)?.
 interface Place {
     shown: number;
     scrollY: number;
-    showId: number;
+    /** The card opened, to focus on the way back. None when Search was opened instead. */
+    showId?: number;
 }
 
 function savedPlace(): Place | null {
     const p = (history.state as { list?: Partial<Place> } | null)?.list;
     if (!p) return null;
     const { shown, scrollY, showId } = p;
-    if (!Number.isSafeInteger(shown) || !Number.isFinite(scrollY) || !Number.isSafeInteger(showId)) return null;
-    return { shown: Math.max(PAGE, shown as number), scrollY: Math.max(0, scrollY as number), showId: showId as number };
+    if (!Number.isSafeInteger(shown) || !Number.isFinite(scrollY)) return null;
+    if (showId !== undefined && !Number.isSafeInteger(showId)) return null;
+    const place: Place = { shown: Math.max(PAGE, shown as number), scrollY: Math.max(0, scrollY as number) };
+    if (showId !== undefined) place.showId = showId as number;
+    return place;
 }
 
 /** This device's face for a show, or null when it has none. */
@@ -231,8 +236,19 @@ export function Home({ settings: initial }: { settings: Settings }) {
     }, [settings]);
 
     /** Saves the list's place in its own entry, before the show's entry is pushed. */
-    const keepPlace = (showId: number) => {
-        history.replaceState({ list: { shown, scrollY: window.scrollY, showId } }, '', location.pathname);
+    const keepPlace = (showId?: number) => {
+        const list: Place = { shown, scrollY: window.scrollY };
+        if (showId !== undefined) list.showId = showId;
+        history.replaceState({ list }, '', location.pathname);
+    };
+
+    const search = useRef<HTMLAnchorElement>(null);
+    const openSearch = (e: MouseEvent<HTMLAnchorElement>) => {
+        // A new tab or window is the browser's to open.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        keepPlace();
+        navigate({ name: 'search' }, { state: SEARCH_FROM_LIST });
     };
 
     // "Show more" may unmount itself on the last page; focus the first card it added.
@@ -358,8 +374,10 @@ export function Home({ settings: initial }: { settings: Settings }) {
         // Not until the cards are there: the list waits for the marks too.
         if (!data || marksPending || !p) return;
         place.current = null;
-        const card = cardList.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`);
-        card?.focus({ preventScroll: true });
+        // Back from a show focuses its card; Back from Search, the search button.
+        const target =
+            p.showId === undefined ? search.current : cardList.current?.querySelector<HTMLElement>(`[data-show-id="${p.showId}"]`);
+        target?.focus({ preventScroll: true });
         window.scrollTo(0, p.scrollY);
     }, [data, marksPending]);
 
@@ -372,6 +390,9 @@ export function Home({ settings: initial }: { settings: Settings }) {
                         <h1 className="lw-app-home__title">Your Shows</h1>
                         {data ? <p className="lw-app-home__sub">{headerLine(data.availability, settings)}</p> : null}
                     </div>
+                    <a className="lw-app-home__search" href="/search" aria-label="Search shows" ref={search} onClick={openSearch}>
+                        <SearchIcon />
+                    </a>
                 </header>
 
                 {update.ready ? (

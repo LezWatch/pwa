@@ -3,7 +3,7 @@
 // `export ` keyword removed, because a classic worker script can't import.
 
 const DATA_ROUTES = ['/api/shows', '/api/availability'];
-const SHELL_ROUTE = /^\/(setup\/[1-5]|settings|settings\/not-for-me|help|show\/[1-9]\d*)?$/;
+const SHELL_ROUTE = /^\/(setup\/[1-5]|settings|settings\/not-for-me|help|search|show\/[1-9]\d*)?$/;
 
 /**
  * @param {string} url The request's full URL.

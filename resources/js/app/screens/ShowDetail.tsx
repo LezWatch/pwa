@@ -26,7 +26,7 @@ import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, WatchedIcon } f
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
 import { markLabel } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
-import { backToList } from '../router';
+import { backFromShow, SHOW_FROM_SEARCH } from '../router';
 import { lezwatchUrl, ShowLink } from './showLink';
 
 type State =
@@ -193,14 +193,18 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     }, [sheetOpen]);
 
     const back = (e: MouseEvent) => {
+        // A new tab or window is the browser's to open.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        backToList();
+        backFromShow();
     };
+    // Read once: the page's own entry says where it was opened from.
+    const [fromSearch] = useState(() => (history.state as { from?: unknown } | null)?.from === SHOW_FROM_SEARCH.from);
     // From this screen's own state, so it follows Mark as watched and the rate sheet at once.
     const mark = markLabel(watched === true, rating !== null);
 
     const backLink = (className: string, children: ReactNode) => (
-        <a href="/" className={className} onClick={back} aria-label="Back to your shows">
+        <a href="/" className={className} onClick={back} aria-label={fromSearch ? 'Back to search' : 'Back to your shows'}>
             {children}
         </a>
     );

@@ -227,6 +227,33 @@ it('a saved place for a show no longer listed still restores the rest', async ()
     expect(scrollTo).toHaveBeenCalledWith(0, 900);
 });
 
+it('the search button keeps the list\'s place and opens Search from the list', async () => {
+    manyShows(45);
+    render(<Home settings={base} />);
+    await loaded();
+    await userEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    window.scrollY = 700;
+    const link = screen.getByRole('link', { name: 'Search shows' });
+    expect(link.getAttribute('href')).toBe('/search');
+    await userEvent.click(link);
+    expect(location.pathname).toBe('/search');
+    expect(history.state).toEqual({ from: 'list' });
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    expect(history.state).toEqual({ list: { shown: 80, scrollY: 700 } });
+});
+
+it('coming back from Search restores the scroll and focuses the search button', async () => {
+    manyShows(45);
+    history.replaceState({ list: { shown: 80, scrollY: 700 } }, '', '/');
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    render(<Home settings={base} />);
+    await loaded();
+    expect(screen.getAllByRole('article')).toHaveLength(47);
+    expect(scrollTo).toHaveBeenCalledWith(0, 700);
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Search shows' }));
+});
+
 it('ignores a saved place that is not the right shape', async () => {
     manyShows(45);
     history.replaceState({ list: { shown: 'lots', scrollY: null } }, '', '/');

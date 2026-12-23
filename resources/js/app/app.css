@@ -1552,3 +1552,93 @@ h2 {
     width: 1.5em;
     height: 1.5em;
 }
+
+/* Search: TitleSearch and its screen */
+.lw-app-search__input {
+    /* 16px or more, so iOS doesn't zoom in on focus. */
+    font-size: max(1rem, 16px);
+    width: 100%;
+    min-height: 2.75rem;
+}
+.lw-app-search__status,
+.lw-app-search__note {
+    margin: 0.75rem 0;
+    color: var(--ink-muted);
+    font: var(--text-small);
+}
+/* The one way forward from the note: a full-size target, though it reads as a link in the sentence. */
+.lw-app-search__country {
+    /* Inline padding grows the tap area to 44px without spreading the sentence's lines apart. */
+    display: inline;
+    /* Above the lines next to it, so its padding takes the tap rather than their text. */
+    position: relative;
+    z-index: 1;
+    padding: 0.8rem 0.25rem;
+    margin: 0 -0.25rem;
+    font-weight: 600;
+}
+.lw-app-search__country:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-search__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.lw-app-search__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--surface-border);
+}
+.lw-app-search__link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.25rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.lw-app-search__link:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-search__title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.lw-app-search__title .lw-app-titlewatched {
+    margin-left: 0.35em;
+    vertical-align: -0.1em;
+}
+.lw-app-search__line {
+    color: var(--ink-muted);
+    font: var(--text-small);
+    overflow-wrap: anywhere;
+}
+.lw-app-search__reason {
+    color: var(--plum-deep);
+    font-weight: 600;
+}
+.lw-app-search__action {
+    flex: none;
+}
+.lw-app-home__search {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: auto;
+    flex: none;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+}
+.lw-app-home__search:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
