@@ -229,9 +229,9 @@ export function Region() {
                 </>
             ) : null}
             <Alert tone="info" label="On this device">
-                No account and no sign-in. Your filters and watched list stay on
-                your phone. If you rate a show, we send only the rating and an
-                anonymous key. No name, no email.
+                No account and no sign-in. Your filters, watched list, liked
+                shows and Not for me list stay on your phone. If you rate a show,
+                we send only the rating and an anonymous key. No name, no email.
             </Alert>
             <p className="lw-app-small">
                 Powered by{" "}

@@ -106,7 +106,7 @@ it('shows the exact on-device alert and the attribution link', async () => {
     expect(screen.getByText('On this device:')).toBeTruthy();
     expect(
         screen.getByText(
-            'No account and no sign-in. Your filters and watched list stay on your phone. If you rate a show, we send only the rating and an anonymous key. No name, no email.',
+            'No account and no sign-in. Your filters, watched list, liked shows and Not for me list stay on your phone. If you rate a show, we send only the rating and an anonymous key. No name, no email.',
             { exact: false },
         ),
     ).toBeTruthy();
