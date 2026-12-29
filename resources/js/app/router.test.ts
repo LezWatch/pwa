@@ -1,7 +1,20 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import { defaultSettings } from '../store';
-import { backToList, navigate, parseRoute, regionOpener, resolveRoute, routePath, SHOW_FROM_LIST } from './router';
+import {
+    backFromShow,
+    backToList,
+    leaveSearch,
+    navigate,
+    parseRoute,
+    regionOpener,
+    resolveRoute,
+    routePath,
+    SEARCH_FROM_LIST,
+    SHOW_FROM_LIST,
+    SHOW_FROM_SEARCH,
+    SHOW_FROM_SIMILAR,
+} from './router';
 
 const fresh = defaultSettings();
 const done = { ...defaultSettings(), setupComplete: true, region: 'US' };
@@ -14,9 +27,9 @@ it('sends a later step to setup 1 when no region is chosen', () => {
     expect(resolveRoute({ name: 'setup', step: 3 }, fresh)).toEqual({ name: 'setup', step: 1 });
 });
 
-it('sends step 5 to setup 1 when no region is chosen, and keeps it once one is', () => {
-    expect(resolveRoute({ name: 'setup', step: 5 }, fresh)).toEqual({ name: 'setup', step: 1 });
-    expect(resolveRoute({ name: 'setup', step: 5 }, { ...fresh, region: 'US' })).toEqual({ name: 'setup', step: 5 });
+it('sends step 6 to setup 1 when no region is chosen, and keeps it once one is', () => {
+    expect(resolveRoute({ name: 'setup', step: 6 }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'setup', step: 6 }, { ...fresh, region: 'US' })).toEqual({ name: 'setup', step: 6 });
 });
 
 it('leaves people who finished setup where they are', () => {
@@ -37,7 +50,8 @@ it('parses known paths and rejects unknown ones', () => {
     expect(parseRoute('/')).toEqual({ name: 'home' });
     expect(parseRoute('/setup/4')).toEqual({ name: 'setup', step: 4 });
     expect(parseRoute('/setup/5')).toEqual({ name: 'setup', step: 5 });
-    expect(parseRoute('/setup/6')).toBeNull();
+    expect(parseRoute('/setup/6')).toEqual({ name: 'setup', step: 6 });
+    expect(parseRoute('/setup/7')).toBeNull();
     expect(parseRoute('/setup/9')).toBeNull();
     expect(parseRoute('/settings')).toEqual({ name: 'settings' });
     expect(parseRoute('/settings/')).toBeNull();
@@ -115,4 +129,47 @@ it('backToList goes back when the list opened the show, and to home otherwise', 
     expect(back).toHaveBeenCalledOnce();
     expect(location.pathname).toBe('/');
     back.mockRestore();
+});
+
+it('round-trips the Search path, and needs finished setup', () => {
+    expect(parseRoute('/search')).toEqual({ name: 'search' });
+    expect(routePath({ name: 'search' })).toBe('/search');
+    expect(parseRoute('/search/')).toBeNull();
+    expect(resolveRoute({ name: 'search' }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'search' }, done)).toEqual({ name: 'search' });
+});
+
+it('backFromShow goes back when the list, search or a suggested show opened the show, and home otherwise', () => {
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    for (const state of [SHOW_FROM_LIST, SHOW_FROM_SEARCH, { ...SHOW_FROM_SIMILAR, title: 'The Lantern Years' }]) {
+        history.replaceState(state, '', '/show/90001');
+        backFromShow();
+    }
+    expect(back).toHaveBeenCalledTimes(3);
+    history.replaceState(null, '', '/show/90001');
+    backFromShow();
+    expect(back).toHaveBeenCalledTimes(3);
+    expect(location.pathname).toBe('/');
+    back.mockRestore();
+});
+
+it('leaveSearch goes back when the list opened search, and home otherwise', () => {
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    history.replaceState({ ...SEARCH_FROM_LIST, search: { query: 'x' } }, '', '/search');
+    leaveSearch();
+    expect(back).toHaveBeenCalledOnce();
+    history.replaceState({ search: { query: 'x' } }, '', '/search');
+    leaveSearch();
+    expect(back).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe('/');
+    back.mockRestore();
+});
+
+it('round-trips the Not for me path, and needs finished setup', () => {
+    expect(parseRoute('/settings/not-for-me')).toEqual({ name: 'not-for-me' });
+    expect(routePath({ name: 'not-for-me' })).toBe('/settings/not-for-me');
+    expect(parseRoute('/settings/not-for-me/')).toBeNull();
+    expect(parseRoute('/settings/other')).toBeNull();
+    expect(resolveRoute({ name: 'not-for-me' }, fresh)).toEqual({ name: 'setup', step: 1 });
+    expect(resolveRoute({ name: 'not-for-me' }, done)).toEqual({ name: 'not-for-me' });
 });

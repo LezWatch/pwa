@@ -100,11 +100,45 @@ export const StarFillIcon = ({ className, label }: { className?: string; label: 
     </svg>
 );
 
-/** Bootstrap Icons "heart-fill" (MIT, https://icons.getbootstrap.com/icons/heart-fill/): a Show We Love. */
-export const LoveIcon = ({ className, label }: { className?: string; label: string }) => (
-    <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" role="img" aria-label={label} className={className}>
-        <title>{label}</title>
+/**
+ * Bootstrap Icons "heart-fill" (MIT, https://icons.getbootstrap.com/icons/heart-fill/): a Show We
+ * Love, with a label. Without one it's decoration, for a button whose text already says it.
+ */
+export const LoveIcon = ({ className, label }: { className?: string; label?: string }) => (
+    <svg
+        viewBox="0 0 16 16"
+        width="16"
+        height="16"
+        fill="currentColor"
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+        focusable={false}
+        className={className}
+    >
+        {label ? <title>{label}</title> : null}
         <path fillRule="evenodd" d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314" />
+    </svg>
+);
+
+/**
+ * Lucide "thumbs-up" (ISC, https://lucide.dev/icons/thumbs-up): the person's own Liked mark. Never
+ * a heart, which is LezWatch.TV's "We love this show". Without a label it's decoration, for a
+ * button whose text already says it.
+ */
+export const ThumbsUpIcon = ({ className, label }: { className?: string; label?: string }) => (
+    <svg
+        {...props}
+        width={16}
+        height={16}
+        role={label ? 'img' : undefined}
+        aria-label={label}
+        aria-hidden={label ? undefined : true}
+        className={className}
+    >
+        {label ? <title>{label}</title> : null}
+        <path d="M7 10v12" />
+        <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z" />
     </svg>
 );
 
@@ -152,7 +186,10 @@ export const CheckIcon = () => (
     </svg>
 );
 
-/** The viewer score's mark. Never a star or a heart: those are LezWatch.TV's own ratings. */
+/**
+ * The viewer score's mark. Never a star or a heart, which are LezWatch.TV's own ratings, nor a
+ * thumbs-up, which is the person's own Liked mark.
+ */
 export const PopcornIcon = () => (
     <svg {...props}>
         <path d="M6 10a2.5 2.5 0 0 1 2-4 3 3 0 0 1 4-2 3 3 0 0 1 4 2 2.5 2.5 0 0 1 2 4" />

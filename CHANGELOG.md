@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-29
+
+### Added
+
+- Add "Liked it" and "Not for me" to the show page (#209). Liked shows stay on the phone and never count towards public viewer scores. Not for me shows are left out of the show list and suggestions, the Hiding line counts them, and Settings lists them with an undo. Both go into backups.
+- Add title search on the phone, opened from Your Shows (#210). It matches show titles and term names on the device and says why the list leaves a result out.
+- Add a "Shows you've loved" setup step (#211, #212). It shows Shows We Love first with search above it, and the picks are saved as Liked marks on the phone. It can be opened again from Settings.
+- Add "More like this" to the show page (#213). It ranks shows on the device against the show and what you've liked, and the death trope counts for less.
+
+### Changed
+
+- Raise the phone's local database to version 2. Close and reopen the app once after updating.
+- Say in setup that liked shows and the Not for me list stay on the phone (#226).
+- Update dependencies (#225): laravel/framework 13.49.0, laravel/pao 1.1.7, nunomaduro/collision 8.10.0, league/commonmark 2.12.1, Vite 8.4.6, @vitejs/plugin-react 6.4.0, laravel-vite-plugin 3.2.2, @laravel/multiplex 0.4.6 and @types/react 19.3.4. CI uses the OSV-Scanner workflows 2.8.1.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added

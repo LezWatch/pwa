@@ -1,6 +1,6 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { openDB, unwrap, type IDBPDatabase } from 'idb';
-import { closeDb, DB_NAME, DB_VERSION, STORES, StoreWipedError, __resetForTests } from './db';
+import { closeDb, DB_NAME, DB_VERSION, getDb, STORES, StoreWipedError, __resetForTests } from './db';
 import { __resetKeySupportForTests, getIdentity, getOrCreateIdentity } from './identity';
 import { getSettings, saveSettings, defaultSettings } from './settings';
 import { setWatched, setRating, listWatched, listRatings, isWatched, getRating } from './shows';
@@ -65,6 +65,21 @@ test('with only this tab, the wipe deletes the database and leaves defaults', as
     expect(isDeletePending()).toBe(false);
     await expectEmpty();
     expect((await storageStatus()).isEmpty).toBe(true);
+});
+
+test('wipeEverything clears liked and hidden', async () => {
+    const db = await getDb();
+    await db.put('liked', { showId: 5, likedAt: 1 });
+    await db.put('hidden', { showId: 6, hiddenAt: 1 });
+    // A connection that never lets go, so the delete waits and the cleared stores can be read.
+    const raw: IDBPDatabase = await openDB(DB_NAME, DB_VERSION);
+
+    await within(wipeEverything(), 1000);
+
+    expect(await raw.count('liked')).toBe(0);
+    expect(await raw.count('hidden')).toBe(0);
+    raw.close();
+    await vi.waitFor(() => expect(isDeletePending()).toBe(false), { timeout: 2000 });
 });
 
 test('the wiping tab keeps working against a fresh database', async () => {

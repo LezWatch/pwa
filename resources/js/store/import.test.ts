@@ -1,11 +1,24 @@
 import { test, expect, vi, beforeEach, afterEach } from 'vitest';
-import { closeDb, __resetForTests } from './db';
+import { closeDb, getDb, __resetForTests } from './db';
 import * as identityModule from './identity';
 import { __resetKeySupportForTests, getIdentity, getOrCreateIdentity } from './identity';
-import { setWatched, setRating, listWatched, listRatings } from './shows';
+import {
+    setWatched,
+    setRating,
+    setLiked,
+    setHidden,
+    getRating,
+    isLiked,
+    listWatched,
+    listRatings,
+    listLiked,
+    listHidden,
+} from './shows';
 import { getSettings, saveSettings } from './settings';
 import { MIN_ITERATIONS, encryptBackup, type BackupPlaintext } from './backup-format';
+import { exportBackup } from './backup';
 import { importBackup } from './import';
+import { wipeEverything } from './wipe';
 
 const PASS = 'correct horse';
 
@@ -291,4 +304,91 @@ test('publicKeyRaw comes from the imported key, not the spelling of the file\'s 
 
     await importBackup(await fileOf(base(key)), PASS);
     expect((await getIdentity())?.publicKeyRaw).toBe(canonical);
+});
+
+test('round trip keeps liked and hidden', async () => {
+    await setLiked(31, true);
+    await setLiked(7, true);
+    await setHidden(40, true);
+    await setHidden(12, true);
+    const db = await getDb();
+    const likedBefore = await db.getAll('liked');
+    const hiddenBefore = await db.getAll('hidden');
+
+    const { blob } = await exportBackup(PASS);
+    await wipeEverything();
+    expect(await listLiked()).toEqual([]);
+    await importBackup(blob, PASS);
+
+    expect(await listLiked()).toEqual([7, 31]);
+    expect(await listHidden()).toEqual([12, 40]);
+    const restored = await getDb();
+    expect(await restored.getAll('liked')).toEqual(likedBefore);
+    expect(await restored.getAll('hidden')).toEqual(hiddenBefore);
+});
+
+test('a backup without liked or hidden imports with both empty', async () => {
+    await setLiked(5, true);
+    await setHidden(6, true);
+    await importBackup(await fileOf(base()), PASS);
+    expect(await listLiked()).toEqual([]);
+    expect(await listHidden()).toEqual([]);
+});
+
+const badMarks: Array<[string, (p: any) => void]> = [
+    ['a liked entry for a show not in watched', (p) => (p.liked = [{ showId: 99, likedAt: 1 }])],
+    [
+        'a show in both liked and hidden',
+        (p) => {
+            p.liked = [{ showId: 21, likedAt: 1 }];
+            p.hidden = [{ showId: 21, hiddenAt: 2 }];
+        },
+    ],
+    [
+        'a rated show in both liked and hidden',
+        (p) => {
+            p.liked = [{ showId: 20, likedAt: 1 }];
+            p.hidden = [{ showId: 20, hiddenAt: 2 }];
+        },
+    ],
+    ['a duplicate liked showId', (p) => (p.liked = [{ showId: 21, likedAt: 1 }, { showId: 21, likedAt: 2 }])],
+    ['a duplicate hidden showId', (p) => (p.hidden = [{ showId: 8, hiddenAt: 1 }, { showId: 8, hiddenAt: 2 }])],
+    ['a non-integer liked showId', (p) => (p.liked = [{ showId: 21.5, likedAt: 1 }])],
+    ['a non-integer hidden showId', (p) => (p.hidden = [{ showId: '8', hiddenAt: 1 }])],
+    ['a non-finite likedAt', (p) => (p.liked = [{ showId: 21, likedAt: null }])],
+    ['a non-finite hiddenAt', (p) => (p.hidden = [{ showId: 8, hiddenAt: 'now' }])],
+    ['a liked entry that is not an object', (p) => (p.liked = [21])],
+    ['liked that is not an array', (p) => (p.liked = {})],
+    ['hidden that is null', (p) => (p.hidden = null)],
+];
+
+for (const [name, mutate] of badMarks) {
+    test(`rejects ${name} as invalid-contents and changes nothing`, async () => {
+        await seedDevice();
+        await setLiked(5, true);
+        const plain: any = base();
+        mutate(plain);
+        await rejectsWith(importBackup(await fileOf(plain), PASS), 'invalid-contents');
+        await expectDeviceUntouched();
+        expect(await listHidden()).toEqual([]);
+    });
+}
+
+test('drops a liked entry for a rated show and imports the rest', async () => {
+    const plain: BackupPlaintext = {
+        ...base(),
+        watched: [
+            { showId: 7, watchedAt: 100 },
+            { showId: 8, watchedAt: 100 },
+        ],
+        ratings: [{ showId: 7, value: 5, ratedAt: 300 }],
+        liked: [
+            { showId: 7, likedAt: 400 },
+            { showId: 8, likedAt: 500 },
+        ],
+    };
+    await importBackup(await fileOf(plain), PASS);
+    expect(await isLiked(7)).toBe(false);
+    expect(await getRating(7)).toBe(5);
+    expect(await listLiked()).toEqual([8]);
 });

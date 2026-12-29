@@ -7,21 +7,26 @@ const at = (path: string) => origin + path;
 describe('route', () => {
     it('sends navigations to the home and setup pages to the shell', () => {
         expect(route(at('/'), 'GET', null, origin)).toBe('shell');
-        for (const step of ['1', '2', '3', '4', '5']) {
+        for (const step of ['1', '2', '3', '4', '5', '6']) {
             expect(route(at(`/setup/${step}`), 'GET', null, origin)).toBe('shell');
         }
         expect(route(at('/settings'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/help'), 'GET', null, origin)).toBe('shell');
+        expect(route(at('/settings/not-for-me'), 'GET', null, origin)).toBe('shell');
+        expect(route(at('/search'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/show/90001'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/show/1'), 'GET', null, origin)).toBe('shell');
     });
 
     it('leaves other pages to the network', () => {
-        expect(route(at('/setup/6'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/setup/7'), 'GET', null, origin)).toBe('network');
         expect(route(at('/setup/2/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/setup'), 'GET', null, origin)).toBe('network');
         expect(route(at('/settings/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/settingsx'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/settings/other'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/settings/not-for-me/'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/search/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/help/'), 'GET', null, origin)).toBe('network');
         expect(route(at('/helpx'), 'GET', null, origin)).toBe('network');
         expect(route(at('/show'), 'GET', null, origin)).toBe('network');

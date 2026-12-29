@@ -4,6 +4,7 @@ import type { SetupStep } from '../router';
 import { dismissInstall, installOffer } from '../setup/finish';
 import { Genres } from '../setup/Genres';
 import { Install } from '../setup/Install';
+import { Loved } from '../setup/Loved';
 import { Region } from '../setup/Region';
 import { Safety } from '../setup/Safety';
 import { Stars } from '../setup/Stars';
@@ -13,7 +14,8 @@ export function Setup({ step, settings }: { step: SetupStep; settings: Settings 
     if (step === 1) return <First setupComplete={settings.setupComplete} />;
     if (step === 2) return <Genres />;
     if (step === 3) return <Tropes />;
-    if (step === 4) return <Safety />;
+    if (step === 4) return <Loved setupComplete={settings.setupComplete} />;
+    if (step === 5) return <Safety />;
     return <Stars />;
 }
 

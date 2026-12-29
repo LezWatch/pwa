@@ -57,7 +57,7 @@ export function Stars() {
         };
     }, [report]);
 
-    const layout = { step: 5 as const, title: 'Only starred shows?' };
+    const layout = { step: 6 as const, title: 'Only starred shows?' };
     if (offline) {
         return (
             <SetupLayout {...layout} onContinue={() => {}} continueDisabled>

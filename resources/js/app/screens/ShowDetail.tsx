@@ -3,9 +3,13 @@ import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
 import {
     getIdentity,
     getRating,
+    isHidden,
+    isLiked,
     isWatched,
     noteFeature,
     RatingsApiError,
+    setHidden,
+    setLiked,
     setWatched,
     withdrawRating,
     type RatingValue,
@@ -18,18 +22,45 @@ import { faceOf } from '../rating/faces';
 import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
-import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, WatchedIcon } from '../results/icons';
+import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, ThumbsUpIcon, WatchedIcon } from '../results/icons';
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
-import { markLabel } from '../results/marks';
+import { markLabel, useMarks } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
-import { backToList } from '../router';
+import { backFromShow, navigate, SHOW_FROM_SEARCH, SHOW_FROM_SIMILAR } from '../router';
+import { MoreLikeThis } from '../similar/MoreLikeThis';
+import type { Availability, Catalogue, Show } from '../types';
 import { lezwatchUrl, ShowLink } from './showLink';
 
 type State =
     | { kind: 'loading' }
     | { kind: 'offline' }
     | { kind: 'missing' }
-    | { kind: 'found'; title: string; score: number | null; text: CardText; url: string | null };
+    | {
+          kind: 'found';
+          title: string;
+          score: number | null;
+          text: CardText;
+          url: string | null;
+          catalogue: Catalogue;
+          availability: Availability;
+      };
+
+/** Where More like this left this page, kept in its own history entry so Back can return to it. */
+interface SimilarPlace {
+    scrollY: number;
+    showId: number;
+}
+
+/** What this page's history entry says, read once on mount. */
+function readEntry(): { from: unknown; title: string | null; similar: SimilarPlace | null } {
+    const state = history.state as { from?: unknown; title?: unknown; similar?: Partial<SimilarPlace> } | null;
+    const similar = state?.similar;
+    return {
+        from: state?.from,
+        title: typeof state?.title === 'string' ? state.title : null,
+        similar: typeof similar?.scrollY === 'number' && typeof similar.showId === 'number' ? { scrollY: similar.scrollY, showId: similar.showId } : null,
+    };
+}
 
 /**
  * Un-marks a show as watched. A rated show's vote comes back off the server first, so the
@@ -44,18 +75,30 @@ async function unwatch(id: number, rated: boolean): Promise<void> {
     await setWatched(id, false);
 }
 
-/** C1: one show, its LWTV score, the viewer score, Mark as watched, and the way into C2. */
+/** C1: one show, its LWTV score, the viewer score, this device's marks, and the way into C2. */
 export function ShowDetail({ id, settings }: { id: number; settings: Settings }) {
     const report = useReport();
     const [state, setState] = useState<State>({ kind: 'loading' });
-    // null until the device has answered, so the button never shows the wrong state first.
+    // null until the device has answered, so a button never shows the wrong state first.
     const [watched, setWatchedState] = useState<boolean | null>(null);
+    const [liked, setLikedState] = useState<boolean | null>(null);
+    const [hidden, setHiddenState] = useState<boolean | null>(null);
     const [rating, setRatingState] = useState<RatingValue | null>(null);
+    // True once this show's own marks have answered, or failed: its buttons are drawn by then.
+    const [ownRead, setOwnRead] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [watchError, setWatchError] = useState<string | null>(null);
     const saving = useRef(false);
     const page = useRef<HTMLElement>(null);
     const rateButton = useRef<HTMLButtonElement>(null);
+    const similarHeading = useRef<HTMLHeadingElement>(null);
+    // Watched, rated and Not for me for every show, for More like this's filters. This page's own
+    // marks are read on their own above, so its buttons don't wait on the whole list.
+    const marks = useMarks();
+    // Read once: the page's own entry says where it was opened from, and where it was left.
+    const [entry] = useState(readEntry);
+    const restore = useRef(entry.similar);
+    const hideButton = useRef<HTMLButtonElement>(null);
 
     // A flag for the usage counts, if they're on: a show's page was opened, never which.
     useEffect(() => {
@@ -79,6 +122,8 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                     score: show.lwtv_score,
                     text: cardText({ show, services }, c.data, a.data, settings),
                     url: lezwatchUrl(show.url),
+                    catalogue: c.data,
+                    availability: a.data,
                 });
             },
             (e) => {
@@ -87,30 +132,34 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 else report(e);
             },
         );
-        Promise.all([isWatched(id), getRating(id)]).then(
-            ([w, r]) => {
+        Promise.all([isWatched(id), getRating(id), isLiked(id), isHidden(id)]).then(
+            ([w, r, l, h]) => {
                 if (!live) return;
                 setWatchedState(w);
                 setRatingState(r);
+                setLikedState(l);
+                setHiddenState(h);
+                setOwnRead(true);
             },
-            (e) => live && report(e),
+            (e) => {
+                if (!live) return;
+                report(e);
+                setOwnRead(true);
+            },
         );
         return () => {
             live = false;
         };
     }, [id, settings, report]);
 
-    const toggle = () => {
-        if (watched === null || saving.current) return;
-        const next = !watched;
+    // One save at a time, so a double click can't change anything twice. `then` shows what the
+    // store's rules did, without reading it back.
+    const save = (write: () => Promise<void>, then: () => void) => {
+        if (saving.current) return;
         saving.current = true;
         setWatchError(null);
-        (next ? setWatched(id, true) : unwatch(id, rating !== null))
-            .then(() => {
-                setWatchedState(next);
-                if (next) void noteFeature('watched');
-                else setRatingState(null);
-            })
+        write()
+            .then(then)
             .catch((e) => {
                 // Still watched and still rated: nothing changed on the server or the device.
                 if (e instanceof RatingsApiError) {
@@ -122,6 +171,49 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
             .finally(() => {
                 saving.current = false;
             });
+    };
+
+    const toggle = () => {
+        if (watched === null) return;
+        const next = !watched;
+        save(
+            () => (next ? setWatched(id, true) : unwatch(id, rating !== null)),
+            () => {
+                setWatchedState(next);
+                if (next) void noteFeature('watched');
+                else {
+                    setRatingState(null);
+                    setLikedState(false);
+                }
+            },
+        );
+    };
+
+    // Liked and Not for me stay on this device: neither is sent or counted.
+    const toggleLiked = () => {
+        if (liked === null) return;
+        const next = !liked;
+        save(
+            () => setLiked(id, next),
+            () => {
+                setLikedState(next);
+                if (!next) return;
+                setWatchedState(true);
+                setHiddenState(false);
+            },
+        );
+    };
+
+    const toggleHidden = () => {
+        if (hidden === null) return;
+        const next = !hidden;
+        save(
+            () => setHidden(id, next),
+            () => {
+                setHiddenState(next);
+                if (next) setLikedState(false);
+            },
+        );
     };
 
     const closeSheet = useCallback(() => setSheetOpen(false), []);
@@ -144,21 +236,56 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     }, [sheetOpen]);
 
     const back = (e: MouseEvent) => {
+        // A new tab or window is the browser's to open.
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        backToList();
+        backFromShow();
+    };
+    const backName =
+        entry.from === SHOW_FROM_SIMILAR.from && entry.title !== null
+            ? `Back to ${entry.title}`
+            : entry.from === SHOW_FROM_SEARCH.from
+              ? 'Back to search'
+              : 'Back to your shows';
+
+    // A suggested show opens at the top: `navigate` doesn't scroll, and the row was near the bottom.
+    // An entry with a saved place is being come back to, so it's restored below instead.
+    useLayoutEffect(() => {
+        if (entry.from === SHOW_FROM_SIMILAR.from && !entry.similar) window.scrollTo(0, 0);
+    }, [entry]);
+
+    // Back from a show opened here: before paint, once the section and this show's own buttons (which
+    // sit above it) can be drawn, return to the place and the row. If the row is gone (marked Not for me since), the heading, or the page with no section.
+    useLayoutEffect(() => {
+        const p = restore.current;
+        if (!p || state.kind !== 'found' || !marks || !ownRead) return;
+        restore.current = null;
+        const target =
+            page.current?.querySelector<HTMLElement>(`.lw-app-similar [data-show-id="${p.showId}"]`) ?? similarHeading.current ?? page.current;
+        target?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+        const { similar: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
+        history.replaceState(rest, '', location.pathname);
+    }, [state.kind, marks, ownRead]);
+
+    const openSimilar = (show: Show) => {
+        if (state.kind !== 'found') return;
+        const place: SimilarPlace = { scrollY: window.scrollY, showId: show.id };
+        history.replaceState({ ...(history.state ?? {}), similar: place }, '', location.pathname);
+        navigate({ name: 'show', id: show.id }, { state: { ...SHOW_FROM_SIMILAR, title: state.title } });
     };
     // From this screen's own state, so it follows Mark as watched and the rate sheet at once.
     const mark = markLabel(watched === true, rating !== null);
 
     const backLink = (className: string, children: ReactNode) => (
-        <a href="/" className={className} onClick={back} aria-label="Back to your shows">
+        <a href="/" className={className} onClick={back} aria-label={backName}>
             {children}
         </a>
     );
 
     return (
         <>
-            <main className="lw-app-show lw-app-has-nav" ref={page}>
+            <main className="lw-app-show lw-app-has-nav" ref={page} tabIndex={-1}>
                 <header className="lw-app-show__top">
                     {/* The offline and not-found states have their own, larger way back. */}
                     {state.kind === 'found' || state.kind === 'loading'
@@ -262,7 +389,63 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                                     ) : null}
                                 </>
                             ) : null}
+                            {/* Only once the device has answered, so neither flashes the wrong state. */}
+                            {liked !== null ? (
+                                <div className="lw-app-show__prefs">
+                                    {/* Once rated, the rating says whether the show is liked. */}
+                                    {rating === null ? (
+                                        <button
+                                            type="button"
+                                            className="lw-app-pref"
+                                            aria-pressed={liked}
+                                            onClick={toggleLiked}
+                                        >
+                                            {liked ? <CheckIcon /> : null}
+                                            <ThumbsUpIcon />
+                                            Liked it
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        type="button"
+                                        className="lw-app-pref"
+                                        ref={hideButton}
+                                        aria-pressed={hidden === true}
+                                        onClick={toggleHidden}
+                                    >
+                                        {hidden ? <CheckIcon /> : null}
+                                        Not for me
+                                    </button>
+                                </div>
+                            ) : null}
+                            {hidden ? (
+                                <div className="lw-app-show__hidden">
+                                    <p>You won't see this in suggestions or the show list.</p>
+                                    <button
+                                        type="button"
+                                        className="lw-btn lw-btn--outline"
+                                        onClick={() => {
+                                            // This button goes away with the line.
+                                            hideButton.current?.focus();
+                                            toggleHidden();
+                                        }}
+                                    >
+                                        Undo
+                                    </button>
+                                </div>
+                            ) : null}
                         </div>
+
+                        {marks ? (
+                            <MoreLikeThis
+                                showId={id}
+                                catalogue={state.catalogue}
+                                availability={state.availability}
+                                settings={settings}
+                                marks={marks}
+                                onOpen={openSimilar}
+                                headingRef={similarHeading}
+                            />
+                        ) : null}
 
                         {state.url ? <ShowLink href={state.url} /> : null}
                     </>
@@ -277,6 +460,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                     current={rating}
                     onSaved={(v) => {
                         setRatingState(v);
+                        setLikedState(false);
                         setSheetOpen(false);
                     }}
                     onUnwatch={() => {

@@ -1,34 +1,40 @@
 import { useEffect, useState } from 'react';
 import type { Settings } from '../store';
 
-/** Setup's steps: region, genres, tropes, safety, stars. */
-export type SetupStep = 1 | 2 | 3 | 4 | 5;
+/** Setup's steps: region, genres, tropes, loved, safety, stars. */
+export type SetupStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type Route =
     | { name: 'home' }
     | { name: 'settings' }
+    | { name: 'not-for-me' }
     | { name: 'help' }
+    | { name: 'search' }
     | { name: 'show'; id: number }
     | { name: 'setup'; step: SetupStep };
 
 export function parseRoute(pathname: string): Route | null {
     if (pathname === '/') return { name: 'home' };
     if (pathname === '/settings') return { name: 'settings' };
+    if (pathname === '/settings/not-for-me') return { name: 'not-for-me' };
     if (pathname === '/help') return { name: 'help' };
+    if (pathname === '/search') return { name: 'search' };
     // The same shape the server and the service worker accept: no leading zero, no sign.
     const show = /^\/show\/([1-9]\d*)$/.exec(pathname);
     if (show) {
         const id = Number(show[1]);
         return Number.isSafeInteger(id) ? { name: 'show', id } : null;
     }
-    const m = /^\/setup\/([1-5])$/.exec(pathname);
+    const m = /^\/setup\/([1-6])$/.exec(pathname);
     return m ? { name: 'setup', step: Number(m[1]) as SetupStep } : null;
 }
 
 export function routePath(route: Route): string {
     if (route.name === 'home') return '/';
     if (route.name === 'settings') return '/settings';
+    if (route.name === 'not-for-me') return '/settings/not-for-me';
     if (route.name === 'help') return '/help';
+    if (route.name === 'search') return '/search';
     if (route.name === 'show') return `/show/${route.id}`;
     return `/setup/${route.step}`;
 }
@@ -77,6 +83,33 @@ export const SHOW_FROM_LIST = { from: 'list' } as const;
  */
 export function backToList(): void {
     if ((history.state as { from?: unknown } | null)?.from === SHOW_FROM_LIST.from) history.back();
+    else navigate({ name: 'home' });
+}
+
+/** The state a show is opened with from Search, so its Back returns to the results. */
+export const SHOW_FROM_SEARCH = { from: 'search' } as const;
+
+/**
+ * The state a show is opened with from another show's More like this, with that show's title for
+ * the back link: `{ ...SHOW_FROM_SIMILAR, title }`. Back returns to that show's entry and place.
+ */
+export const SHOW_FROM_SIMILAR = { from: 'similar' } as const;
+
+/** The state Search is opened with from the list, so its Back returns to the list's place. */
+export const SEARCH_FROM_LIST = { from: 'list' } as const;
+
+const from = () => (history.state as { from?: unknown } | null)?.from;
+
+/** The show page's own Back: to the list, search results or show that opened it, else to a new list. */
+export function backFromShow(): void {
+    const f = from();
+    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from || f === SHOW_FROM_SIMILAR.from) history.back();
+    else navigate({ name: 'home' });
+}
+
+/** Leaves Search for the list. Opened from the list, it goes back to its entry and saved place. */
+export function leaveSearch(): void {
+    if (from() === SEARCH_FROM_LIST.from) history.back();
     else navigate({ name: 'home' });
 }
 

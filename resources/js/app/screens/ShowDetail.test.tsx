@@ -1,16 +1,23 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
 import {
     defaultSettings,
     getRating,
+    isHidden,
+    isLiked,
     isWatched,
+    listWatched,
+    noteFeature,
     RatingsApiError,
     saveSettings,
     sendRating,
     setUsageCounts,
+    setHidden,
+    setLiked,
     setRating,
     setWatched,
     withdrawRating,
@@ -23,8 +30,9 @@ import { __resetForTests, closeDb } from '../../store/db';
 import { __usageRecordForTests } from '../../store/usage';
 import { OfflineError } from '../data';
 import { faceOf } from '../rating/faces';
+import { LoveIcon, ThumbsUpIcon } from '../results/icons';
 import { ReportContext } from '../errors';
-import { SHOW_FROM_LIST } from '../router';
+import { SHOW_FROM_LIST, SHOW_FROM_SIMILAR } from '../router';
 import type { Catalogue } from '../types';
 import { ShowDetail } from './ShowDetail';
 
@@ -51,6 +59,10 @@ vi.mock('../../store', async (orig) => {
     return {
         ...store,
         setWatched: vi.fn(store.setWatched),
+        setLiked: vi.fn(store.setLiked),
+        isLiked: vi.fn(store.isLiked),
+        listWatched: vi.fn(store.listWatched),
+        noteFeature: vi.fn(store.noteFeature),
         getIdentity: vi.fn(async () => fakeIdentity),
         getOrCreateIdentity: vi.fn(async () => fakeIdentity),
         sendRating: vi.fn(async () => 'saved' as const),
@@ -392,6 +404,27 @@ it('Back goes back in history when the list opened the show', async () => {
     expect(back).toHaveBeenCalledOnce();
 });
 
+it('Back says Back to search and goes back when search opened the show', async () => {
+    history.replaceState({ from: 'search' }, '', '/show/90001');
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    expect(screen.queryByRole('link', { name: 'Back to your shows' })).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Back to search' }));
+    expect(back).toHaveBeenCalledOnce();
+});
+
+it('leaves a modified click on Back to the browser', async () => {
+    history.replaceState(SHOW_FROM_LIST, '', '/show/90001');
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, metaKey: true });
+    screen.getByRole('link', { name: 'Back to your shows' }).dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    expect(back).not.toHaveBeenCalled();
+});
+
 it('Back opens the list when the show was opened directly', async () => {
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
@@ -513,4 +546,285 @@ it('with usage counts off, notes nothing', async () => {
     await rateAndSave(4);
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(await __usageRecordForTests()).toBeUndefined();
+});
+
+const likedButton = () => screen.getByRole('button', { name: 'Liked it' });
+const notForMeButton = () => screen.getByRole('button', { name: 'Not for me' });
+const HIDDEN_LINE = "You won't see this in suggestions or the show list.";
+/** Waits until the device has answered and the button can be pressed. */
+const ready = () => vi.waitFor(() => expect(likedButton().hasAttribute('disabled')).toBe(false));
+const pressed = (button: () => HTMLElement, value: boolean) =>
+    vi.waitFor(() => expect(button().getAttribute('aria-pressed')).toBe(String(value)));
+
+it('Liked it is a toggle button with aria-pressed, shown while the show is unrated', async () => {
+    await setWatched(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    expect(likedButton().getAttribute('aria-pressed')).toBe('false');
+
+    await userEvent.click(likedButton());
+    await pressed(likedButton, true);
+    expect(await isLiked(90001)).toBe(true);
+
+    await userEvent.click(likedButton());
+    await pressed(likedButton, false);
+    expect(await isLiked(90001)).toBe(false);
+    expect(await isWatched(90001)).toBe(true);
+});
+
+it('Liked it shows a thumbs-up, never the heart that means a Show We Love', async () => {
+    await setWatched(90001, true);
+    await open();
+    await ready();
+    const own = (icon: ReactElement) =>
+        render(icon, { container: document.createElement('div') }).container.querySelector('svg')!.innerHTML;
+    const icon = likedButton().querySelector('svg:last-of-type')!;
+    expect(icon.innerHTML).toBe(own(<ThumbsUpIcon />));
+    expect(icon.innerHTML).not.toBe(own(<LoveIcon />));
+    expect(icon.getAttribute('aria-hidden')).toBe('true');
+});
+
+it('Liked it on an unwatched show marks it watched and liked, and does not call noteFeature', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    vi.mocked(noteFeature).mockClear();
+
+    await userEvent.click(likedButton());
+
+    await pressed(likedButton, true);
+    expect(watchButton().getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Rate this show' })).toBeTruthy();
+    expect(await isWatched(90001)).toBe(true);
+    expect(await isLiked(90001)).toBe(true);
+    expect(vi.mocked(noteFeature)).not.toHaveBeenCalled();
+});
+
+it('after rating, Liked it is gone', async () => {
+    await setLiked(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await pressed(likedButton, true);
+
+    await rateAndSave(4);
+
+    await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Liked it' })).toBeNull());
+    expect(await isLiked(90001)).toBe(false);
+
+    // Un-watching takes the rating back, and the button returns unpressed.
+    await userEvent.click(watchButton());
+    await pressed(likedButton, false);
+});
+
+it('Not for me toggles and shows its line with an Undo button', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    expect(notForMeButton().getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+
+    await userEvent.click(notForMeButton());
+    await pressed(notForMeButton, true);
+    expect(screen.getByText(HIDDEN_LINE)).toBeTruthy();
+    expect(await isHidden(90001)).toBe(true);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await pressed(notForMeButton, false);
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    expect(await isHidden(90001)).toBe(false);
+    // Undo goes away with the line, so focus moves to the toggle it belongs to.
+    expect(document.activeElement).toBe(notForMeButton());
+
+    // The button itself turns it back off too.
+    await userEvent.click(notForMeButton());
+    await pressed(notForMeButton, true);
+    await userEvent.click(notForMeButton());
+    await pressed(notForMeButton, false);
+    expect(await isHidden(90001)).toBe(false);
+});
+
+it('Not for me on a liked show clears Liked it', async () => {
+    await setLiked(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await pressed(likedButton, true);
+
+    await userEvent.click(notForMeButton());
+
+    await pressed(likedButton, false);
+    expect(await isLiked(90001)).toBe(false);
+    expect(watchButton().getAttribute('aria-pressed')).toBe('true');
+
+    // And Liked it clears Not for me.
+    await userEvent.click(likedButton());
+    await pressed(notForMeButton, false);
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+    expect(await isHidden(90001)).toBe(false);
+});
+
+it('two quick clicks on Liked it change the state once', async () => {
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await ready();
+    vi.mocked(setLiked).mockClear();
+
+    fireEvent.click(likedButton());
+    fireEvent.click(likedButton());
+
+    await pressed(likedButton, true);
+    expect(vi.mocked(setLiked)).toHaveBeenCalledOnce();
+    expect(await isLiked(90001)).toBe(true);
+});
+
+it('un-marking watched on a liked, unrated show drops Liked and makes no ratings request', async () => {
+    await setLiked(90001, true);
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await pressed(likedButton, true);
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    vi.mocked(withdrawRating).mockClear();
+
+    await userEvent.click(watchButton());
+
+    await pressed(likedButton, false);
+    expect(await isLiked(90001)).toBe(false);
+    expect(fetched.mock.calls.filter(([url]) => String(url).includes('/api/ratings'))).toEqual([]);
+    expect(vi.mocked(withdrawRating)).not.toHaveBeenCalled();
+});
+
+it('a hidden show opened at /show/:id renders its page with the Undo line', async () => {
+    await setHidden(90001, true);
+    await open();
+    expect(await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' })).toBeTruthy();
+    expect(await screen.findByText(HIDDEN_LINE)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
+    expect(notForMeButton().getAttribute('aria-pressed')).toBe('true');
+});
+
+it('neither button shows until the device answers', async () => {
+    await setHidden(90001, true);
+    // Hold the answer back, so the unanswered page can be looked at.
+    vi.mocked(isLiked).mockImplementationOnce(() => new Promise<boolean>(() => {}));
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    expect(screen.queryByRole('button', { name: 'Liked it' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Not for me' })).toBeNull();
+    expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+});
+
+it('opening an already-rated show never renders Liked it', async () => {
+    await setWatched(90001, true);
+    await setRating(90001, 4);
+    let answer!: (liked: boolean) => void;
+    vi.mocked(isLiked).mockImplementationOnce(() => new Promise<boolean>((resolve) => (answer = resolve)));
+    let seen = false;
+    const watcher = new MutationObserver(() => {
+        seen ||= screen.queryByRole('button', { name: 'Liked it' }) !== null;
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    await act(async () => answer(false));
+    await screen.findByRole('button', { name: 'Change your rating' });
+    watcher.disconnect();
+
+    expect(notForMeButton()).toBeTruthy();
+    expect(seen).toBe(false);
+});
+
+describe('More like this', () => {
+    const section = () => screen.findByRole('region', { name: 'More like this' });
+    const diamond = async () => within(await section()).getByRole('link', { name: /Diamond Girls/ });
+    let scrollTo: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+        scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    });
+
+    it('comes after the actions and before the LezWatch.TV link, picked shows first', async () => {
+        await open();
+        const region = await section();
+        expect(within(region).getAllByRole('link')[0].textContent).toContain('Diamond Girls');
+        const more = screen.getByRole('link', { name: 'Read more on LezWatch.TV (opens in your browser)' });
+        expect(region.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(likedButton().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('draws nothing until the device has been read', async () => {
+        vi.mocked(listWatched).mockImplementationOnce(() => new Promise(() => {}));
+        await open();
+        await screen.findByRole('heading', { name: 'The Lantern Years', level: 1 });
+        expect(screen.queryByRole('region', { name: 'More like this' })).toBeNull();
+    });
+
+    it('opening a suggestion saves this page\'s place and opens the show', async () => {
+        history.replaceState(SHOW_FROM_LIST, '', '/show/90001');
+        await open();
+        const link = await diamond();
+        const replace = vi.spyOn(history, 'replaceState');
+        fireEvent.click(link);
+        expect(replace).toHaveBeenCalledWith({ ...SHOW_FROM_LIST, similar: { scrollY: window.scrollY, showId: 90002 } }, '', '/show/90001');
+        expect(location.pathname).toBe('/show/90002');
+        expect(history.state).toEqual({ ...SHOW_FROM_SIMILAR, title: 'The Lantern Years' });
+    });
+
+    it('opens a suggested show at the top, with a back link named for the show it came from', async () => {
+        history.replaceState({ ...SHOW_FROM_SIMILAR, title: 'Diamond Girls' }, '', '/show/90001');
+        const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+        await open();
+        expect(scrollTo).toHaveBeenCalledWith(0, 0);
+        await userEvent.click(screen.getByRole('link', { name: 'Back to Diamond Girls' }));
+        expect(back).toHaveBeenCalled();
+    });
+
+    it('coming back restores the place and focuses the row it opened', async () => {
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        const link = await diamond();
+        await vi.waitFor(() => expect(document.activeElement).toBe(link));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+        expect(history.state).toEqual(SHOW_FROM_LIST);
+    });
+
+    it('coming back with that row gone restores the place and focuses the heading', async () => {
+        await setHidden(90002, true);
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        const region = await section();
+        await vi.waitFor(() => expect(document.activeElement).toBe(within(region).getByRole('heading', { name: 'More like this' })));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+    });
+
+    it("waits for the page's own buttons before restoring, so they can't push the row down after", async () => {
+        let answer!: (v: boolean) => void;
+        vi.mocked(isLiked).mockImplementationOnce(() => new Promise((r) => (answer = r)));
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        await open();
+        await diamond();
+        expect(scrollTo).not.toHaveBeenCalledWith(0, 640);
+        await act(async () => answer(false));
+        expect(scrollTo).toHaveBeenCalledWith(0, 640);
+        expect(document.activeElement).toBe(await diamond());
+    });
+
+    it('restores anyway when the page\'s own marks fail to read', async () => {
+        vi.mocked(isLiked).mockImplementationOnce(async () => {
+            throw new Error('read failed');
+        });
+        history.replaceState({ ...SHOW_FROM_LIST, similar: { scrollY: 640, showId: 90002 } }, '', '/show/90001');
+        const report = await open();
+        await diamond();
+        await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 640));
+        expect(report).toHaveBeenCalled();
+    });
+
+    it('the middle page of a chain restores its place rather than jumping to the top', async () => {
+        history.replaceState({ ...SHOW_FROM_SIMILAR, title: 'X', similar: { scrollY: 300, showId: 90002 } }, '', '/show/90001');
+        await open();
+        await diamond();
+        await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 300));
+        expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+    });
 });

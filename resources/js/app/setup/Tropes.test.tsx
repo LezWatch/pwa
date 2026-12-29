@@ -135,9 +135,9 @@ it('lists saved picks first: included, then excluded, then the rest', async () =
     ]);
 });
 
-it('is step 3 of 5', async () => {
+it('is step 3 of 6', async () => {
     render(<Tropes />);
     await screen.findByRole('radiogroup', { name: 'Law enforcement' });
-    expect(screen.getByText('Step 3 of 5')).toBeTruthy();
+    expect(screen.getByText('Step 3 of 6')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Choose your tropes' })).toBeTruthy();
 });

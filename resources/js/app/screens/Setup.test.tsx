@@ -9,6 +9,7 @@ import { Setup } from './Setup';
 vi.mock('../setup/Region', () => ({ Region: () => <p>Region</p> }));
 vi.mock('../setup/Genres', () => ({ Genres: () => <p>Genres</p> }));
 vi.mock('../setup/Tropes', () => ({ Tropes: () => <p>Tropes</p> }));
+vi.mock('../setup/Loved', () => ({ Loved: () => <p>Loved</p> }));
 vi.mock('../setup/Safety', () => ({ Safety: () => <p>Safety</p> }));
 vi.mock('../setup/Stars', () => ({ Stars: () => <p>Stars</p> }));
 
@@ -33,8 +34,9 @@ afterEach(() => {
 it.each<[SetupStep, string]>([
     [2, 'Genres'],
     [3, 'Tropes'],
-    [4, 'Safety'],
-    [5, 'Stars'],
+    [4, 'Loved'],
+    [5, 'Safety'],
+    [6, 'Stars'],
 ])('step %i is %s', (step, screenName) => {
     render(<Setup step={step} settings={fresh} />);
     expect(screen.getByText(screenName)).toBeTruthy();

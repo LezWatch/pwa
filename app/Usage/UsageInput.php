@@ -15,7 +15,7 @@ use JsonException;
 final class UsageInput
 {
     /** Feature flags a weekly ping may carry: a feature was used, never what was chosen. */
-    public const FEATURES = ['filters', 'show', 'watched', 'rated', 'backup', 'help'];
+    public const FEATURES = ['filters', 'show', 'watched', 'rated', 'backup', 'help', 'search'];
 
     /** The kinds an error is sorted into on the phone. */
     public const KINDS = ['catalogue', 'store', 'rating', 'worker', 'other'];

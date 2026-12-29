@@ -134,7 +134,7 @@ export function DeleteDialog({ onClose }: { onClose(): void }) {
                     Delete everything?
                 </h2>
                 <p id="delete-body">
-                    This removes your filters, watched list and ratings from this device, and deletes your ratings
+                    This removes your filters, watched list, ratings, and Liked and Not for me marks from this device, and deletes your ratings
                     from our server. This cannot be undone.
                 </p>
                 <div role="status" className="lw-app-small">

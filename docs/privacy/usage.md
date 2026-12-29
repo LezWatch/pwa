@@ -22,9 +22,9 @@ The first time the app opens in a new week (Monday to Sunday, UTC), once it is o
 |---|---|
 | `version` | The app's version |
 | `installed` | Whether the app is running from the Home Screen |
-| `features` | Which of these were used in the week before: `filters` (changed a filter or the sort), `show` (opened a show's page), `watched` (marked a show watched), `rated` (rated a show), `backup` (exported a backup), `help` (opened Help) |
+| `features` | Which of these were used in the week before: `filters` (changed a filter or the sort), `show` (opened a show's page), `watched` (marked a show watched), `rated` (rated a show), `backup` (exported a backup), `help` (opened Help), `search` (searched for a show) |
 
-A feature flag says a feature was used, never what was chosen: no filter values, services, shows, stars or terms. The phone sends flags only if its last ping was in the week just before. Otherwise it drops them. So the flags counted for a week come from phones counted that week, give or take a phone whose clock is a day or more out: the phone uses its own clock to decide when its week starts, and the server uses its own to decide which week to count.
+A feature flag says a feature was used, never what was chosen: no filter values, services, shows, stars, terms or searches. The phone sends flags only if its last ping was in the week just before. Otherwise it drops them. So the flags counted for a week come from phones counted that week, give or take a phone whose clock is a day or more out: the phone uses its own clock to decide when its week starts, and the server uses its own to decide which week to count.
 
 #### At most once a day: `POST /api/usage/errors`
 

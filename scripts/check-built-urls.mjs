@@ -28,6 +28,9 @@ const ALLOWED_EXACT = [
     // The credit links under setup step 1's service grid. Links a person may follow, not requests.
     'https://www.themoviedb.org/',
     'https://www.justwatch.com/',
+    // The same TMDB credit with its language added. The minifier writes the base URL into the
+    // template string, so the match stops at the `${` where the language is filled in.
+    'https://www.themoviedb.org/?language=',
     // The Help screen's links: the LezWatch.TV feedback form and privacy notes.
     // Links a person may follow, not requests.
     'https://lezwatchtv.com/web-apps/',
@@ -58,7 +61,7 @@ if (!existsSync('public/build')) {
 
 for (const file of walk('public/build', (p) => /\.(js|css)$/.test(p))) {
     const text = readFileSync(file, 'utf8');
-    for (const [url] of text.matchAll(/https?:\/\/[^\s"'`)\\<>]+/g)) {
+    for (const [url] of text.matchAll(/https?:\/\/[^\s"'`)\\<>$]+/g)) {
         if (!ALLOWED_EXACT.includes(url) && !ALLOWED_PREFIXES.some((allowed) => url.startsWith(allowed))) {
             problems.push(`${file}: unexpected URL ${url}`);
         }

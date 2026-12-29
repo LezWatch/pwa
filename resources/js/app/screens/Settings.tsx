@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import logo from '../../../../docs/design/system/assets/Logos/lwtv-toaster.svg';
-import { getUsageCounts, setUsageCounts, type Settings as SavedSettings } from '../../store';
+import { getUsageCounts, listHidden, setUsageCounts, type Settings as SavedSettings } from '../../store';
 import { loadAvailability } from '../data';
 import { Alert, Button } from '../design';
 import { useReport } from '../errors';
 import { BottomNav } from '../results/BottomNav';
 import { headerLine } from '../results/labels';
-import { ChevronIcon, DownloadIcon, GlobeIcon, TrashIcon, UploadIcon } from '../results/icons';
+import { ChevronIcon, DownloadIcon, GlobeIcon, ThumbsUpIcon, TrashIcon, UploadIcon, XIcon } from '../results/icons';
+import { readMarks } from '../results/marks';
 import { navigate } from '../router';
 import { DeleteDialog } from '../settings/DeleteDialog';
 import { ExportSheet } from '../settings/ExportSheet';
@@ -25,6 +26,10 @@ export function Settings({ settings }: { settings: SavedSettings }) {
     // "Send anonymous usage counts": null until the phone has answered, so it never shows the wrong state.
     const [usage, setUsage] = useState<boolean | null>(null);
     const report = useReport();
+    // How many shows are marked Not for me: null until the phone has answered.
+    const [hidden, setHiddenCount] = useState<number | null>(null);
+    // How many shows are liked (a Liked mark, or rated Like or Love): null until the phone has answered.
+    const [liked, setLikedCount] = useState<number | null>(null);
     // Focus goes back to whatever opened a sheet or the dialog.
     const opener = useRef<HTMLElement | null>(null);
 
@@ -44,6 +49,28 @@ export function Settings({ settings }: { settings: SavedSettings }) {
         let live = true;
         getUsageCounts().then(
             (on) => live && setUsage(on),
+            (e) => live && report(e),
+        );
+        return () => {
+            live = false;
+        };
+    }, [report]);
+
+    useEffect(() => {
+        let live = true;
+        readMarks().then(
+            (m) => live && setLikedCount(m.liked.size),
+            (e) => live && report(e),
+        );
+        return () => {
+            live = false;
+        };
+    }, [report]);
+
+    useEffect(() => {
+        let live = true;
+        listHidden().then(
+            (ids) => live && setHiddenCount(ids.length),
             (e) => live && report(e),
         );
         return () => {
@@ -92,6 +119,46 @@ export function Settings({ settings }: { settings: SavedSettings }) {
                 <span className="lw-app-settings__text">
                     <span className="lw-app-settings__name">Region and services</span>
                     {line ? <span className="lw-app-settings__sub">{line}</span> : null}
+                </span>
+                <ChevronIcon />
+            </a>
+
+            <a
+                href="/setup/4"
+                className="lw-app-settings__row"
+                onClick={(e) => {
+                    e.preventDefault();
+                    navigate({ name: 'setup', step: 4 }, { state: { from: 'settings' } });
+                }}
+            >
+                <span className="lw-app-settings__icon">
+                    <ThumbsUpIcon />
+                </span>
+                <span className="lw-app-settings__text">
+                    <span className="lw-app-settings__name">Shows you've loved</span>
+                    {liked !== null ? (
+                        <span className="lw-app-settings__sub">{liked === 0 ? 'None yet' : `${liked} liked`}</span>
+                    ) : null}
+                </span>
+                <ChevronIcon />
+            </a>
+
+            <a
+                href="/settings/not-for-me"
+                className="lw-app-settings__row"
+                onClick={(e) => {
+                    e.preventDefault();
+                    navigate({ name: 'not-for-me' });
+                }}
+            >
+                <span className="lw-app-settings__icon">
+                    <XIcon />
+                </span>
+                <span className="lw-app-settings__text">
+                    <span className="lw-app-settings__name">
+                        {hidden === null ? 'Not for me' : `Not for me (${hidden})`}
+                    </span>
+                    {hidden === 0 ? <span className="lw-app-settings__sub">None yet</span> : null}
                 </span>
                 <ChevronIcon />
             </a>

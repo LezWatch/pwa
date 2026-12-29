@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings, type SortOrder } from '../../store';
 import type { Availability, Catalogue, OfferType, Show } from '../types';
-import { compareShows, filterShows, hasAddedDates, listOrder, orderServices, passesFilters, regionKnown, showServices } from './filter';
+import { compareShows, filterShows, hasAddedDates, hiddenCount, listOrder, orderServices, passesFilters, regionKnown, showServices } from './filter';
 import { NO_MARKS, type Marks } from './marks';
 
 let nextId = 1;
@@ -207,6 +207,7 @@ describe('watched and rated', () => {
     const c = catalogue([]);
     // Show 1 is watched, 2 is rated Meh, 3 rated Like, 4 watched and rated Hate, 5 untouched.
     const marks: Marks = {
+        ...NO_MARKS,
         watched: new Set([1, 4]),
         rated: new Set([2, 3, 4]),
         lowRated: new Set([2, 4]),
@@ -579,5 +580,36 @@ describe('only shows I have rated (#192)', () => {
         const shows = [show({ id: 1 }), show({ id: 2 })];
         const r = filterShows(catalogue(shows), avail(onNetflix(1)), settings(), rated([[2, 5, 1]]));
         expect(r.map((x) => x.show.id)).toEqual([1]);
+    });
+});
+
+describe('Not for me', () => {
+    const hide = (...ids: number[]): Marks => ({ ...NO_MARKS, hidden: new Set(ids) });
+    const two = () => [show({ id: 1 }), show({ id: 2 })];
+    const both = () => avail({ ...onNetflix(1), ...onNetflix(2) });
+
+    it('filterShows leaves out hidden shows', () => {
+        expect(filterShows(catalogue(two()), both(), settings(), hide(1)).map((r) => r.show.id)).toEqual([2]);
+    });
+
+    it('ratedShows keeps a hidden rated show', () => {
+        const marks: Marks = { ...hide(1), ratings: new Map([[1, { value: 5, ratedAt: 1 }]]) };
+        expect(filterShows(catalogue(two()), both(), settings({ ratedOnly: true }), marks).map((r) => r.show.id)).toEqual([1]);
+    });
+
+    it('hiddenCount counts only hidden shows that would otherwise pass', () => {
+        // 1 passes; 2 is off the person's services; 3 has an excluded trope; 4 isn't hidden.
+        const shows = [show({ id: 1 }), show({ id: 2 }), show({ id: 3, tropes: [101] }), show({ id: 4 })];
+        const a = avail({ ...onNetflix(1), 2: { US: { flatrate: [15] } }, ...onNetflix(3), ...onNetflix(4) });
+        const s = settings({ tropes: { 101: 'exclude' } });
+        expect(hiddenCount(catalogue(shows), a, s, hide(1, 2, 3))).toBe(1);
+    });
+
+    it('hiddenCount is 0 with no region', () => {
+        expect(hiddenCount(catalogue(two()), both(), settings({ region: null }), hide(1, 2))).toBe(0);
+    });
+
+    it('hiddenCount is 0 when ratedOnly', () => {
+        expect(hiddenCount(catalogue(two()), both(), settings({ ratedOnly: true }), hide(1, 2))).toBe(0);
     });
 });

@@ -14,6 +14,7 @@
         'rated' => 'Rated',
         'backup' => 'Exported a backup',
         'help' => 'Help',
+        'search' => 'Searched',
     ];
 @endphp
 

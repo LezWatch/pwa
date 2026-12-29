@@ -987,6 +987,12 @@ h2 {
     border-top: 1px solid var(--surface-border);
     animation: lw-app-hiding-open 0.15s ease-out;
 }
+.lw-app-hiding__link {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font: var(--text-small);
+}
 @keyframes lw-app-hiding-open {
     from {
         opacity: 0;
@@ -1041,6 +1047,11 @@ h2 {
     background: var(--surface);
     color: var(--pink-deep);
 }
+/* Every row's icon at the same size, the 16px thumbs-up included. */
+.lw-app-settings__icon svg {
+    width: 24px;
+    height: 24px;
+}
 .lw-app-settings__text {
     display: flex;
     flex: 1;
@@ -1050,9 +1061,23 @@ h2 {
 .lw-app-settings__name {
     font-weight: 600;
 }
+.lw-app-settings__show {
+    justify-content: center;
+    min-height: 2.75rem;
+}
 .lw-app-settings__sub {
     color: var(--ink-muted);
     overflow-wrap: anywhere;
+}
+.lw-app-settings__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.lw-app-settings__list .lw-btn {
+    flex: none;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
 }
 .lw-app-settings__card {
     margin: 1rem 0;
@@ -1135,7 +1160,8 @@ h2 {
 }
 .lw-app-show__back:focus-visible,
 .lw-app-show__wide:focus-visible,
-.lw-app-watch:focus-visible {
+.lw-app-watch:focus-visible,
+.lw-app-pref:focus-visible {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
 }
@@ -1295,6 +1321,87 @@ h2 {
 .lw-app-rate:focus-visible {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
+}
+/* Liked it and Not for me: side by side, one full width when Liked it is gone. */
+.lw-app-show__prefs {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+.lw-app-pref {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.5rem;
+    border: 2px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lw-app-pref svg {
+    flex: none;
+}
+.lw-app-pref[aria-pressed='true'] {
+    border-color: var(--pink);
+    background: var(--pink-light);
+    color: #333333;
+}
+.lw-app-pref:disabled {
+    cursor: wait;
+}
+/* Shows you've loved (setup step 4): the thumbs-up beside each row, and the footer's two lines. */
+.lw-app-loved__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 2px solid var(--surface-border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+}
+.lw-app-loved__toggle[aria-pressed='true'] {
+    border-color: var(--pink);
+    background: var(--pink-light);
+    color: #333333;
+}
+.lw-app-loved__toggle:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-loved__rated {
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+}
+.lw-app-loved__count,
+.lw-app-loved__hint {
+    display: block;
+}
+.lw-app-loved__count {
+    font-weight: 600;
+}
+.lw-app-show__hidden {
+    margin-top: 0.75rem;
+    text-align: center;
+}
+.lw-app-show__hidden p {
+    margin: 0 0 0.5rem;
+    color: var(--ink-muted);
+}
+.lw-app-show__hidden button {
+    min-height: 2.75rem;
 }
 .lw-app-show__hint {
     margin: 0.75rem 0 0;
@@ -1484,4 +1591,113 @@ h2 {
 .lw-app-viewer__vibe svg {
     width: 1.5em;
     height: 1.5em;
+}
+
+/* Search: TitleSearch and its screen */
+.lw-app-search__input {
+    /* 16px or more, so iOS doesn't zoom in on focus. */
+    font-size: max(1rem, 16px);
+    width: 100%;
+    min-height: 2.75rem;
+}
+.lw-app-search__status,
+.lw-app-search__note {
+    margin: 0.75rem 0;
+    color: var(--ink-muted);
+    font: var(--text-small);
+}
+/* The one way forward from the note: a full-size target, though it reads as a link in the sentence. */
+.lw-app-search__country {
+    /* Inline padding grows the tap area to 44px without spreading the sentence's lines apart. */
+    display: inline;
+    /* Above the lines next to it, so its padding takes the tap rather than their text. */
+    position: relative;
+    z-index: 1;
+    padding: 0.8rem 0.25rem;
+    margin: 0 -0.25rem;
+    font-weight: 600;
+}
+.lw-app-search__country:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-search__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.lw-app-search__row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--surface-border);
+}
+.lw-app-search__link {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.25rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.lw-app-search__link:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-search__title {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.lw-app-search__title .lw-app-titlewatched {
+    margin-left: 0.35em;
+    vertical-align: -0.1em;
+}
+.lw-app-search__line {
+    color: var(--ink-muted);
+    font: var(--text-small);
+    overflow-wrap: anywhere;
+}
+.lw-app-search__reason {
+    color: var(--plum-deep);
+    font-weight: 600;
+}
+.lw-app-search__action {
+    flex: none;
+}
+/* A row that isn't a link (onboarding): a tap still toggles, through the row's own click. */
+.lw-app-search__text {
+    cursor: pointer;
+}
+.lw-app-search__heading {
+    margin: 1rem 0 0.25rem;
+    font-size: 1.125rem;
+}
+/* The show page's More like this: the search rows, under a heading of their own. */
+.lw-app-similar {
+    margin-top: 1.5rem;
+}
+.lw-app-similar__heading {
+    margin: 0 0 0.25rem;
+    font-size: 1.125rem;
+}
+.lw-app-similar__heading:focus {
+    outline: none;
+}
+.lw-app-home__search {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-left: auto;
+    flex: none;
+    border-radius: var(--radius-sm);
+    color: var(--ink);
+}
+.lw-app-home__search:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
 }

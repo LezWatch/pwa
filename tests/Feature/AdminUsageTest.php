@@ -70,6 +70,8 @@ class AdminUsageTest extends TestCase
         $this->assertSame('20%', $this->cell($html, 'data-week="2026-11-30"', 'data-feature="rated"'));
         $this->assertSame('100%', $this->cell($html, 'data-week="2026-11-30"', 'data-feature="filters"'));
         $this->assertSame('0%', $this->cell($html, 'data-week="2026-11-30"', 'data-feature="help"'));
+        $this->assertSame('0%', $this->cell($html, 'data-week="2026-11-30"', 'data-feature="search"'));
+        $this->assertStringContainsString('Searched', $html);
         $this->assertMatchesRegularExpression('#<code>0\.5\.0</code> 30</span>,\s*<span[^>]*><code>0\.4\.2</code> 10#', $html);
 
         $this->assertSame('5', $this->cell($html, 'data-week="2026-12-07"', 'data-active'));

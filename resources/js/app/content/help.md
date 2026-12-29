@@ -27,7 +27,7 @@ The LezWatch.TV team (led by Mika Epstein). The app's code is public, in the [Le
 
 ## Data retention
 
-Your region, services, filters, watched list and ratings are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show, or turn on usage counts.
+Your region, services, filters, watched list, ratings, and Liked and Not for me marks are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show, or turn on usage counts.
 
 When you rate, your device sends the rating with an anonymous key it made. The server keeps that key, when it was added, and one current rating per show. It doesn't store your IP address, name, email or device ID, or your past ratings.
 

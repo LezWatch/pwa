@@ -40,6 +40,8 @@ When someone un-marks a rated show as watched, the phone takes its vote back. Th
 
 No IP address, user agent, name, email, account, device ID or enrolment address. No history of past votes, and no date of the last vote.
 
+Liked and Not for me are kept only on your phone and in your encrypted backup. They are never sent to us and are not counted anywhere.
+
 ### Your backup file
 
 A backup you export from Settings holds your rating key, private half included, so a restored phone keeps voting as the same key instead of starting over. The file is encrypted with the passphrase you choose. Anyone who has both the file and the passphrase could rate as you, or delete your ratings. The export screen says so. Keep the file somewhere private.

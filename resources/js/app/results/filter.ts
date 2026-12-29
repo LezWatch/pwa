@@ -70,9 +70,11 @@ function passesTerms(has: number[], chosen: Record<number, 'include' | 'exclude'
 
 /**
  * Every filter except streaming. Tropes and genres are checked apart, and a show must pass both.
- * Watched and rated come from this device's own lists, so these filters never leave the phone.
+ * Watched, rated and Not for me come from this device's own lists, so these filters never leave the phone.
  */
 export function passesFilters(show: Show, s: Settings, c: Catalogue, marks: Marks = NO_MARKS): boolean {
+    // Not a switch: Not for me always hides.
+    if (marks.hidden.has(show.id)) return false;
     if (!passesTerms(show.tropes, s.tropes, c.terms.tropes)) return false;
     if (!passesTerms(show.genres, s.genres, c.terms.genres)) return false;
 
@@ -163,7 +165,7 @@ export function ratedShows(c: Catalogue, a: Availability, s: Settings, marks: Ma
     return results.sort((x, y) => at(y) - at(x) || byName.compare(x.show.title, y.show.title) || x.show.id - y.show.id);
 }
 
-/** `marks` is this device's watched and rated lists. Without them, nothing is hidden for them. */
+/** `marks` is this device's own lists. Without them, nothing is hidden for them. */
 export function filterShows(c: Catalogue, a: Availability, s: Settings, marks: Marks = NO_MARKS): Result[] {
     if (s.ratedOnly) return ratedShows(c, a, s, marks);
     const results: Result[] = [];
@@ -173,4 +175,16 @@ export function filterShows(c: Catalogue, a: Availability, s: Settings, marks: M
     }
     const sort = listOrder(s.sort, c);
     return results.sort((x, y) => compareShows(x.show, y.show, sort));
+}
+
+/**
+ * How many shows the list leaves out only because they're marked Not for me. 0 with
+ * "Only shows I've rated" on, which lists them.
+ */
+export function hiddenCount(c: Catalogue, a: Availability, s: Settings, marks: Marks): number {
+    if (s.ratedOnly) return 0;
+    const unhidden: Marks = { ...marks, hidden: new Set() };
+    return c.shows.filter(
+        (show) => marks.hidden.has(show.id) && showServices(show, a, s).length > 0 && passesFilters(show, s, c, unhidden),
+    ).length;
 }

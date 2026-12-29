@@ -7,7 +7,7 @@ import { version as APP_VERSION } from '../../../package.json';
 import { readDb, writeTx } from './db';
 
 /** Feature flags: a feature was used in a week, never what was chosen. */
-export const FEATURES = ['filters', 'show', 'watched', 'rated', 'backup', 'help'] as const;
+export const FEATURES = ['filters', 'show', 'watched', 'rated', 'backup', 'help', 'search'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 /** The kinds an error is sorted into. Only the kind leaves the phone. */

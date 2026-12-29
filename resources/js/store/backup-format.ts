@@ -26,6 +26,9 @@ export interface BackupPlaintext {
     settings: Settings;
     watched: Array<{ showId: number; watchedAt: number }>;
     ratings: Rating[];
+    /** Absent in backups made before the marks existed. */
+    liked?: Array<{ showId: number; likedAt: number }>;
+    hidden?: Array<{ showId: number; hiddenAt: number }>;
     identity: {
         alg: 'Ed25519';
         privateJwk: JsonWebKey;

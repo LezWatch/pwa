@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { saveSettings, setUsageCounts, StoreWipedError } from '../store';
+import { saveSettings, setHidden, setUsageCounts, StoreWipedError } from '../store';
 import { CatalogueError } from './data';
 import { __resetForTests, closeDb } from '../store/db';
 import { App } from './App';
@@ -136,6 +136,20 @@ it('sends /show/:id to setup step 1 until setup is complete', async () => {
     expect(location.pathname).toBe('/setup/1');
 });
 
+it('a show brought back with Undo on Not for me is listed on Shows', async () => {
+    await saveSettings({ setupComplete: true, region: 'US', services: 'all' });
+    await setHidden(90001, true);
+    render(<App />);
+    await screen.findByText(/^\d+ shows?$/);
+    expect(screen.queryByRole('link', { name: /^The Lantern Years/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: /^Hiding:/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'See shows marked Not for me' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo Not for me for The Lantern Years' }));
+    await screen.findByText('None yet');
+    await userEvent.click(screen.getByRole('link', { name: 'Shows' }));
+    expect(await screen.findByRole('link', { name: /^The Lantern Years/ })).toBeTruthy();
+});
+
 it('tapping a card opens the show, and Back returns to the list', async () => {
     await saveSettings({ setupComplete: true, region: 'US', services: 'all' });
     render(<App />);
@@ -192,11 +206,11 @@ it('does not redirect on stale settings after a save then navigate (step 1 to 2)
     replace.mockRestore();
 });
 
-it('does not redirect on stale settings after finishing setup (step 5 to home)', async () => {
+it('does not redirect on stale settings after finishing setup (step 6 to home)', async () => {
     await saveSettings({ region: 'US' });
-    history.replaceState(null, '', '/setup/5');
+    history.replaceState(null, '', '/setup/6');
     render(<App />);
-    await screen.findByText('step 5');
+    await screen.findByText('step 6');
     const replace = vi.spyOn(history, 'replaceState');
     failure.renders.length = 0;
     await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
@@ -208,7 +222,7 @@ it('does not redirect on stale settings after finishing setup (step 5 to home)',
     replace.mockRestore();
 });
 
-it.each(['/setup/2', '/setup/3', '/setup/5'])('a cold %s with no region shows step 1, then Continue reaches step 2', async (path) => {
+it.each(['/setup/2', '/setup/3', '/setup/4', '/setup/6'])('a cold %s with no region shows step 1, then Continue reaches step 2', async (path) => {
     history.replaceState(null, '', path);
     render(<App />);
     await screen.findByText('step 1');

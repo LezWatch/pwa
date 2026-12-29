@@ -1,5 +1,12 @@
 import { BackupError, encryptBackup, type BackupPlaintext } from './backup-format';
-import { readDb, type IdentityRecord, type RatingRecord, type WatchedRecord } from './db';
+import {
+    readDb,
+    type HiddenRecord,
+    type IdentityRecord,
+    type LikedRecord,
+    type RatingRecord,
+    type WatchedRecord,
+} from './db';
 import { withDefaults, type Settings } from './settings';
 
 const MIN_PASSPHRASE_CHARACTERS = 8;
@@ -17,23 +24,27 @@ export async function exportBackup(passphrase: string): Promise<{ blob: Blob; fi
     // One readonly transaction, so a write from another tab can't land between
     // the reads and leave, say, a rating for a show the file says is unwatched.
     const snapshot = await readDb(
-        () => ({ settings: undefined, watched: [], ratings: [], identity: undefined }),
+        () => ({ settings: undefined, watched: [], ratings: [], liked: [], hidden: [], identity: undefined }),
         async (db): Promise<{
             settings: Settings | undefined;
             watched: WatchedRecord[];
             ratings: RatingRecord[];
+            liked: LikedRecord[];
+            hidden: HiddenRecord[];
             identity: IdentityRecord | undefined;
         }> => {
-            const tx = db.transaction(['settings', 'watched', 'ratings', 'identity'], 'readonly');
-            const [settings, watched, ratings, identity] = await Promise.all([
+            const tx = db.transaction(['settings', 'watched', 'ratings', 'liked', 'hidden', 'identity'], 'readonly');
+            const [settings, watched, ratings, liked, hidden, identity] = await Promise.all([
                 tx.objectStore('settings').get('current'),
                 tx.objectStore('watched').getAll(),
                 tx.objectStore('ratings').getAll(),
+                tx.objectStore('liked').getAll(),
+                tx.objectStore('hidden').getAll(),
                 tx.objectStore('identity').get('primary'),
                 tx.done,
             ]);
             // `current` is always the Settings; the usage counts' record sits under another key.
-            return { settings: settings as Settings | undefined, watched, ratings, identity };
+            return { settings: settings as Settings | undefined, watched, ratings, liked, hidden, identity };
         },
     );
 
@@ -45,6 +56,8 @@ export async function exportBackup(passphrase: string): Promise<{ blob: Blob; fi
         settings: withDefaults(snapshot.settings),
         watched: snapshot.watched.sort((a, b) => a.showId - b.showId),
         ratings: snapshot.ratings.sort((a, b) => a.showId - b.showId),
+        liked: snapshot.liked.sort((a, b) => a.showId - b.showId),
+        hidden: snapshot.hidden.sort((a, b) => a.showId - b.showId),
         identity: identity && {
             alg: 'Ed25519',
             privateJwk: await crypto.subtle.exportKey('jwk', identity.privateKey),

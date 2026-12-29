@@ -30,7 +30,7 @@ beforeEach(() => {
     closeDb();
     __resetForTests();
     cat.value = structuredClone(catalogueFixture);
-    history.replaceState(null, '', '/setup/5');
+    history.replaceState(null, '', '/setup/6');
 });
 afterEach(cleanup);
 
@@ -114,8 +114,8 @@ it('never mentions hearts', async () => {
     expect(container.textContent).not.toMatch(/[♥❤♡]/);
 });
 
-it('is step 5 of 5', async () => {
+it('is step 6 of 6', async () => {
     render(<Stars />);
     await starred();
-    expect(screen.getByText('Step 5 of 5')).toBeTruthy();
+    expect(screen.getByText('Step 6 of 6')).toBeTruthy();
 });

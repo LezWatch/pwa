@@ -14,12 +14,23 @@ Open it in a browser with the viewport set to 390x844 (device mode in Chrome Dev
 
 ## Setup step 2: Genres
 
-Setup has five steps since 0.4.0. Genres is step 2, before Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
+Setup has six steps since 1.1.0. Genres is step 2, before Tropes, and Shows you've loved is step 4, after Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
 
-- [ ] It reads "Step 2 of 5" and "Choose your genres", with the Include and Exclude intro.
+- [ ] It reads "Step 2 of 6" and "Choose your genres", with the Include and Exclude intro.
 - [ ] Each genre row has the Any / Include / Exclude control, and nothing scrolls sideways.
 - [ ] Pick a genre. The footer reads "N included · N excluded". Come back to the step: the picks are listed first.
-- [ ] Continue is at least 44px tall and goes to "Step 3 of 5", "Choose your tropes".
+- [ ] Continue is at least 44px tall and goes to "Step 3 of 6", "Choose your tropes".
+
+## Setup step 4: Shows you've loved
+
+Go on from Tropes, or open http://localhost:5199/setup/4. After setup it's also the "Shows you've loved" row in Settings. Check it at 360 wide as well as 390.
+
+- [ ] It reads "Step 4 of 6" and "Shows you've loved", with the search box, then "Shows We Love" and its rows.
+- [ ] Each row's thumbs-up is at least 44px square and stays beside the title, even for a long title. Nothing scrolls sideways.
+- [ ] Tap a thumbs-up, then a row's title. Both turn pink, and the footer reads "2 liked" with "Pick 3 or more for better suggestions." under it. The button reads "Continue" (it was "Skip for now").
+- [ ] A show you've rated reads "Rated" in place of the thumbs-up.
+- [ ] Type a title with the keyboard up. The results and their thumbs-ups are reachable, and Continue is still there below them.
+- [ ] From Settings: no progress bar, and "Done" goes back to Settings, where the row reads "N liked".
 
 ## B2: the filter sheet
 
@@ -62,6 +73,26 @@ Mark two or three shows as watched and rate them, one of them on a service you d
 - [ ] In the sheet, "Your ratings" sits under Genres and Tropes, and List order's choices are greyed out with the "Newest rating first" line.
 - [ ] Remove the chip. The usual list, chips and Hiding line come back as they were.
 
+## 1.1.0: Liked it and Not for me
+
+Set the viewport to 360 wide. Open a show that's watched and not rated, which has the most buttons.
+
+- [ ] Mark as watched, Rate this show, Liked it and Not for me all show, with Liked it and Not for me side by side.
+- [ ] Tap Liked it, then Not for me. The pressed one has a check mark, and Liked it un-presses.
+- [ ] With Not for me on, its line and Undo show, and Undo clears them.
+- [ ] Every button is at least 44px tall, nothing is clipped, and nothing scrolls sideways.
+
+## 1.1.0: More like this
+
+Set the viewport to 360 wide, then check 390 too. Open The Lantern Years (http://localhost:5199/show/90001).
+
+- [ ] "More like this" is below the buttons and above the LezWatch.TV link. Diamond Girls is first, and its line reads "Picked by LWTV" after the years.
+- [ ] The other rows name what they share ("Drama", "Period drama"). Quiet Coast and Cross Fade aren't there, because the default filters hide them.
+- [ ] Each row is at least 44px tall, long titles wrap, and nothing scrolls sideways.
+- [ ] In Settings, narrow the services to one the fixture shows don't use. The rows then read "Not on your services".
+- [ ] Scroll down and tap Diamond Girls. It opens at the top, and its back link is named "Back to The Lantern Years". Back returns to The Lantern Years at the same place, with the Diamond Girls row focused.
+- [ ] On Diamond Girls, tap Not for me, then Back. The Lantern Years no longer lists it, focus is on "More like this", and the page is where it was (or at its new bottom, now that it is one row shorter).
+
 ## Compare with the design
 
 Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.
@@ -78,6 +109,14 @@ As of 0.4.0:
 - On the sub-pages and the setup term steps, "Search genres" or "Search tropes" shows twice, once as the field's label and once as its placeholder.
 
 ## Last check
+
+1.1.0, 2026-12-23, only the "Liked it and Not for me" section, at 360x780 in the built-in browser, all boxes passed (Liked it and Not for me are 158x44 each). Screenshots in `docs/design/checks/1.1.0/`:
+
+- `c1-marks-unpressed-360x780.jpg`: a watched, unrated show.
+- `c1-marks-liked-360x780.jpg`: the same with Liked it on.
+- `c1-marks-not-for-me-360x780.jpg`: the same with Not for me on, scrolled to the end.
+
+The full check last ran at 0.4.0:
 
 0.4.0, 2026-12-07, at 390x844 in the built-in browser, all boxes passed. Screenshots in `docs/design/checks/0.4.0/`:
 

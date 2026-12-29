@@ -106,7 +106,7 @@ it('shows the exact on-device alert and the attribution link', async () => {
     expect(screen.getByText('On this device:')).toBeTruthy();
     expect(
         screen.getByText(
-            'No account and no sign-in. Your filters and watched list stay on your phone. If you rate a show, we send only the rating and an anonymous key. No name, no email.',
+            'No account and no sign-in. Your filters, watched list, liked shows and Not for me list stay on your phone. If you rate a show, we send only the rating and an anonymous key. No name, no email.',
             { exact: false },
         ),
     ).toBeTruthy();
@@ -173,7 +173,7 @@ it('shows the offline alert when nothing is cached', async () => {
     ).toBeTruthy();
     expect(report).not.toHaveBeenCalled();
     // Still in setup: the progress and Continue stay.
-    expect(screen.getByText(/Step 1 of 5/)).toBeTruthy();
+    expect(screen.getByText(/Step 1 of 6/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Continue' }) as HTMLButtonElement).disabled).toBe(true);
 });
 
@@ -192,7 +192,7 @@ it('offline after setup shows Save mode', async () => {
         ),
     ).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByText(/Step 1 of 5/)).toBeNull();
+    expect(screen.queryByText(/Step 1 of 6/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     expect(screen.queryByText(/finish setup/)).toBeNull();
     expect(report).not.toHaveBeenCalled();
@@ -252,13 +252,13 @@ it('opened from Settings, Save goes back to Settings in place of this entry', as
 it('shows the setup progress only while setup is unfinished', async () => {
     render(<Region />);
     await country();
-    expect(screen.getByText('Step 1 of 5')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 6')).toBeTruthy();
     cleanup();
 
     await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
     render(<Region />);
     await screen.findByRole('button', { name: 'Save' });
-    expect(screen.queryByText('Step 1 of 5')).toBeNull();
+    expect(screen.queryByText('Step 1 of 6')).toBeNull();
     expect(screen.queryByRole('progressbar')).toBeNull();
 });
 

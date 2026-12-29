@@ -1,5 +1,12 @@
 import { BackupError, decryptBackup } from './backup-format';
-import { channel, currentWipeGeneration, writeTx, type IdentityRecord } from './db';
+import {
+    channel,
+    currentWipeGeneration,
+    writeTx,
+    type HiddenRecord,
+    type IdentityRecord,
+    type LikedRecord,
+} from './db';
 import { getIdentity } from './identity';
 import { fromBase64Url, toBase64Url } from './base64url';
 import { validateSettings, SettingsError, type Settings } from './settings';
@@ -12,6 +19,8 @@ interface Validated {
     settings: Settings;
     watched: Array<{ showId: number; watchedAt: number }>;
     ratings: Rating[];
+    liked: LikedRecord[];
+    hidden: HiddenRecord[];
     identity: Omit<IdentityRecord, 'id'> | null;
 }
 
@@ -98,7 +107,30 @@ async function validate(plain: unknown): Promise<Validated> {
         ratings.push({ showId: id, value: value as Rating['value'], ratedAt: finite(item.ratedAt) });
     }
 
-    return { settings, watched, ratings, identity: await validateIdentity(plain.identity) };
+    // Backups made before the marks existed have neither key.
+    const hidden: HiddenRecord[] = [];
+    const hiddenIds = new Set<number>();
+    for (const item of plain.hidden === undefined ? [] : list(plain.hidden)) {
+        if (!isObject(item)) invalid();
+        const id = showId(item.showId);
+        if (hiddenIds.has(id)) invalid();
+        hiddenIds.add(id);
+        hidden.push({ showId: id, hiddenAt: finite(item.hiddenAt) });
+    }
+
+    const liked: LikedRecord[] = [];
+    const likedIds = new Set<number>();
+    for (const item of plain.liked === undefined ? [] : list(plain.liked)) {
+        if (!isObject(item)) invalid();
+        const id = showId(item.showId);
+        if (likedIds.has(id) || !watchedIds.has(id) || hiddenIds.has(id)) invalid();
+        likedIds.add(id);
+        const likedAt = finite(item.likedAt);
+        // The rating decides, so a Liked entry beside one is dropped, not refused.
+        if (!ratedIds.has(id)) liked.push({ showId: id, likedAt });
+    }
+
+    return { settings, watched, ratings, liked, hidden, identity: await validateIdentity(plain.identity) };
 }
 
 /** True when importing `incoming` would drop or change the key the device already has. */
@@ -130,7 +162,7 @@ export async function importBackup(
         throw new BackupError('key-change-needs-confirmation');
     }
 
-    await writeTx(['settings', 'watched', 'ratings', 'identity'], async (tx) => {
+    await writeTx(['settings', 'watched', 'ratings', 'liked', 'hidden', 'identity'], async (tx) => {
         // Re-check inside the transaction: another tab may have stored a key meanwhile.
         const current = await tx.objectStore('identity').get('primary');
         if (!allow && replacesKey(current ?? null, data.identity)) {
@@ -141,11 +173,15 @@ export async function importBackup(
             tx.objectStore('settings').delete('current'),
             tx.objectStore('watched').clear(),
             tx.objectStore('ratings').clear(),
+            tx.objectStore('liked').clear(),
+            tx.objectStore('hidden').clear(),
             tx.objectStore('identity').clear(),
         ]);
         await tx.objectStore('settings').put(data.settings, 'current');
         for (const w of data.watched) await tx.objectStore('watched').put(w);
         for (const r of data.ratings) await tx.objectStore('ratings').put(r);
+        for (const l of data.liked) await tx.objectStore('liked').put(l);
+        for (const h of data.hidden) await tx.objectStore('hidden').put(h);
         if (data.identity) {
             await tx.objectStore('identity').put({ id: 'primary', ...data.identity }, 'primary');
         }
