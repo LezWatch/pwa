@@ -1675,6 +1675,17 @@ h2 {
     margin: 1rem 0 0.25rem;
     font-size: 1.125rem;
 }
+/* The show page's More like this: the search rows, under a heading of their own. */
+.lw-app-similar {
+    margin-top: 1.5rem;
+}
+.lw-app-similar__heading {
+    margin: 0 0 0.25rem;
+    font-size: 1.125rem;
+}
+.lw-app-similar__heading:focus {
+    outline: none;
+}
 .lw-app-home__search {
     display: inline-flex;
     align-items: center;
