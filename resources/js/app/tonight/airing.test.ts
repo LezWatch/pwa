@@ -3,7 +3,7 @@ import { defaultSettings, type Settings } from '../../store';
 import { catalogue, show } from '../search/test-helpers';
 import type { AiringEntry, Availability, Show } from '../types';
 import { NO_MARKS, type Marks } from '../results/marks';
-import { airingDays, airingMark } from './airing';
+import { airingDays, airingMark, scoreTone } from './airing';
 
 const now = new Date('2026-12-30T22:00:00Z');
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -138,27 +138,35 @@ describe('the score', () => {
 
 describe('airingMark', () => {
     const marks = (p: Partial<Marks>): Marks => ({ ...NO_MARKS, ...p });
+    const rated = (value: 1 | 2 | 3 | 4 | 5) => new Map([[alpha.id, { value, ratedAt: 1 }]]);
 
     it('is null while the device is still being read, and for a show with no mark', () => {
         expect(airingMark(null, alpha.id)).toBeNull();
         expect(airingMark(NO_MARKS, alpha.id)).toBeNull();
     });
 
-    it('gives the rating, which already says whether the show is liked', () => {
-        const m = marks({ ratings: new Map([[alpha.id, { value: 4, ratedAt: 1 }]]), liked: new Set([alpha.id]) });
-        expect(airingMark(m, alpha.id)).toEqual({ kind: 'rated', value: 4 });
+    it('gives the rating with no Liked line, since the face already says it', () => {
+        const m = marks({ ratings: rated(4), liked: new Set([alpha.id]) });
+        expect(airingMark(m, alpha.id)).toEqual({ rating: 4, line: null });
     });
 
     it('says Liked for a show marked Liked and not rated', () => {
-        expect(airingMark(marks({ liked: new Set([alpha.id]) }), alpha.id)).toEqual({ kind: 'liked' });
+        expect(airingMark(marks({ liked: new Set([alpha.id]) }), alpha.id)).toEqual({ rating: null, line: 'liked' });
     });
 
-    it('says Not for me for a hidden show not rated', () => {
-        expect(airingMark(marks({ hidden: new Set([alpha.id]) }), alpha.id)).toEqual({ kind: 'hidden' });
+    it('says Not for me for a hidden show, rated or not', () => {
+        expect(airingMark(marks({ hidden: new Set([alpha.id]) }), alpha.id)).toEqual({ rating: null, line: 'hidden' });
+        expect(airingMark(marks({ ratings: rated(2), hidden: new Set([alpha.id]) }), alpha.id)).toEqual({ rating: 2, line: 'hidden' });
+    });
+});
+
+describe('scoreTone', () => {
+    it('steps from red to green in bands of 20', () => {
+        expect([0, 19, 20, 39, 40, 59, 60, 79, 80, 100].map(scoreTone)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
     });
 
-    it('still gives the rating for a rated show marked Not for me', () => {
-        const m = marks({ ratings: new Map([[alpha.id, { value: 2, ratedAt: 1 }]]), hidden: new Set([alpha.id]) });
-        expect(airingMark(m, alpha.id)).toEqual({ kind: 'rated', value: 2 });
+    it('keeps a score outside 0 to 100 on the scale', () => {
+        expect(scoreTone(-5)).toBe(1);
+        expect(scoreTone(120)).toBe(5);
     });
 });

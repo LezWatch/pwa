@@ -20,19 +20,29 @@ export interface AiringRow {
 }
 
 /**
- * This device's mark for an On air card: its rating, else Not for me, else Liked. A rating
- * already says whether the show is liked, so a rated show shows only its face.
+ * This device's marks for an On air card. `rating` is its face, on the right. `line` is under the
+ * episode: Not for me whenever the show is marked so, rated or not; otherwise Liked, but only for an
+ * unrated show, since a rating's face already says whether it's liked.
  */
-export type AiringMark = { kind: 'rated'; value: RatingValue } | { kind: 'hidden' } | { kind: 'liked' };
+export interface AiringMark {
+    rating: RatingValue | null;
+    line: 'hidden' | 'liked' | null;
+}
 
-/** The card's mark, or null for none. None while the device is still being read. */
+/** A step on the red-to-green scale: 1 is Hate's red, 3 Meh's yellow, 5 Love's green. */
+export type Tone = 1 | 2 | 3 | 4 | 5;
+
+/** A score's step on the scale, in bands of 20: 0–19 is red, 80–100 green. */
+export function scoreTone(score: number): Tone {
+    return Math.min(5, Math.max(1, Math.floor(score / 20) + 1)) as Tone;
+}
+
+/** The card's marks, or null for none. None while the device is still being read. */
 export function airingMark(marks: Marks | null, id: number): AiringMark | null {
     if (!marks) return null;
-    const rating = marks.ratings.get(id);
-    if (rating) return { kind: 'rated', value: rating.value };
-    if (marks.hidden.has(id)) return { kind: 'hidden' };
-    if (marks.liked.has(id)) return { kind: 'liked' };
-    return null;
+    const rating = marks.ratings.get(id)?.value ?? null;
+    const line = marks.hidden.has(id) ? 'hidden' : rating === null && marks.liked.has(id) ? 'liked' : null;
+    return rating === null && line === null ? null : { rating, line };
 }
 
 export interface AiringDay {
