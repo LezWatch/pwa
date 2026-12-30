@@ -768,6 +768,18 @@ describe('filter sheet sub-pages and history', () => {
     const genres = () => screen.getByRole('button', { name: /^Genres, / });
     const tropes = () => screen.getByRole('button', { name: /^Tropes, / });
     const subTitle = (name: string) => screen.queryByRole('heading', { name, level: 2 });
+    /** Resolves once `n` popstate events have fired. Set it up before the history call. */
+    const popstates = (n: number) =>
+        new Promise<void>((resolve) => {
+            let left = n;
+            const on = () => {
+                if (--left > 0) return;
+                window.removeEventListener('popstate', on);
+                // Let Home's own popstate handler and its re-render run first.
+                setTimeout(resolve, 0);
+            };
+            window.addEventListener('popstate', on);
+        });
 
     async function onGenres() {
         history.replaceState(before, '', '/');
@@ -921,12 +933,14 @@ describe('filter sheet sub-pages and history', () => {
         await onGenres();
         history.back();
         await vi.waitFor(() => expect(subTitle('Filters')).not.toBeNull());
+        // Forward lands on the sub-page entry, then Home steps back off it: two popstates.
+        // Waiting on the state alone passes before Forward has even landed.
+        const settled = popstates(2);
         history.forward();
-        await vi.waitFor(() => expect(history.state).toEqual({ sheet: 'filters' }));
-        await new Promise((r) => setTimeout(r, 20));
+        await settled;
         expect(history.state).toEqual({ sheet: 'filters' });
+        await vi.waitFor(() => expect(subTitle('Filters')).not.toBeNull());
         expect(subTitle('Genres')).toBeNull();
-        expect(subTitle('Filters')).not.toBeNull();
         // And the sheet still closes cleanly.
         await userEvent.click(within(dialog()!).getByRole('button', { name: 'Close filters' }));
         await vi.waitFor(() => expect(dialog()).toBeNull());
