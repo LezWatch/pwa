@@ -78,15 +78,17 @@ it('has the nav with Help current, and Tab reaches the feedback link before the 
     render(<Help />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     expect(within(nav).getByRole('link', { name: 'Help' }).getAttribute('aria-current')).toBe('page');
-    // The page's links in reading order: the credits, the code, the privacy notes, then feedback.
+    // The page's links in reading order: the credits, the privacy notes, the code, the feedback form, then the button.
     await userEvent.tab();
     expect(document.activeElement?.getAttribute('href')).toBe('https://www.themoviedb.org/');
     await userEvent.tab();
     expect(document.activeElement?.getAttribute('href')).toBe('https://www.justwatch.com/');
     await userEvent.tab();
+    expect(document.activeElement?.textContent).toContain('The full privacy notes');
+    await userEvent.tab();
     expect(document.activeElement?.getAttribute('href')).toBe('https://github.com/LezWatch/pwa');
     await userEvent.tab();
-    expect(document.activeElement?.textContent).toContain('The full privacy notes');
+    expect(document.activeElement?.getAttribute('href')).toBe('https://lezwatchtv.com/web-apps/#feedback');
     await userEvent.tab();
     expect(document.activeElement?.textContent).toContain('Send feedback');
     await userEvent.tab();

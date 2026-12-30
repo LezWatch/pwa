@@ -27,16 +27,17 @@ it('turns https links into links, and leaves anything else as text', () => {
     }
 });
 
-it('the Help copy has the five sections from #130 and Usage counts (#171), the availability credit, feedback last, none empty', () => {
+it('the Help copy has its FAQ sections in order, the availability credit, feedback last, none empty', () => {
     const sections = parseSections(source);
     expect(sections.map((s) => s.heading)).toEqual([
-        'Tonight',
         'What is this app?',
+        'How do I install it?',
+        'What is "Tonight" for?',
         'Where does the streaming information come from?',
-        'Who made this?',
-        'Data retention',
-        'Usage counts',
         'What are ratings for?',
+        "What's your data retention policy?",
+        'Do you track usage counts?',
+        'Who made this?',
         'Submit feedback',
     ]);
     for (const s of sections) expect(s.paragraphs.length).toBeGreaterThan(0);
