@@ -12,6 +12,7 @@ import {
     getUsageCounts,
     noteError,
     noteFeature,
+    FEATURES,
     setUsageCounts,
     weekOf,
 } from './usage';
@@ -154,6 +155,10 @@ test('search is a flag like the others, sent the week after', async () => {
     at(Date.UTC(2026, 11, 14, 8));
     await flushUsage();
     expect(sent[1].body).toEqual({ version, installed: false, features: ['search'] });
+});
+
+test('tonight is the last flag on the list', () => {
+    expect(FEATURES.at(-1)).toBe('tonight');
 });
 
 test('flags are dropped when the last ping was not the week before', async () => {

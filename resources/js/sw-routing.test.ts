@@ -16,6 +16,9 @@ describe('route', () => {
         expect(route(at('/search'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/show/90001'), 'GET', null, origin)).toBe('shell');
         expect(route(at('/show/1'), 'GET', null, origin)).toBe('shell');
+        expect(route(at('/shows'), 'GET', null, origin)).toBe('shell');
+        expect(route(at('/tonight/new'), 'GET', null, origin)).toBe('shell');
+        expect(route(at('/tonight/rewatch'), 'GET', null, origin)).toBe('shell');
     });
 
     it('leaves other pages to the network', () => {
@@ -35,6 +38,7 @@ describe('route', () => {
         expect(route(at('/show/012'), 'GET', null, origin)).toBe('network');
         expect(route(at('/show/abc'), 'GET', null, origin)).toBe('network');
         expect(route(at('/show/1/'), 'GET', null, origin)).toBe('network');
+        expect(route(at('/tonight'), 'GET', null, origin)).toBe('network');
         expect(route(at('/up'), 'GET', null, origin)).toBe('network');
         expect(route(at('/sw.js'), 'GET', null, origin)).toBe('network');
     });

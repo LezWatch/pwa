@@ -1,4 +1,4 @@
-import { readDb, writeTx, type RatingRecord } from './db';
+import { readDb, writeTx, type LikedRecord, type RatingRecord } from './db';
 
 export type RatingValue = 1 | 2 | 3 | 4 | 5;
 export type Rating = { showId: number; value: RatingValue; ratedAt: number };
@@ -54,6 +54,12 @@ export async function isLiked(showId: number): Promise<boolean> {
 export async function listLiked(): Promise<number[]> {
     const keys = await readDb(() => [], (db) => db.getAllKeys('liked'));
     return keys.sort((a, b) => a - b);
+}
+
+/** Each Liked mark with when it was made. */
+export async function listLikedRecords(): Promise<LikedRecord[]> {
+    const all: LikedRecord[] = await readDb(() => [], (db) => db.getAll('liked'));
+    return all.sort((a, b) => a.showId - b.showId);
 }
 
 /** True if the show is marked Not for me. */
