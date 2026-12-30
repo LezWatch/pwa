@@ -36,3 +36,6 @@ Thumbs.db
 
 # Superpowers brainstorming scratch files.
 .superpowers/
+
+# Python bytecode from the gate tests in .github/scripts.
+__pycache__/
