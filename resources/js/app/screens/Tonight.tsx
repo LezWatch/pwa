@@ -13,8 +13,13 @@ import { useTonightData } from '../tonight/useTonightData';
 
 type Surprise = { id: number; shown: number[] };
 
-/** What was tapped to leave: a show's id (the Surprise card or an On air row), or a choice. */
-type Opener = number | 'new' | 'rewatch';
+/**
+ * What was tapped to leave, as its `data-opener` key: 'see' (the Surprise card), 'new' or
+ * 'rewatch' (a choice), or an On air row's `air:<day>:<index>`. Not a show's id, since one show
+ * can be in the card and on several rows at once.
+ */
+type Opener = string;
+const OPENER = /^(see|new|rewatch|air:\d{4}-\d{2}-\d{2}:\d{1,3})$/;
 
 /**
  * What this screen keeps in its own history entry, so Back brings it back as it was left: the
@@ -35,7 +40,7 @@ function saved(): Saved | null {
     const s = t.surprise as { id?: unknown; shown?: unknown } | null | undefined;
     const surprise = s && Number.isSafeInteger(s.id) && ids(s.shown) ? { id: s.id as number, shown: s.shown } : null;
     const o = t.opener;
-    const opener = Number.isSafeInteger(o) || o === 'new' || o === 'rewatch' ? (o as Opener) : null;
+    const opener = typeof o === 'string' && OPENER.test(o) ? o : null;
     return { surprise, scrollY: Math.max(0, t.scrollY as number), opener };
 }
 
@@ -84,7 +89,7 @@ function Choice({
         </>
     );
     return href ? (
-        <a className="lw-app-tonight__choice" href={href} onClick={onClick} data-choice={tone}>
+        <a className="lw-app-tonight__choice" href={href} onClick={onClick} data-opener={tone}>
             {inner}
         </a>
     ) : (
@@ -157,10 +162,10 @@ export function Tonight({ settings }: { settings: Settings }) {
             navigate(route, { state });
         };
 
-    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number) => {
+    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number, opener: Opener) => {
         if (!plain(e)) return;
         e.preventDefault();
-        keep(id);
+        keep(opener);
         navigate({ name: 'show', id }, { state: OPEN_SHOW });
     };
 
@@ -197,10 +202,8 @@ export function Tonight({ settings }: { settings: Settings }) {
         if (!counts || !p) return;
         if (p.surprise && poolIds.length > 0 && !(surprise && pool.has(surprise.id))) return;
         place.current = null;
-        const o = p.opener;
-        const opener =
-            o === null ? null : main.current?.querySelector<HTMLElement>(typeof o === 'number' ? `[data-show-id="${o}"]` : `[data-choice="${o}"]`);
-        (opener ?? main.current?.querySelector<HTMLElement>('[data-see-show]'))?.focus({ preventScroll: true });
+        const opener = p.opener === null ? null : main.current?.querySelector<HTMLElement>(`[data-opener="${p.opener}"]`);
+        (opener ?? main.current?.querySelector<HTMLElement>('[data-opener="see"]'))?.focus({ preventScroll: true });
         window.scrollTo(0, p.scrollY);
     }, [counts, pool, poolIds, surprise]);
 
@@ -216,7 +219,15 @@ export function Tonight({ settings }: { settings: Settings }) {
     })();
 
     return (
-        <main className="lw-app-settings lw-app-has-nav lw-app-tonight" ref={main}>
+        <main
+            className="lw-app-settings lw-app-has-nav lw-app-tonight"
+            ref={main}
+            // Leaving by the bottom bar keeps the screen as it is too, for the browser's Back.
+            // Capture, so it's saved before the tab's own handler navigates.
+            onClickCapture={(e) => {
+                if ((e.target as Element).closest('.lw-app-nav')) keep(null);
+            }}
+        >
             <header className="lw-app-tonight__top">
                 <h1 className="lw-app-home__title">Tonight</h1>
                 {availability ? <p className="lw-app-home__sub">{headerLine(availability, settings)}</p> : null}

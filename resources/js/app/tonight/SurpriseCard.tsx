@@ -17,7 +17,7 @@ export function SurpriseCard({
     pick: { show: Show; meta: string } | null;
     /** The pool holds just this show, so Try another can only pick it again. */
     only: boolean;
-    onShow(e: MouseEvent<HTMLAnchorElement>, id: number): void;
+    onShow(e: MouseEvent<HTMLAnchorElement>, id: number, opener: 'see'): void;
     onTryAnother(): void;
     onFilters(e: MouseEvent<HTMLAnchorElement>): void;
 }) {
@@ -45,9 +45,8 @@ export function SurpriseCard({
                     <a
                         href={routePath({ name: 'show', id: show.id })}
                         className="lw-btn lw-btn--solid"
-                        data-see-show
-                        data-show-id={show.id}
-                        onClick={(e) => onShow(e, show.id)}
+                        data-opener="see"
+                        onClick={(e) => onShow(e, show.id, 'see')}
                     >
                         See the show
                     </a>

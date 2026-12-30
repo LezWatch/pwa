@@ -188,7 +188,7 @@ it('opens the pick from tonight, and Back brings the same card without repeats',
     expect(location.pathname).toBe(`/show/${id}`);
     expect(history.state).toEqual({ from: 'tonight', title: 'Tonight', path: '/' });
     const saved = replace.mock.calls.at(-1)!;
-    expect(saved[0]).toEqual({ from: 'tonight', tonight: { surprise: { id, shown: [id] }, scrollY: 240, opener: id } });
+    expect(saved[0]).toEqual({ from: 'tonight', tonight: { surprise: { id, shown: [id] }, scrollY: 240, opener: 'see' } });
     expect(saved[2]).toBe('/');
 
     // Back: Tonight's own entry, remounted.
@@ -362,6 +362,52 @@ it('Back from an On air row focuses that row', async () => {
     const again = within(await screen.findByRole('region', { name: 'On air this week' })).getAllByRole('link')[1];
     expect(again.getAttribute('href')).toBe(href);
     await vi.waitFor(() => expect(document.activeElement).toBe(again));
+});
+
+it('Back from the second row of a show that airs twice focuses that row, not the first', async () => {
+    const now = new Date();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    catalogue().airing = [
+        { show_id: 90003, airs_at: `${localDay(now)}T05:00:00Z`, air_date: localDay(now), season: 2, episode: 5, episode_title: null, all_day: true },
+        { show_id: 90003, airs_at: `${localDay(tomorrow)}T05:00:00Z`, air_date: localDay(tomorrow), season: 2, episode: 6, episode_title: null, all_day: true },
+    ];
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await loaded();
+    const rows = () => within(screen.getByRole('region', { name: 'On air this week' })).getAllByRole('link');
+    await vi.waitFor(() => expect(rows()).toHaveLength(2));
+    await leaveAndComeBack(rows()[1]);
+    await vi.waitFor(() => expect(document.activeElement).toBe(rows()[1]));
+});
+
+it('Back from an On air row focuses that row, even with the same show in the Surprise card', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const first = surprisePool(catalogue(), data.availability as Availability, settings, await readMarks())[0].show.id;
+    const now = new Date();
+    catalogue().airing = [
+        { show_id: first, airs_at: `${localDay(now)}T05:00:00Z`, air_date: localDay(now), season: 1, episode: 3, episode_title: null, all_day: true },
+    ];
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await loaded();
+    await userEvent.click(surpriseButton());
+    expect(within(card()!).getByRole('link', { name: 'See the show' }).getAttribute('href')).toBe(`/show/${first}`);
+    const row = () => within(screen.getByRole('region', { name: 'On air this week' })).getByRole('link');
+    await leaveAndComeBack(row());
+    await vi.waitFor(() => expect(document.activeElement).toBe(row()));
+});
+
+it('leaving by the bottom bar keeps the screen as it is, for the browser\'s Back', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await loaded();
+    await userEvent.click(surpriseButton());
+    await leaveAndComeBack(within(card()!).getByRole('link', { name: 'See the show' }));
+    expect(card()).not.toBeNull();
+    // Close the card, then leave by the Shows tab rather than a link on Tonight.
+    await userEvent.click(surpriseButton());
+    await leaveAndComeBack(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Shows' }));
+    expect(card()).toBeNull();
 });
 
 it('Back from Something new focuses its choice link', async () => {
