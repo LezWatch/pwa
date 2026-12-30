@@ -19,12 +19,13 @@ export function TonightNew({ settings }: { settings: Settings }) {
     const list = useMemo(() => {
         if (!catalogue || !availability || !marks) return null;
         const cold = marks.liked.size === 0;
+        const titles = new Map(catalogue.shows.map((s) => [s.id, s.title]));
         const picks: { result: Result; note: string | null }[] = cold
             ? coldStartPicks(catalogue, availability, settings, marks).map((result) => ({ result, note: null }))
-            : newPicks(catalogue, availability, settings, marks).map(({ hit, result }) => {
-                  const because = catalogue.shows.find((s) => s.id === hit.because)!.title;
-                  return { result, note: [`Because you liked ${because}`, hit.shared.join(', ')].filter(Boolean).join(' · ') };
-              });
+            : newPicks(catalogue, availability, settings, marks).map(({ hit, result }) => ({
+                  result,
+                  note: [`Because you liked ${titles.get(hit.because)}`, hit.shared.join(', ')].filter(Boolean).join(' · '),
+              }));
         return { catalogue, availability, cold, liked: marks.liked.size, picks };
     }, [catalogue, availability, marks, settings]);
 
@@ -62,7 +63,7 @@ export function TonightNew({ settings }: { settings: Settings }) {
         >
             {list?.cold ? (
                 <section className="lw-app-home__choose">
-                    <p>Like a few shows you've watched to get picks like them.</p>
+                    <p>Mark a few shows you've watched as Liked, and we'll find more like them.</p>
                     <a
                         href={routePath({ name: 'setup', step: 4 })}
                         className="lw-btn lw-btn--solid"
@@ -86,7 +87,7 @@ export function TonightNew({ settings }: { settings: Settings }) {
 
             {list && list.picks.length > 0 ? (
                 <>
-                    {list.cold ? <h2>Shows We Love</h2> : null}
+                    {list.cold ? <h2 className="lw-app-tonight__heading">Shows We Love</h2> : null}
                     <div className="lw-app-cards" ref={cards}>
                         {list.picks.slice(0, shown).map(({ result, note }) => (
                             <ShowCard

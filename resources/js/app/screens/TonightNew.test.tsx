@@ -100,7 +100,7 @@ it('says when nothing new matches, with a link to Filters', async () => {
 it("with nothing liked, explains, links to Shows you've loved and lists Shows We Love", async () => {
     use([wynonna, match(2, { we_love: true }), match(3)]);
     open();
-    expect(await screen.findByText("Like a few shows you've watched to get picks like them.")).toBeTruthy();
+    expect(await screen.findByText("Mark a few shows you've watched as Liked, and we'll find more like them.")).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Shows We Love' })).toBeTruthy();
     expect(cards().map((c) => c.dataset.showId)).toEqual(['2']);
     expect(screen.queryByText(/Because you liked/)).toBeNull();
