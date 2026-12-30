@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
@@ -17,19 +17,29 @@ const data = vi.hoisted(() => ({
     catalogue: null as unknown,
     availability: null as unknown,
     hold: false,
+    updated: null as ((route: '/api/shows' | '/api/availability') => void) | null,
 }));
-vi.mock('../data', async (orig) => ({
-    ...(await orig<typeof import('../data')>()),
-    loadCatalogue: vi.fn(async () => {
-        if (data.hold) return new Promise(() => {});
-        return { data: data.catalogue, fromCache: false };
-    }),
-    loadAvailability: vi.fn(async () => {
-        if (data.hold) return new Promise(() => {});
-        return { data: data.availability, fromCache: false };
-    }),
-    onDataUpdated: vi.fn(() => () => {}),
-}));
+vi.mock('../data', async (orig) => {
+    const real = await orig<typeof import('../data')>();
+    return {
+        ...real,
+        // Through the real defaults, as the app loads it.
+        loadCatalogue: vi.fn(async () => {
+            if (data.hold) return new Promise(() => {});
+            return { data: real.withShowDefaults(structuredClone(data.catalogue) as Catalogue), fromCache: false };
+        }),
+        loadAvailability: vi.fn(async () => {
+            if (data.hold) return new Promise(() => {});
+            return { data: data.availability, fromCache: false };
+        }),
+        onDataUpdated: vi.fn((cb: (route: '/api/shows' | '/api/availability') => void) => {
+            data.updated = cb;
+            return () => {
+                data.updated = null;
+            };
+        }),
+    };
+});
 
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: 'all' };
 const catalogue = () => data.catalogue as Catalogue;
@@ -151,6 +161,7 @@ it('says so with an empty pool, and links to Filters', async () => {
 });
 
 it('opens the pick from tonight, and Back brings the same card without repeats', async () => {
+    history.replaceState({ from: 'tonight' }, '', '/');
     open();
     await loaded();
     await userEvent.click(surpriseButton());
@@ -162,7 +173,7 @@ it('opens the pick from tonight, and Back brings the same card without repeats',
     expect(location.pathname).toBe(`/show/${id}`);
     expect(history.state).toEqual({ from: 'tonight' });
     const saved = replace.mock.calls.at(-1)!;
-    expect(saved[0]).toEqual({ tonight: { surprise: { id, shown: [id] }, scrollY: 240 } });
+    expect(saved[0]).toEqual({ from: 'tonight', tonight: { surprise: { id, shown: [id] }, scrollY: 240 } });
     expect(saved[2]).toBe('/');
 
     // Back: Tonight's own entry, remounted.
@@ -182,6 +193,30 @@ it('opens the pick from tonight, and Back brings the same card without repeats',
         expect(seen).not.toContain(pickTitle());
         seen.push(pickTitle());
     }
+});
+
+it('picks again when a refresh refills an emptied pool', async () => {
+    open();
+    await loaded();
+    await userEvent.click(surpriseButton());
+    expect(pickTitle()).toBeTruthy();
+    const full = data.catalogue;
+    data.catalogue = { ...catalogue(), shows: [] };
+    await act(async () => data.updated!('/api/shows'));
+    expect(await within(card()!).findByText('Nothing on your services matches your filters.')).toBeTruthy();
+    data.catalogue = full;
+    await act(async () => data.updated!('/api/shows'));
+    await vi.waitFor(() => expect(within(card()!).getByRole('link', { name: 'See the show' })).toBeTruthy());
+    expect(pickTitle()).toBeTruthy();
+});
+
+it('focuses See the show when a restored pick has left the pool', async () => {
+    history.replaceState({ tonight: { surprise: { id: 123456, shown: [123456] }, scrollY: 0 } }, '', '/');
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await loaded();
+    const see = await within(card()!).findByRole('link', { name: 'See the show' });
+    await vi.waitFor(() => expect(document.activeElement).toBe(see));
 });
 
 it('starts with the card closed on a fresh visit', async () => {
@@ -255,8 +290,8 @@ it('lists On air this week under its days, with Also on for a show on the servic
     expect(history.state).toEqual({ from: 'tonight' });
 });
 
-it('says when nothing is airing', async () => {
-    catalogue().airing = [];
+it('says when nothing is airing, for an older catalogue with no airing at all', async () => {
+    delete (catalogue() as Partial<Catalogue>).airing;
     open();
     expect(await screen.findByText('Nothing airing this week that we track.')).toBeTruthy();
 });

@@ -19,7 +19,7 @@ export function SurpriseCard({
         return (
             <div className="lw-app-tonight__surprise lw-app-tonight__surprise--empty">
                 <p className="lw-app-tonight__surprise-meta">Nothing on your services matches your filters.</p>
-                <a href="/shows" className="lw-btn lw-btn--outline" onClick={onFilters}>
+                <a href={routePath({ name: 'shows' })} className="lw-btn lw-btn--outline" onClick={onFilters}>
                     Filters
                 </a>
             </div>
@@ -38,6 +38,7 @@ export function SurpriseCard({
                     <a
                         href={routePath({ name: 'show', id: show.id })}
                         className="lw-btn lw-btn--solid"
+                        data-see-show
                         onClick={(e) => onShow(e, show.id)}
                     >
                         See the show

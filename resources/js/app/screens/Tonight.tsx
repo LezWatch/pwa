@@ -107,16 +107,6 @@ export function Tonight({ settings }: { settings: Settings }) {
         [catalogue, availability, settings],
     );
 
-    // Before paint, once there's something to scroll to: back where the person was.
-    const main = useRef<HTMLElement>(null);
-    useLayoutEffect(() => {
-        const p = place.current;
-        if (!counts || !p) return;
-        place.current = null;
-        if (p.surprise) main.current?.querySelector<HTMLElement>('.lw-app-tonight__surprise a')?.focus({ preventScroll: true });
-        window.scrollTo(0, p.scrollY);
-    }, [counts]);
-
     const go = (route: Route, state: unknown) => (e: MouseEvent) => {
         if (!plain(e)) return;
         e.preventDefault();
@@ -143,9 +133,23 @@ export function Tonight({ settings }: { settings: Settings }) {
     };
 
     const pool = useMemo(() => new Map(counts?.pool.map((r) => [r.show.id, r]) ?? []), [counts]);
-    // A pick brought back from history may have left the pool since (the data changed): pick again.
+    // An open card whose pick has left the pool (the data changed), or that had none while the pool
+    // was empty, picks again once there's something to pick.
     useLayoutEffect(() => {
-        if (counts && surprise && !pool.has(surprise.id)) setSurprise(nextSurprise(poolIds, surprise.shown));
+        if (open && counts && poolIds.length > 0 && (!surprise || !pool.has(surprise.id))) {
+            setSurprise(nextSurprise(poolIds, surprise?.shown ?? []));
+        }
+    }, [open, counts, pool, poolIds, surprise]);
+
+    // Before paint, once the data and the pick have settled: back where the person was.
+    const main = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const p = place.current;
+        if (!counts || !p) return;
+        if (p.surprise && poolIds.length > 0 && !(surprise && pool.has(surprise.id))) return;
+        place.current = null;
+        main.current?.querySelector<HTMLElement>('[data-see-show]')?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
     }, [counts, pool, poolIds, surprise]);
 
     const pick = (() => {
