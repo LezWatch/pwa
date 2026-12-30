@@ -1,0 +1,129 @@
+import { describe, expect, it } from 'vitest';
+import { defaultSettings, type Settings } from '../../store';
+import { catalogue, show } from '../search/test-helpers';
+import type { AiringEntry, Availability, Show } from '../types';
+import { airingDays } from './airing';
+
+const now = new Date('2026-12-30T22:00:00Z');
+const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
+
+function entry(s: Show, p: Partial<AiringEntry> = {}): AiringEntry {
+    return {
+        show_id: s.id,
+        airs_at: '2027-01-02T01:00:00Z',
+        air_date: '2027-01-01',
+        season: 4,
+        episode: 7,
+        episode_title: null,
+        all_day: false,
+        ...p,
+    };
+}
+
+const allDay = (s: Show, date: string, p: Partial<AiringEntry> = {}) =>
+    entry(s, { all_day: true, air_date: date, airs_at: `${date}T00:00:00Z`, ...p });
+
+const alpha = show('Alpha', { stations: [1, 2] });
+const beta = show('Beta');
+const gamma = show('Gamma');
+
+const availability: Availability = {
+    schema_version: 1,
+    generated_at: '',
+    data_version: '',
+    attribution: { text: '', url: '' },
+    services: { netflix: { name: 'Netflix' } },
+    providers: { 1: { name: 'Netflix', service: 'netflix', logo: null } },
+    regions: { US: { name: 'United States', services: ['netflix'] } },
+    shows: { [alpha.id]: { US: { flatrate: [1] } } },
+};
+
+function days(airing: AiringEntry[], timeZone = 'America/New_York', locale = 'en-US', a: Availability | null = availability) {
+    const c = { ...catalogue([alpha, beta, gamma], { stations: { 1: 'The CW', 2: 'Netflix' } }), airing };
+    return airingDays(c, a, settings, now, timeZone, locale);
+}
+
+/** Some ICU versions put a narrow no-break space before AM and PM. */
+const plain = (text: string) => text.replace(/\s/g, ' ');
+
+describe('airingDays', () => {
+    it('places a timed entry by the local day and time', () => {
+        const [day] = days([entry(alpha)]);
+        expect(day.key).toBe('2027-01-01');
+        expect(plain(day.rows[0].time)).toBe('8:00 PM');
+        expect(day.rows[0]).toMatchObject({ show: alpha, allDay: false });
+    });
+
+    it('places an all-day entry on air_date as given', () => {
+        const [day] = days([allDay(alpha, '2027-01-01')]);
+        expect(day.key).toBe('2027-01-01');
+        expect(day.rows[0]).toMatchObject({ time: 'All day', allDay: true });
+    });
+
+    it('labels days in the locale, marking today', () => {
+        const got = days([allDay(alpha, '2027-01-01'), allDay(beta, '2026-12-30')], 'America/New_York', 'en-GB');
+        expect(got.map((d) => d.label)).toEqual(['Tonight · Wed 30 Dec', 'Fri 1 Jan']);
+    });
+
+    it('drops days before the phone\'s today, and never moves an all-day date', () => {
+        const got = days([allDay(alpha, '2026-12-30'), allDay(beta, '2026-12-31')], 'Australia/Sydney', 'en-GB');
+        expect(got.map((d) => d.key)).toEqual(['2026-12-31']);
+        expect(got[0].label.startsWith('Tonight · ')).toBe(true);
+        expect(got[0].rows.map((r) => r.show)).toEqual([beta]);
+    });
+
+    it('puts a UTC time from tomorrow on today where it is still today', () => {
+        const [day] = days([entry(alpha, { airs_at: '2026-12-31T05:00:00Z' })], 'America/Los_Angeles');
+        expect(day.key).toBe('2026-12-30');
+        expect(day.label.startsWith('Tonight · ')).toBe(true);
+        expect(plain(day.rows[0].time)).toBe('9:00 PM');
+    });
+
+    it('keeps a timed entry from earlier today', () => {
+        const [day] = days([entry(alpha, { airs_at: '2026-12-30T13:00:00Z' })]);
+        expect(day.key).toBe('2026-12-30');
+    });
+
+    it('names the episode', () => {
+        const got = days([
+            entry(alpha),
+            entry(beta, { season: 5, episode: 1, episode_title: 'Pilot' }),
+            entry(gamma, { season: null, episode: 1 }),
+            entry(gamma, { airs_at: '2027-01-02T02:00:00Z', episode: null }),
+        ]);
+        expect(got[0].rows.map((r) => r.episode)).toEqual(['S4 E7', 'S5 E1 · Premiere', 'New episode', 'New episode']);
+        expect(got[0].rows.map((r) => r.title)).toEqual([null, 'Pilot', null, null]);
+    });
+
+    it('gives the first station and the chosen service, when there are any', () => {
+        const [day] = days([entry(alpha), entry(beta)]);
+        expect(day.rows.map((r) => [r.station, r.service])).toEqual([['The CW', 'Netflix'], [null, null]]);
+    });
+
+    it('has no service without availability', () => {
+        expect(days([entry(alpha)], 'America/New_York', 'en-US', null)[0].rows[0].service).toBeNull();
+    });
+
+    it('drops an unknown show, and has no days with nothing airing', () => {
+        expect(days([entry(alpha, { show_id: 999999 })])).toEqual([]);
+        expect(days([])).toEqual([]);
+    });
+
+    it('orders days, then all-day first, then by time, then by title', () => {
+        const got = days([
+            entry(alpha, { airs_at: '2027-01-02T02:00:00Z' }),
+            entry(gamma),
+            entry(beta),
+            allDay(gamma, '2027-01-01'),
+            allDay(beta, '2027-01-03'),
+            allDay(alpha, '2026-12-31'),
+        ]);
+        expect(got.map((d) => d.key)).toEqual(['2026-12-31', '2027-01-01', '2027-01-03']);
+        expect(got[1].rows.map((r) => [r.show.title, r.allDay])).toEqual([
+            ['Gamma', true],
+            ['Beta', false],
+            ['Gamma', false],
+            ['Alpha', false],
+        ]);
+    });
+});
