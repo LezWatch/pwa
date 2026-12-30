@@ -14,6 +14,7 @@ import {
     SHOW_FROM_LIST,
     SHOW_FROM_SEARCH,
     SHOW_FROM_SIMILAR,
+    SHOW_FROM_TONIGHT,
 } from './router';
 
 const fresh = defaultSettings();
@@ -139,16 +140,16 @@ it('round-trips the Search path, and needs finished setup', () => {
     expect(resolveRoute({ name: 'search' }, done)).toEqual({ name: 'search' });
 });
 
-it('backFromShow goes back when the list, search or a suggested show opened the show, and the list otherwise', () => {
+it('backFromShow goes back when the list, search, Tonight or a suggested show opened the show, and the list otherwise', () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
-    for (const state of [SHOW_FROM_LIST, SHOW_FROM_SEARCH, { ...SHOW_FROM_SIMILAR, title: 'The Lantern Years' }]) {
+    for (const state of [SHOW_FROM_LIST, SHOW_FROM_SEARCH, SHOW_FROM_TONIGHT, { ...SHOW_FROM_SIMILAR, title: 'The Lantern Years' }]) {
         history.replaceState(state, '', '/show/90001');
         backFromShow();
     }
-    expect(back).toHaveBeenCalledTimes(3);
+    expect(back).toHaveBeenCalledTimes(4);
     history.replaceState(null, '', '/show/90001');
     backFromShow();
-    expect(back).toHaveBeenCalledTimes(3);
+    expect(back).toHaveBeenCalledTimes(4);
     expect(location.pathname).toBe('/shows');
     back.mockRestore();
 });

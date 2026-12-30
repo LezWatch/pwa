@@ -104,15 +104,19 @@ export const SHOW_FROM_SEARCH = { from: 'search' } as const;
  */
 export const SHOW_FROM_SIMILAR = { from: 'similar' } as const;
 
+/** The state a show or a Tonight list is opened with from Tonight, so Back returns to its entry and place. */
+export const SHOW_FROM_TONIGHT = { from: 'tonight' } as const;
+
 /** The state Search is opened with from the list, so its Back returns to the list's place. */
 export const SEARCH_FROM_LIST = { from: 'list' } as const;
 
 const from = () => (history.state as { from?: unknown } | null)?.from;
 
-/** The show page's own Back: to the list, search results or show that opened it, else to a new list. */
+/** The show page's own Back: to the list, search results, Tonight or show that opened it, else to a new list. */
 export function backFromShow(): void {
     const f = from();
-    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from || f === SHOW_FROM_SIMILAR.from) history.back();
+    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from || f === SHOW_FROM_SIMILAR.from || f === SHOW_FROM_TONIGHT.from)
+        history.back();
     else navigate({ name: 'shows' });
 }
 

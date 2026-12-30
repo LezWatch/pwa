@@ -210,3 +210,28 @@ export const LockIcon = () => (
         <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </svg>
 );
+
+/** Tonight's Something new: two sparkles. */
+export const SparkleIcon = () => (
+    <svg {...props}>
+        <path d="M12 3l1.8 4.6L18.5 9l-4.7 1.4L12 15l-1.8-4.6L5.5 9l4.7-1.4z" />
+        <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+    </svg>
+);
+
+/** Tonight's A comfort rewatch: a mug of something warm. */
+export const MugIcon = () => (
+    <svg {...props}>
+        <path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z" />
+        <path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" />
+        <path d="M8 3v3M12 3v3" />
+    </svg>
+);
+
+/** Tonight's Surprise me: a die. */
+export const DieIcon = () => (
+    <svg {...props}>
+        <rect x="3" y="3" width="18" height="18" rx="3" />
+        <path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01" strokeWidth={3} />
+    </svg>
+);

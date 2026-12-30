@@ -1,5 +1,5 @@
 import type { MouseEvent } from 'react';
-import { backToList, leaveSearch, navigate, type Route } from '../router';
+import { backToList, leaveSearch, navigate, SHOW_FROM_TONIGHT, type Route } from '../router';
 import { HelpIcon, MoonIcon, SettingsIcon, SlidersIcon, TvIcon } from './icons';
 
 /** Asks Home to open the filter sheet once it has the list: how Filters works from Settings. */
@@ -37,7 +37,7 @@ export function BottomNav({
         e.preventDefault();
         if (current === 'tonight') return;
         // Opened from Tonight, going back restores its entry; otherwise there may be none behind.
-        if (current === 'tonight-list' && (history.state as { from?: unknown } | null)?.from === 'tonight') {
+        if (current === 'tonight-list' && (history.state as { from?: unknown } | null)?.from === SHOW_FROM_TONIGHT.from) {
             history.back();
         } else navigate({ name: 'tonight' });
     };

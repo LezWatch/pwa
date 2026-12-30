@@ -1,22 +1,235 @@
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { Settings } from '../../store';
-import { BottomNav } from '../results/BottomNav';
-import { navigate } from '../router';
+import { Alert } from '../design';
+import { BottomNav, OPEN_FILTERS_STATE } from '../results/BottomNav';
+import { ChevronIcon, DieIcon, MugIcon, SparkleIcon } from '../results/icons';
+import { cardText, headerLine } from '../results/labels';
+import { navigate, routePath, SHOW_FROM_TONIGHT, type Route } from '../router';
+import { airingDays } from '../tonight/airing';
+import { OnAir } from '../tonight/OnAir';
+import { nextSurprise, rewatchShows, surprisePool } from '../tonight/picks';
+import { SurpriseCard } from '../tonight/SurpriseCard';
+import { useTonightData } from '../tonight/useTonightData';
+
+type Surprise = { id: number; shown: number[] };
+
+/**
+ * What this screen keeps in its own history entry, so Back from a show brings it back: the
+ * Surprise card's pick and the picks already shown (null when it's closed), and the scroll.
+ */
+interface Saved {
+    surprise: Surprise | null;
+    scrollY: number;
+}
+
+const ids = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => Number.isSafeInteger(n));
+
+function saved(): Saved | null {
+    const t = (history.state as { tonight?: Record<string, unknown> } | null)?.tonight;
+    if (!t || !Number.isFinite(t.scrollY)) return null;
+    const s = t.surprise as { id?: unknown; shown?: unknown } | null | undefined;
+    const surprise = s && Number.isSafeInteger(s.id) && ids(s.shown) ? { id: s.id as number, shown: s.shown } : null;
+    return { surprise, scrollY: Math.max(0, t.scrollY as number) };
+}
+
+const entry = () => (history.state as object | null) ?? {};
+
+/** A plain left click; a new tab or window is the browser's to open. */
+const plain = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+const num = (n: number) => n.toLocaleString('en-US');
+const plural = (n: number, one: string, many: string) => `${num(n)} ${n === 1 ? one : many}`;
+
+function Choice({
+    href,
+    onClick,
+    icon,
+    tone,
+    title,
+    line,
+    ...button
+}: {
+    href?: string;
+    onClick(e: MouseEvent): void;
+    icon: ReactNode;
+    tone: 'new' | 'rewatch' | 'surprise';
+    title: string;
+    line: string | null;
+    disabled?: boolean;
+    'aria-expanded'?: boolean;
+}) {
+    const inner = (
+        <>
+            <span className={`lw-app-tonight__icon lw-app-tonight__icon--${tone}`}>{icon}</span>
+            <span className="lw-app-tonight__text">
+                <span className="lw-app-tonight__title">{title}</span>
+                {line ? <span className="lw-app-tonight__line">{line}</span> : null}
+            </span>
+        </>
+    );
+    return href ? (
+        <a className="lw-app-tonight__choice" href={href} onClick={onClick}>
+            {inner}
+        </a>
+    ) : (
+        <button type="button" className="lw-app-tonight__choice" onClick={onClick} {...button}>
+            {inner}
+        </button>
+    );
+}
 
 export function Tonight({ settings }: { settings: Settings }) {
+    const { catalogue, availability, marks, offline } = useTonightData();
+    // Read once, on mount: a fresh visit has none, so the card starts closed.
+    const [initial] = useState(saved);
+    const place = useRef(initial);
+    const [open, setOpen] = useState(initial?.surprise != null);
+    const [surprise, setSurprise] = useState<Surprise | null>(initial?.surprise ?? null);
+
+    const counts = useMemo(
+        () =>
+            catalogue && availability && marks
+                ? {
+                      liked: marks.liked.size,
+                      rewatch: rewatchShows(catalogue, availability, settings, marks, new Date().getFullYear()).length,
+                      pool: surprisePool(catalogue, availability, settings, marks),
+                  }
+                : null,
+        [catalogue, availability, marks, settings],
+    );
+    const poolIds = useMemo(() => counts?.pool.map((r) => r.show.id) ?? [], [counts]);
+
+    const days = useMemo(
+        () =>
+            catalogue
+                ? airingDays(catalogue, availability, settings, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+                : null,
+        [catalogue, availability, settings],
+    );
+
+    // Before paint, once there's something to scroll to: back where the person was.
+    const main = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const p = place.current;
+        if (!counts || !p) return;
+        place.current = null;
+        if (p.surprise) main.current?.querySelector<HTMLElement>('.lw-app-tonight__surprise a')?.focus({ preventScroll: true });
+        window.scrollTo(0, p.scrollY);
+    }, [counts]);
+
+    const go = (route: Route, state: unknown) => (e: MouseEvent) => {
+        if (!plain(e)) return;
+        e.preventDefault();
+        navigate(route, { state });
+    };
+
+    // Kept beside whatever else the entry holds, just before a show opens, for Back to bring back.
+    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number) => {
+        if (!plain(e)) return;
+        e.preventDefault();
+        const tonight: Saved = { surprise: open ? surprise : null, scrollY: window.scrollY };
+        history.replaceState({ ...entry(), tonight }, '', location.pathname);
+        navigate({ name: 'show', id }, { state: SHOW_FROM_TONIGHT });
+    };
+
+    const toggleSurprise = () => {
+        if (open) {
+            setOpen(false);
+            setSurprise(null);
+        } else {
+            setOpen(true);
+            setSurprise(nextSurprise(poolIds, []));
+        }
+    };
+
+    const pool = useMemo(() => new Map(counts?.pool.map((r) => [r.show.id, r]) ?? []), [counts]);
+    // A pick brought back from history may have left the pool since (the data changed): pick again.
+    useLayoutEffect(() => {
+        if (counts && surprise && !pool.has(surprise.id)) setSurprise(nextSurprise(poolIds, surprise.shown));
+    }, [counts, pool, poolIds, surprise]);
+
+    const pick = (() => {
+        const r = surprise ? pool.get(surprise.id) : undefined;
+        if (!r || !catalogue || !availability) return null;
+        const t = cardText(r, catalogue, availability, settings);
+        // The Shows list card's meta: service, star, score and warning.
+        const meta = [t.service, t.starLabel, t.score === null ? '' : `${t.score}/100`, t.hasWarning ? t.warning : '']
+            .filter(Boolean)
+            .join(' · ');
+        return { show: r.show, meta };
+    })();
+
     return (
-        <main className="lw-app-settings lw-app-has-nav">
-            <h1 className="lw-app-home__title">Tonight</h1>
-            <a
-                href="/shows"
-                onClick={(e) => {
-                    // A new tab or window is the browser's to open.
-                    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                    e.preventDefault();
-                    navigate({ name: 'shows' });
-                }}
-            >
-                Browse all shows
-            </a>
+        <main className="lw-app-settings lw-app-has-nav lw-app-tonight" ref={main}>
+            <header className="lw-app-tonight__top">
+                <h1 className="lw-app-home__title">Tonight</h1>
+                {availability ? <p className="lw-app-home__sub">{headerLine(availability, settings)}</p> : null}
+            </header>
+
+            {!catalogue && offline ? (
+                <Alert tone="warning" label="Offline">
+                    You're offline, and the show list hasn't downloaded yet. Connect once to see your shows.
+                </Alert>
+            ) : null}
+
+            <section className="lw-app-tonight__choices" aria-labelledby="lw-app-tonight-mood">
+                <h2 id="lw-app-tonight-mood" className="lw-app-tonight__heading">
+                    What are you in the mood for?
+                </h2>
+                <Choice
+                    href={routePath({ name: 'tonight-new' })}
+                    onClick={go({ name: 'tonight-new' }, SHOW_FROM_TONIGHT)}
+                    icon={<SparkleIcon />}
+                    tone="new"
+                    title="Something new, like what I love"
+                    line={
+                        counts
+                            ? counts.liked === 0
+                                ? 'Like a few shows to get picks'
+                                : `Based on ${plural(counts.liked, 'show', 'shows')} you liked`
+                            : null
+                    }
+                />
+                <Choice
+                    href={routePath({ name: 'tonight-rewatch' })}
+                    onClick={go({ name: 'tonight-rewatch' }, SHOW_FROM_TONIGHT)}
+                    icon={<MugIcon />}
+                    tone="rewatch"
+                    title="A comfort rewatch"
+                    line={
+                        counts
+                            ? counts.rewatch === 0
+                                ? 'Shows you watch and like will show up here'
+                                : `${plural(counts.rewatch, 'finished or long-running favourite', 'finished or long-running favourites')}`
+                            : null
+                    }
+                />
+                <Choice
+                    onClick={toggleSurprise}
+                    icon={<DieIcon />}
+                    tone="surprise"
+                    title="Surprise me"
+                    line={counts ? `One pick from ${plural(counts.pool.length, 'show', 'shows')} on your services` : 'Loading…'}
+                    disabled={!counts}
+                    aria-expanded={open && counts !== null}
+                />
+                {open && counts ? (
+                    <SurpriseCard
+                        pick={pick}
+                        onShow={openShow}
+                        onTryAnother={() => setSurprise(nextSurprise(poolIds, surprise?.shown ?? []))}
+                        onFilters={go({ name: 'shows' }, OPEN_FILTERS_STATE)}
+                    />
+                ) : null}
+
+                <a className="lw-app-tonight__browse" href={routePath({ name: 'shows' })} onClick={go({ name: 'shows' }, null)}>
+                    Browse all shows
+                    <ChevronIcon />
+                </a>
+            </section>
+
+            {days ? <OnAir days={days} onShow={openShow} /> : null}
+
             <BottomNav current="tonight" />
         </main>
     );
