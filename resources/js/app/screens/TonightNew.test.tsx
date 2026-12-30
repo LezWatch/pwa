@@ -127,7 +127,7 @@ it('opens a card from tonight, and Back restores the page, scroll and focus', as
     const replace = vi.spyOn(history, 'replaceState');
     await userEvent.click(card);
     expect(location.pathname).toBe(`/show/${id}`);
-    expect(history.state).toEqual({ from: 'tonight' });
+    expect(history.state).toEqual({ from: 'tonight', title: 'Something new', path: '/tonight/new' });
     const saved = replace.mock.calls.at(-1)!;
     expect(saved[0]).toEqual({ from: 'tonight', tonightList: { shown: 40, scrollY: 321, showId: id } });
 
@@ -144,7 +144,7 @@ it('opens a card from tonight, and Back restores the page, scroll and focus', as
 it('Tonight goes back when opened from Tonight', async () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     open();
-    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Tonight' }));
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Tonight' }));
     expect(back).toHaveBeenCalledOnce();
 });
 
@@ -152,7 +152,7 @@ it('Tonight goes to / when opened any other way', async () => {
     history.replaceState(null, '', '/tonight/new');
     const back = vi.spyOn(history, 'back');
     open();
-    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Tonight' }));
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Tonight' }));
     expect(location.pathname).toBe('/');
     expect(back).not.toHaveBeenCalled();
 });
@@ -163,4 +163,14 @@ it('counts Tonight use once when opened', async () => {
     expect(noteFeature).toHaveBeenCalledWith('tonight');
     await screen.findByRole('link', { name: 'Tonight', current: 'page' });
     expect(noteFeature).toHaveBeenCalledTimes(1);
+});
+
+it('with Rated only on, still lists unrated, unwatched shows', async () => {
+    await setLiked(1, true);
+    render(
+        <ReportContext.Provider value={vi.fn()}>
+            <TonightNew settings={{ ...settings, ratedOnly: true }} />
+        </ReportContext.Provider>,
+    );
+    await vi.waitFor(() => expect(cards().map((c) => c.dataset.showId)).toEqual(['2']));
 });

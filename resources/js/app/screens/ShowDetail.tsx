@@ -26,7 +26,7 @@ import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, ThumbsUpIcon, W
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
 import { markLabel, useMarks } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
-import { backFromShow, navigate, SHOW_FROM_SEARCH, SHOW_FROM_SIMILAR } from '../router';
+import { backFromShow, navigate, parseRoute, SHOW_FROM_SEARCH, SHOW_FROM_SIMILAR, SHOW_FROM_TONIGHT } from '../router';
 import { MoreLikeThis } from '../similar/MoreLikeThis';
 import type { Availability, Catalogue, Show } from '../types';
 import { lezwatchUrl, ShowLink } from './showLink';
@@ -52,12 +52,14 @@ interface SimilarPlace {
 }
 
 /** What this page's history entry says, read once on mount. */
-function readEntry(): { from: unknown; title: string | null; similar: SimilarPlace | null } {
-    const state = history.state as { from?: unknown; title?: unknown; similar?: Partial<SimilarPlace> } | null;
+function readEntry(): { from: unknown; title: string | null; path: string | null; similar: SimilarPlace | null } {
+    const state = history.state as { from?: unknown; title?: unknown; path?: unknown; similar?: Partial<SimilarPlace> } | null;
     const similar = state?.similar;
     return {
         from: state?.from,
         title: typeof state?.title === 'string' ? state.title : null,
+        // Only a path to one of this app's screens: it becomes the back link's href.
+        path: typeof state?.path === 'string' && parseRoute(state.path) ? state.path : null,
         similar: typeof similar?.scrollY === 'number' && typeof similar.showId === 'number' ? { scrollY: similar.scrollY, showId: similar.showId } : null,
     };
 }
@@ -241,12 +243,17 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         e.preventDefault();
         backFromShow();
     };
+    // Opened from Tonight or one of its lists, the way back is named for that screen and links to it.
+    const tonight = entry.from === SHOW_FROM_TONIGHT.from && entry.title !== null && entry.path !== null;
     const backName =
-        entry.from === SHOW_FROM_SIMILAR.from && entry.title !== null
+        (entry.from === SHOW_FROM_SIMILAR.from || tonight) && entry.title !== null
             ? `Back to ${entry.title}`
             : entry.from === SHOW_FROM_SEARCH.from
               ? 'Back to search'
               : 'Back to your shows';
+    const backHref = tonight && entry.path !== null ? entry.path : '/shows';
+    /** The offline and not-found buttons' text. */
+    const backText = tonight ? backName : 'Back to your shows';
 
     // A suggested show opens at the top: `navigate` doesn't scroll, and the row was near the bottom.
     // An entry with a saved place is being come back to, so it's restored below instead.
@@ -278,7 +285,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     const mark = markLabel(watched === true, rating !== null);
 
     const backLink = (className: string, children: ReactNode) => (
-        <a href="/shows" className={className} onClick={back} aria-label={backName}>
+        <a href={backHref} className={className} onClick={back} aria-label={backName}>
             {children}
         </a>
     );
@@ -299,13 +306,13 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                         <Alert tone="warning" label="Offline">
                             You're offline, and the show list hasn't downloaded yet. Connect once to see this show.
                         </Alert>
-                        {backLink('lw-btn lw-btn--outline lw-app-show__wide', 'Back to your shows')}
+                        {backLink('lw-btn lw-btn--outline lw-app-show__wide', backText)}
                     </>
                 ) : state.kind === 'missing' ? (
                     <section className="lw-app-show__missing">
                         <h1 className="lw-app-show__title">We can't find that show</h1>
                         <p>It isn't in the show list on this device. The link may be wrong, or the show was removed.</p>
-                        {backLink('lw-btn lw-btn--outline lw-app-show__wide', 'Back to your shows')}
+                        {backLink('lw-btn lw-btn--outline lw-app-show__wide', backText)}
                     </section>
                 ) : state.kind === 'found' ? (
                     <>

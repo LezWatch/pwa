@@ -1,10 +1,10 @@
-import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { noteFeature, type Settings } from '../../store';
 import { Alert } from '../design';
 import { BottomNav, OPEN_FILTERS_STATE } from '../results/BottomNav';
 import { ChevronIcon, DieIcon, MugIcon, SparkleIcon } from '../results/icons';
 import { cardText, headerLine } from '../results/labels';
-import { navigate, routePath, SHOW_FROM_TONIGHT, type Route } from '../router';
+import { navigate, routePath, SHOW_FROM_TONIGHT, showFromTonight, type Route } from '../router';
 import { airingDays } from '../tonight/airing';
 import { OnAir } from '../tonight/OnAir';
 import { nextSurprise, rewatchShows, surprisePool } from '../tonight/picks';
@@ -13,13 +13,18 @@ import { useTonightData } from '../tonight/useTonightData';
 
 type Surprise = { id: number; shown: number[] };
 
+/** What was tapped to leave: a show's id (the Surprise card or an On air row), or a choice. */
+type Opener = number | 'new' | 'rewatch';
+
 /**
- * What this screen keeps in its own history entry, so Back from a show brings it back: the
- * Surprise card's pick and the picks already shown (null when it's closed), and the scroll.
+ * What this screen keeps in its own history entry, so Back brings it back as it was left: the
+ * Surprise card's pick and the picks already shown (null when it's closed), the scroll, and
+ * what was tapped, to focus again.
  */
 interface Saved {
     surprise: Surprise | null;
     scrollY: number;
+    opener: Opener | null;
 }
 
 const ids = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => Number.isSafeInteger(n));
@@ -29,8 +34,18 @@ function saved(): Saved | null {
     if (!t || !Number.isFinite(t.scrollY)) return null;
     const s = t.surprise as { id?: unknown; shown?: unknown } | null | undefined;
     const surprise = s && Number.isSafeInteger(s.id) && ids(s.shown) ? { id: s.id as number, shown: s.shown } : null;
-    return { surprise, scrollY: Math.max(0, t.scrollY as number) };
+    const o = t.opener;
+    const opener = Number.isSafeInteger(o) || o === 'new' || o === 'rewatch' ? (o as Opener) : null;
+    return { surprise, scrollY: Math.max(0, t.scrollY as number), opener };
 }
+
+const SURPRISE_ID = 'lw-app-tonight-surprise';
+
+/** Shows open with Tonight's name and path, for their back link. */
+const OPEN_SHOW = showFromTonight({ name: 'tonight' });
+
+const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 const entry = () => (history.state as object | null) ?? {};
 
@@ -57,6 +72,7 @@ function Choice({
     line: string | null;
     disabled?: boolean;
     'aria-expanded'?: boolean;
+    'aria-controls'?: string;
 }) {
     const inner = (
         <>
@@ -68,7 +84,7 @@ function Choice({
         </>
     );
     return href ? (
-        <a className="lw-app-tonight__choice" href={href} onClick={onClick}>
+        <a className="lw-app-tonight__choice" href={href} onClick={onClick} data-choice={tone}>
             {inner}
         </a>
     ) : (
@@ -86,40 +102,66 @@ export function Tonight({ settings }: { settings: Settings }) {
     const [open, setOpen] = useState(initial?.surprise != null);
     const [surprise, setSurprise] = useState<Surprise | null>(initial?.surprise ?? null);
 
+    // Today, for On air's days and the rewatch year: moved on at local midnight, or when the
+    // screen comes back into view on a later day.
+    const [now, setNow] = useState(() => new Date());
+    useEffect(() => {
+        const refresh = () => setNow((prev) => (sameDay(prev, new Date()) ? prev : new Date()));
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') refresh();
+        };
+        const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+        // A second past, so a timer that fires a touch early still lands on the new day.
+        const timer = setTimeout(refresh, midnight.getTime() - now.getTime() + 1000);
+        document.addEventListener('visibilitychange', onVisible);
+        return () => {
+            clearTimeout(timer);
+            document.removeEventListener('visibilitychange', onVisible);
+        };
+    }, [now]);
+
     const counts = useMemo(
         () =>
             catalogue && availability && marks
                 ? {
                       liked: marks.liked.size,
-                      rewatch: rewatchShows(catalogue, availability, settings, marks, new Date().getFullYear()).length,
+                      rewatch: rewatchShows(catalogue, availability, settings, marks, now.getFullYear()).length,
                       pool: surprisePool(catalogue, availability, settings, marks),
                   }
                 : null,
-        [catalogue, availability, marks, settings],
+        [catalogue, availability, marks, settings, now],
     );
     const poolIds = useMemo(() => counts?.pool.map((r) => r.show.id) ?? [], [counts]);
 
     const days = useMemo(
         () =>
             catalogue
-                ? airingDays(catalogue, availability, settings, new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+                ? airingDays(catalogue, availability, settings, now, Intl.DateTimeFormat().resolvedOptions().timeZone)
                 : null,
-        [catalogue, availability, settings],
+        [catalogue, availability, settings, now],
     );
 
-    const go = (route: Route, state: unknown) => (e: MouseEvent) => {
-        if (!plain(e)) return;
-        e.preventDefault();
-        navigate(route, { state });
+    // The screen as it is now, kept beside whatever else the entry holds just before leaving it,
+    // for Back to bring back.
+    const keep = (opener: Opener | null) => {
+        const tonight: Saved = { surprise: open ? surprise : null, scrollY: window.scrollY, opener };
+        history.replaceState({ ...entry(), tonight }, '', location.pathname);
     };
 
-    // Kept beside whatever else the entry holds, just before a show opens, for Back to bring back.
+    const go =
+        (route: Route, state: unknown, opener: Opener | null = null) =>
+        (e: MouseEvent) => {
+            if (!plain(e)) return;
+            e.preventDefault();
+            keep(opener);
+            navigate(route, { state });
+        };
+
     const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number) => {
         if (!plain(e)) return;
         e.preventDefault();
-        const tonight: Saved = { surprise: open ? surprise : null, scrollY: window.scrollY };
-        history.replaceState({ ...entry(), tonight }, '', location.pathname);
-        navigate({ name: 'show', id }, { state: SHOW_FROM_TONIGHT });
+        keep(id);
+        navigate({ name: 'show', id }, { state: OPEN_SHOW });
     };
 
     // Tonight use is counted on the first Surprise me tap that opens the card, once a mount.
@@ -147,14 +189,18 @@ export function Tonight({ settings }: { settings: Settings }) {
         }
     }, [open, counts, pool, poolIds, surprise]);
 
-    // Before paint, once the data and the pick have settled: back where the person was.
+    // Before paint, once the data and the pick have settled: back where the person was, on what
+    // they tapped. If that's gone (the card picked again), See the show, when the card is open.
     const main = useRef<HTMLElement>(null);
     useLayoutEffect(() => {
         const p = place.current;
         if (!counts || !p) return;
         if (p.surprise && poolIds.length > 0 && !(surprise && pool.has(surprise.id))) return;
         place.current = null;
-        main.current?.querySelector<HTMLElement>('[data-see-show]')?.focus({ preventScroll: true });
+        const o = p.opener;
+        const opener =
+            o === null ? null : main.current?.querySelector<HTMLElement>(typeof o === 'number' ? `[data-show-id="${o}"]` : `[data-choice="${o}"]`);
+        (opener ?? main.current?.querySelector<HTMLElement>('[data-see-show]'))?.focus({ preventScroll: true });
         window.scrollTo(0, p.scrollY);
     }, [counts, pool, poolIds, surprise]);
 
@@ -188,7 +234,7 @@ export function Tonight({ settings }: { settings: Settings }) {
                 </h2>
                 <Choice
                     href={routePath({ name: 'tonight-new' })}
-                    onClick={go({ name: 'tonight-new' }, SHOW_FROM_TONIGHT)}
+                    onClick={go({ name: 'tonight-new' }, SHOW_FROM_TONIGHT, 'new')}
                     icon={<SparkleIcon />}
                     tone="new"
                     title="Something new, like what I love"
@@ -202,7 +248,7 @@ export function Tonight({ settings }: { settings: Settings }) {
                 />
                 <Choice
                     href={routePath({ name: 'tonight-rewatch' })}
-                    onClick={go({ name: 'tonight-rewatch' }, SHOW_FROM_TONIGHT)}
+                    onClick={go({ name: 'tonight-rewatch' }, SHOW_FROM_TONIGHT, 'rewatch')}
                     icon={<MugIcon />}
                     tone="rewatch"
                     title="A comfort rewatch"
@@ -222,10 +268,13 @@ export function Tonight({ settings }: { settings: Settings }) {
                     line={counts ? `One pick from ${plural(counts.pool.length, 'show', 'shows')} on your services` : 'Loading…'}
                     disabled={!counts}
                     aria-expanded={open && counts !== null}
+                    aria-controls={open && counts ? SURPRISE_ID : undefined}
                 />
                 {open && counts ? (
                     <SurpriseCard
+                        id={SURPRISE_ID}
                         pick={pick}
+                        only={poolIds.length === 1}
                         onShow={openShow}
                         onTryAnother={() => setSurprise(nextSurprise(poolIds, surprise?.shown ?? []))}
                         onFilters={go({ name: 'shows' }, OPEN_FILTERS_STATE)}

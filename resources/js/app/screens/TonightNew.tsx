@@ -5,10 +5,13 @@ import { OPEN_FILTERS_STATE } from '../results/BottomNav';
 import type { Result } from '../results/filter';
 import { cardText, countLabel } from '../results/labels';
 import { ShowCard } from '../results/ShowCard';
-import { LOVED_FROM_TONIGHT_NEW, navigate, routePath, SHOW_FROM_TONIGHT, type Route } from '../router';
+import { LOVED_FROM_TONIGHT_NEW, navigate, routePath, showFromTonight, type Route } from '../router';
 import { coldStartPicks, newPicks } from '../tonight/picks';
 import { plain, TonightList, useListPlace } from '../tonight/TonightList';
 import { useTonightData } from '../tonight/useTonightData';
+
+/** Shows open with this list's name and path, for their back link. */
+const OPEN_STATE = showFromTonight({ name: 'tonight-new' });
 
 /** Cards shown at first, and added by each "Show more". */
 const PAGE = 20;
@@ -101,7 +104,7 @@ export function TonightNew({ settings }: { settings: Settings }) {
                                 title={result.show.title}
                                 text={cardText(result, list.catalogue, list.availability, settings)}
                                 note={note}
-                                openState={SHOW_FROM_TONIGHT}
+                                openState={OPEN_STATE}
                                 onOpen={() => keep(result.show.id, shown)}
                             />
                         ))}

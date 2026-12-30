@@ -3,11 +3,14 @@ import { noteFeature, type Settings } from '../../store';
 import { showMark } from '../results/marks';
 import { cardText } from '../results/labels';
 import { ShowCard } from '../results/ShowCard';
-import { navigate, routePath, SHOW_FROM_TONIGHT } from '../router';
+import { navigate, routePath, showFromTonight } from '../router';
 import { rewatchShows } from '../tonight/picks';
 import { plain, TonightList, useListPlace } from '../tonight/TonightList';
 import { useTonightData } from '../tonight/useTonightData';
 import type { Show } from '../types';
+
+/** Shows open with this list's name and path, for their back link. */
+const OPEN_STATE = showFromTonight({ name: 'tonight-rewatch' });
 
 /** "Ended 2021 · 4 seasons", or "Still on · 22 seasons". */
 function status(show: Show): string {
@@ -72,7 +75,7 @@ export function TonightRewatch({ settings }: { settings: Settings }) {
                                 }}
                                 note={status(r.show)}
                                 mark={showMark(list.marks, r.show.id)}
-                                openState={SHOW_FROM_TONIGHT}
+                                openState={OPEN_STATE}
                                 onOpen={() => keep(r.show.id, list.shows.length)}
                             />
                         );

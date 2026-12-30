@@ -118,7 +118,7 @@ it('opens a card from tonight and keeps its place', async () => {
     const replace = vi.spyOn(history, 'replaceState');
     await userEvent.click(cards()[0]);
     expect(location.pathname).toBe('/show/1');
-    expect(history.state).toEqual({ from: 'tonight' });
+    expect(history.state).toEqual({ from: 'tonight', title: 'A comfort rewatch', path: '/tonight/rewatch' });
     const saved = replace.mock.calls.at(-1)!;
     expect(saved[0]).toEqual({ from: 'tonight', tonightList: { shown: 1, scrollY: 50, showId: 1 } });
 
@@ -134,7 +134,7 @@ it('opens a card from tonight and keeps its place', async () => {
 it('Tonight goes back when opened from Tonight, and to / otherwise', async () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     open();
-    const link = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Tonight' });
+    const link = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Tonight' });
     await userEvent.click(link());
     expect(back).toHaveBeenCalledOnce();
     history.replaceState(null, '', '/tonight/rewatch');

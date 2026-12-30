@@ -22,6 +22,7 @@ export function OnAir({ days, onShow }: { days: AiringDay[]; onShow(e: MouseEven
                                     <a
                                         className="lw-app-tonight__row"
                                         href={routePath({ name: 'show', id: row.show.id })}
+                                        data-show-id={row.show.id}
                                         onClick={(e) => onShow(e, row.show.id)}
                                     >
                                         <span className="lw-app-tonight__time">{row.time}</span>

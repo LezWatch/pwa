@@ -76,7 +76,7 @@ export function TonightList({
     return (
         <main className="lw-app-tonight-list lw-app-has-nav" ref={main}>
             <header>
-                <a href={routePath({ name: 'tonight' })} className="lw-app-tonight__back" onClick={back}>
+                <a href={routePath({ name: 'tonight' })} className="lw-app-tonight__back" onClick={back} aria-label="Back to Tonight">
                     <BackIcon />
                     Tonight
                 </a>

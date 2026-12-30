@@ -107,6 +107,16 @@ export const SHOW_FROM_SIMILAR = { from: 'similar' } as const;
 /** The state a show or a Tonight list is opened with from Tonight, so Back returns to its entry and place. */
 export const SHOW_FROM_TONIGHT = { from: 'tonight' } as const;
 
+/**
+ * The state a show is opened with from Tonight or one of its lists: the screen's name and path,
+ * for the show's back link. Back itself still goes back to that screen's entry and place.
+ */
+export const showFromTonight = (route: { name: 'tonight' | 'tonight-new' | 'tonight-rewatch' }) => ({
+    ...SHOW_FROM_TONIGHT,
+    title: route.name === 'tonight' ? 'Tonight' : route.name === 'tonight-new' ? 'Something new' : 'A comfort rewatch',
+    path: routePath(route),
+});
+
 /** The state Shows you've loved is opened with from Something new, so Done returns there. */
 export const LOVED_FROM_TONIGHT_NEW = { from: 'tonight-new' } as const;
 
