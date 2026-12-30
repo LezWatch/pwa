@@ -464,7 +464,7 @@ class DeployScriptTest extends TestCase
         // children inherit that, but sshd's children get the default, so perl resets it.
         $front = new Process(
             ['perl', '-e', '$SIG{PIPE} = "DEFAULT"; exec @ARGV or die',
-                'bash', '-c', 'bash "$0" --ssh | head -c 1 >/dev/null', $this->checkout.'/scripts/deploy.sh'],
+                'bash', '-c', 'bash "$0" --ssh 9>&- | head -c 1 >/dev/null', $this->checkout.'/scripts/deploy.sh'],
             env: $this->process(['--ssh'], ['SSH_ORIGINAL_COMMAND' => "deploy {$sha}"])->getEnv(),
             timeout: 60,
         );
@@ -602,8 +602,11 @@ class DeployScriptTest extends TestCase
      */
     private function process(array $args, array $env = [], ?string $script = null): Process
     {
+        // deploy.sh treats an open fd 9 as "a deploy holds the lock". PHP can leak its own
+        // files to children (Local's PHP prepends a bootstrap that lands on fd 9 under
+        // `php artisan test`), so close it, as sshd does, before the script starts.
         return new Process(
-            ['bash', $script ?? $this->checkout.'/scripts/deploy.sh', ...$args],
+            ['bash', '-c', 'exec bash "$0" "$@" 9>&-', $script ?? $this->checkout.'/scripts/deploy.sh', ...$args],
             env: $env + [
                 'PATH' => $this->root.'/bin:'.getenv('PATH'),
                 'DEPLOY_DIR' => $this->checkout,
