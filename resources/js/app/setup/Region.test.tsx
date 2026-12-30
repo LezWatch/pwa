@@ -223,7 +223,7 @@ it('on reload keeps a saved rest-only service pressed with Show all open', async
     expect(screen.queryByRole('button', { name: 'Show all services' })).toBeNull();
 });
 
-it('after setup is complete, the button says Save and goes home in place of this entry', async () => {
+it('after setup is complete, the button says Save and goes to the list in place of this entry', async () => {
     await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
     render(<Region />);
     await country();
@@ -231,7 +231,7 @@ it('after setup is complete, the button says Save and goes home in place of this
     const before = history.length;
     const save = await screen.findByRole('button', { name: 'Save' });
     await userEvent.click(save);
-    await vi.waitFor(() => expect(location.pathname).toBe('/'));
+    await vi.waitFor(() => expect(location.pathname).toBe('/shows'));
     expect(history.length).toBe(before);
     const s = await getSettings();
     expect(s.region).toBe('US');

@@ -93,6 +93,21 @@ Set the viewport to 360 wide, then check 390 too. Open The Lantern Years (http:/
 - [ ] Scroll down and tap Diamond Girls. It opens at the top, and its back link is named "Back to The Lantern Years". Back returns to The Lantern Years at the same place, with the Diamond Girls row focused.
 - [ ] On Diamond Girls, tap Not for me, then Back. The Lantern Years no longer lists it, focus is on "More like this", and the page is where it was (or at its new bottom, now that it is one row shorter).
 
+## 1.2.0: Tonight
+
+Set the viewport to 360 wide, then check 390 too. Like at least one watched show first (The Lantern Years works), so every choice has something to show.
+
+The fixture's airing entries are dated November 2026, so On air this week reads "Nothing airing this week that we track." To see rows, open the browser console before Tonight loads and wrap `fetch` so `/api/shows` returns `airing` entries dated today, tomorrow and the day after: one timed, two all-day, one of them episode 1.
+
+- [ ] Tonight (http://localhost:5199/) reads "Tonight", the region and services line, "What are you in the mood for?" and the three choices, each with an icon, a title and a count line.
+- [ ] The bottom bar has five tabs, Tonight · Shows · Filters · Settings · Help, with Tonight current. No label wraps.
+- [ ] Tap Surprise me. The card opens under it with a title, a meta line, See the show and Try another, side by side and each at least 44px tall. Try another changes the show. Tapping Surprise me again closes it.
+- [ ] Open the card, tap See the show, then Back. The same card and show are there.
+- [ ] On air this week groups rows under "Tonight · …" and the next days. All-day rows read "All day", a first episode reads "Premiere", and a show on your services reads "Also on …".
+- [ ] Something new (http://localhost:5199/tonight/new) has a "Tonight" back link, the title, the count line and cards with a "Because you liked …" line. Open a card, then Back: the list is where it was.
+- [ ] A comfort rewatch (http://localhost:5199/tonight/rewatch) lists The Lantern Years with "Ended 2023 · 3 seasons".
+- [ ] On every screen nothing scrolls sideways and every link and button is at least 44px tall.
+
 ## Compare with the design
 
 Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.
@@ -109,6 +124,14 @@ As of 0.4.0:
 - On the sub-pages and the setup term steps, "Search genres" or "Search tropes" shows twice, once as the field's label and once as its placeholder.
 
 ## Last check
+
+1.2.0, 2026-12-30, only the "Tonight" section, at 360x780 in the built-in browser. Every box passed after one fix: See the show and Try another were 38px tall, and are now 44px. The page is 360px wide on every screen. Screenshots in `docs/design/checks/1.2.0/`:
+
+- `d1-tonight-360x780.jpg`: Tonight on first load, before On air had rows.
+- `d1-tonight-surprise-360x780.jpg`: the Surprise card open, with On air this week below.
+- `d1-tonight-on-air-360x780.jpg`: On air this week with rows over three days.
+- `d2-something-new-360x780.jpg`: Something new, based on one liked show.
+- `d3-comfort-rewatch-360x780.jpg`: A comfort rewatch with The Lantern Years.
 
 1.1.0, 2026-12-23, only the "Liked it and Not for me" section, at 360x780 in the built-in browser, all boxes passed (Liked it and Not for me are 158x44 each). Screenshots in `docs/design/checks/1.1.0/`:
 

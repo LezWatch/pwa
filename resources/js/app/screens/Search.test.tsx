@@ -149,12 +149,12 @@ it('focuses the box when the saved query is only spaces', async () => {
     await vi.waitFor(() => expect(document.activeElement).toBe(input));
 });
 
-it('the back link goes home after a direct visit', async () => {
+it('the back link goes to the list after a direct visit', async () => {
     history.replaceState(null, '', '/search');
     open();
     await box();
     await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('shows the offline alert when the catalogue is not there', async () => {

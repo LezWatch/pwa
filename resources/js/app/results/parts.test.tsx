@@ -107,20 +107,58 @@ it('names chips accessibly and reports the clicked button', async () => {
     expect(onOpen).toHaveBeenLastCalledWith(filters);
 });
 
-it('has four nav items, Shows current', () => {
-    render(<BottomNav current="shows" onFilters={() => {}} />);
-    const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(4);
-    expect(within(nav).getByRole('link', { name: 'Shows' }).getAttribute('aria-current')).toBe('page');
-    expect(within(nav).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBeNull();
-});
-
-it('has Help where Region was, and no Region item: region and services are in Settings', () => {
+it('reads Tonight, Shows, Filters, Settings, Help, with no Region item: region and services are in Settings', () => {
     render(<BottomNav current="shows" onFilters={() => {}} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const items = [...nav.querySelectorAll('a, button')].map((el) => el.textContent);
-    expect(items).toEqual(['Shows', 'Filters', 'Help', 'Settings']);
+    expect(items).toEqual(['Tonight', 'Shows', 'Filters', 'Settings', 'Help']);
     expect(within(nav).queryByRole('link', { name: 'Region' })).toBeNull();
+});
+
+it.each([
+    ['tonight', 'Tonight'],
+    ['tonight-list', 'Tonight'],
+    ['shows', 'Shows'],
+    ['show', 'Shows'],
+    ['search', 'Shows'],
+    ['not-for-me', 'Settings'],
+] as const)('on %s, only %s is current', (current, name) => {
+    render(<BottomNav current={current} />);
+    const marked = screen.getByRole('navigation', { name: 'Main' }).querySelectorAll('[aria-current="page"]');
+    expect([...marked].map((el) => el.textContent)).toEqual([name]);
+});
+
+it('on Shows, Tonight goes to /', async () => {
+    history.replaceState(null, '', '/shows');
+    render(<BottomNav current="shows" onFilters={() => {}} />);
+    await userEvent.click(screen.getByRole('link', { name: 'Tonight' }));
+    expect(location.pathname).toBe('/');
+});
+
+it('on Tonight, Shows goes to /shows and Tonight stays put', async () => {
+    render(<BottomNav current="tonight" />);
+    const push = vi.spyOn(history, 'pushState');
+    await userEvent.click(screen.getByRole('link', { name: 'Tonight' }));
+    expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
+    await userEvent.click(screen.getByRole('link', { name: 'Shows' }));
+    expect(location.pathname).toBe('/shows');
+});
+
+it('on a Tonight list opened from Tonight, the Tonight tab goes back', async () => {
+    history.replaceState({ from: 'tonight' }, '', '/tonight/new');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    render(<BottomNav current="tonight-list" />);
+    await userEvent.click(screen.getByRole('link', { name: 'Tonight' }));
+    expect(back).toHaveBeenCalledOnce();
+    back.mockRestore();
+});
+
+it('on a Tonight list opened any other way, the Tonight tab goes to /', async () => {
+    history.replaceState(null, '', '/tonight/rewatch');
+    render(<BottomNav current="tonight-list" />);
+    await userEvent.click(screen.getByRole('link', { name: 'Tonight' }));
+    expect(location.pathname).toBe('/');
 });
 
 it('Help navigates to /help', async () => {
@@ -188,7 +226,7 @@ it('on a show, Filters goes to Shows asking for the sheet', async () => {
     history.replaceState(null, '', '/show/90001');
     render(<BottomNav current="show" />);
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     expect((history.state as { openFilters?: boolean } | null)?.openFilters).toBe(true);
 });
 
@@ -196,7 +234,7 @@ it('on Settings, Filters goes to Shows asking for the sheet', async () => {
     history.replaceState(null, '', '/settings');
     render(<BottomNav current="settings" />);
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     expect((history.state as { openFilters?: boolean } | null)?.openFilters).toBe(true);
 });
 

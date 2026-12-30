@@ -13,9 +13,17 @@ The last section gets the "Send feedback" button and the app version under it, s
 keep feedback last. The button's address is in screens/Help.tsx.
 -->
 
+## Tonight
+
+Tonight is for when you don't know what to watch. "Something new" finds shows you haven't watched, based on the shows you liked and your filters. "A comfort rewatch" lists shows you've watched and liked that have ended or have 10 seasons or more. "Surprise me" picks one show on your services at random.
+
+On air this week lists every new episode of a show LezWatch.TV tracks, in your own time. It says "Also on" when the show streams on one of your services.
+
+All of this is worked out on your phone.
+
 ## What is this app?
 
-It finds shows from the LezWatch.TV catalogue that you can watch where you live. Pick your region and streaming services, then filter by genre and trope, and hide content you'd rather not see.
+It finds shows from the LezWatch.TV catalogue that you can watch where you live. Pick your region and streaming services, then filter by genre and trope, and hide content you'd rather not see. The full list is under the Shows tab.
 
 ## Where does the streaming information come from?
 

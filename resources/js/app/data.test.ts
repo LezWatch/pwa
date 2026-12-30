@@ -23,7 +23,38 @@ function stub(res: Response | Error) {
 
 it('reports fromCache when the worker marks the answer', async () => {
     stub(new Response('{"shows":[]}', { headers: { 'X-LWTV-Cache': 'hit' } }));
-    expect(await loadCatalogue()).toEqual({ data: { shows: [] }, fromCache: true });
+    expect(await loadCatalogue()).toEqual({ data: { shows: [], airing: [] }, fromCache: true });
+});
+
+it('reads a catalogue cached before airing existed as nothing airing', async () => {
+    stub(new Response('{"shows":[]}', { headers: { 'X-LWTV-Cache': 'hit' } }));
+    expect((await loadCatalogue()).data.airing).toEqual([]);
+});
+
+it('keeps the airing list WordPress sent', async () => {
+    const entry = {
+        show_id: 1,
+        airs_at: '2027-01-01T05:00:00Z',
+        air_date: '2027-01-01',
+        season: 4,
+        episode: 7,
+        episode_title: 'Oops! All Berries',
+        all_day: true,
+    };
+    stub(new Response(JSON.stringify({ shows: [{ id: 1 }], airing: [entry] })));
+    expect((await loadCatalogue()).data.airing).toEqual([entry]);
+});
+
+it('withShowDefaults reads a trope without a known category as na', () => {
+    const tropes = {
+        '1': { slug: 'happy-ending', name: 'Happy Ending', category: 'good' },
+        '2': { slug: 'coming-out', name: 'Coming Out' },
+        '3': { slug: 'subtext', name: 'Subtext', category: 'meh' },
+        '4': { slug: 'erasure', name: 'Erasure', category: null },
+    };
+    const out = withShowDefaults({ shows: [], terms: { tropes } } as unknown as Catalogue);
+    expect(Object.values(out.terms.tropes).map((t) => t.category)).toEqual(['good', 'na', 'na', 'na']);
+    expect(out.terms.tropes['2']).toEqual({ slug: 'coming-out', name: 'Coming Out', category: 'na' });
 });
 
 it('reads a show cached before we_love and seasons existed as not loved and unknown', async () => {

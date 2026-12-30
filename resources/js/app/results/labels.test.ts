@@ -27,11 +27,12 @@ function show(overrides: Partial<Show> = {}): Show {
 const cat: Catalogue = {
     schema_version: 1, generated_at: '', data_version: '',
     terms: {
-        tropes: { 101: { slug: 'a', name: 'Zebra' }, 102: { slug: 'b', name: 'Apple' }, 103: { slug: 'c', name: 'Mango' } },
+        tropes: { 101: { slug: 'a', name: 'Zebra', category: 'na' }, 102: { slug: 'b', name: 'Apple', category: 'na' }, 103: { slug: 'c', name: 'Mango', category: 'na' } },
         genres: { 201: { slug: 'drama', name: 'Drama' }, 202: { slug: 'comedy', name: 'Comedy' }, 203: { slug: 'horror', name: 'Horror' } },
         formats: { 7: { slug: 'tv', name: 'TV Show' } }, countries: {}, stations: {},
     },
     shows: [],
+    airing: [],
 };
 
 const names = ['Netflix', 'Max', 'Prime Video', 'Hulu', 'Tubi'];

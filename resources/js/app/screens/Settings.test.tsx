@@ -25,6 +25,17 @@ import { reload } from '../reload';
 import { PRIVACY_URL, Settings } from './Settings';
 
 vi.mock('../reload', () => ({ reload: vi.fn() }));
+// Real encryption, at the lowest work factor a backup may use, as the store tests do.
+// The full 600,000 PBKDF2 rounds, run twice inside a 1s wait, made these tests the first
+// to time out on a busy machine. The work factor itself is covered in backup-format.test.ts.
+vi.mock('../../store/backup-format', async (orig) => {
+    const real = await orig<typeof import('../../store/backup-format')>();
+    return {
+        ...real,
+        encryptBackup: (plain: Parameters<typeof real.encryptBackup>[0], passphrase: string) =>
+            real.encryptBackup(plain, passphrase, real.MIN_ITERATIONS),
+    };
+});
 const avail = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock('../data', async (orig) => ({
     ...(await orig<typeof import('../data')>()),

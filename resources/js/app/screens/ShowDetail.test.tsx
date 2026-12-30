@@ -32,7 +32,7 @@ import { OfflineError } from '../data';
 import { faceOf } from '../rating/faces';
 import { LoveIcon, ThumbsUpIcon } from '../results/icons';
 import { ReportContext } from '../errors';
-import { SHOW_FROM_LIST, SHOW_FROM_SIMILAR } from '../router';
+import { SHOW_FROM_LIST, SHOW_FROM_SIMILAR, showFromTonight } from '../router';
 import type { Catalogue } from '../types';
 import { ShowDetail } from './ShowDetail';
 
@@ -376,7 +376,7 @@ it('a show not in the cached list gets a not-found state with a way back', async
     expect(await screen.findByRole('heading', { level: 1, name: "We can't find that show" })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark as watched' })).toBeNull();
     await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('offline with no saved list, it says so and offers the way back', async () => {
@@ -399,7 +399,7 @@ it('Back goes back in history when the list opened the show', async () => {
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     const link = screen.getByRole('link', { name: 'Back to your shows' });
-    expect(link.getAttribute('href')).toBe('/');
+    expect(link.getAttribute('href')).toBe('/shows');
     await userEvent.click(link);
     expect(back).toHaveBeenCalledOnce();
 });
@@ -425,11 +425,46 @@ it('leaves a modified click on Back to the browser', async () => {
     expect(back).not.toHaveBeenCalled();
 });
 
+it.each([
+    [{ name: 'tonight' } as const, 'Back to Tonight', '/'],
+    [{ name: 'tonight-new' } as const, 'Back to Something new', '/tonight/new'],
+    [{ name: 'tonight-rewatch' } as const, 'Back to A comfort rewatch', '/tonight/rewatch'],
+])('opened from %o, Back is named for that screen, links to it and goes back', async (route, name, path) => {
+    history.replaceState(showFromTonight(route), '', '/show/90001');
+    await open();
+    await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    expect(screen.queryByRole('link', { name: 'Back to your shows' })).toBeNull();
+    const link = screen.getByRole('link', { name });
+    expect(link.getAttribute('href')).toBe(path);
+    await userEvent.click(link);
+    expect(back).toHaveBeenCalledOnce();
+});
+
+it('opened from Tonight, the not-found way back is named for Tonight', async () => {
+    history.replaceState(showFromTonight({ name: 'tonight-new' }), '', '/show/123456');
+    await open(123456);
+    expect(await screen.findByRole('heading', { level: 1, name: "We can't find that show" })).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Back to Something new' });
+    expect(link.textContent).toBe('Back to Something new');
+    expect(link.getAttribute('href')).toBe('/tonight/new');
+});
+
+it('opened from Tonight while offline, the way back is named for Tonight', async () => {
+    data.error = new OfflineError();
+    history.replaceState(showFromTonight({ name: 'tonight' }), '', '/show/90001');
+    await open();
+    expect(await screen.findByText(/You're offline/)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Back to Tonight' });
+    expect(link.textContent).toBe('Back to Tonight');
+    expect(link.getAttribute('href')).toBe('/');
+});
+
 it('Back opens the list when the show was opened directly', async () => {
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
     await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('has the main nav, with Shows as the current screen', async () => {

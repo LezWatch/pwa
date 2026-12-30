@@ -37,7 +37,7 @@ function show(overrides: Partial<Show> = {}): Show {
 
 function catalogue(shows: Show[], tropeIds: number[] = [101, 102, 103]): Catalogue {
     const tropes: Catalogue['terms']['tropes'] = {};
-    for (const id of tropeIds) tropes[id] = { slug: `t${id}`, name: `Trope ${id}` };
+    for (const id of tropeIds) tropes[id] = { slug: `t${id}`, name: `Trope ${id}`, category: 'na' };
     const genres: Catalogue['terms']['genres'] = {};
     for (const id of [201, 202, 203]) genres[id] = { slug: `g${id}`, name: `Genre ${id}` };
     return {
@@ -46,6 +46,7 @@ function catalogue(shows: Show[], tropeIds: number[] = [101, 102, 103]): Catalog
         data_version: '',
         terms: { tropes, genres, formats: {}, countries: {}, stations: {} },
         shows,
+        airing: [],
     };
 }
 
@@ -361,7 +362,7 @@ describe('reason', () => {
 
 describe('watched and rated suggestions', () => {
     // 1 and 2 are watched; 2 and 3 are rated Meh or lower.
-    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]), ratings: new Map(), liked: new Set(), hidden: new Set() };
+    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]), ratings: new Map(), liked: new Set(), likedAt: new Map(), hidden: new Set() };
     const three = () => [show({ id: 1 }), show({ id: 2 }), show({ id: 3 })];
     const a = () => avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
 

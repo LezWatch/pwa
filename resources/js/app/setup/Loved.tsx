@@ -6,7 +6,7 @@ import { useReport } from '../errors';
 import { byName } from '../results/filter';
 import { ThumbsUpIcon } from '../results/icons';
 import { useMarks, type Marks } from '../results/marks';
-import { navigate } from '../router';
+import { LOVED_FROM_TONIGHT_NEW, navigate } from '../router';
 import { TitleSearch } from '../search/TitleSearch';
 import type { Catalogue, Show } from '../types';
 import { SetupLayout } from './SetupLayout';
@@ -19,7 +19,7 @@ const HINT = 'Pick 3 or more for better suggestions.';
 /**
  * Setup step 4: shows the person has watched and liked, marked Liked on this phone.
  * Never a rating, so these taps don't count toward anyone's viewer score.
- * After setup it's opened from Settings, and Done goes back there.
+ * After setup it's opened from Settings or Something new, and Done goes back to whichever it was.
  */
 export function Loved({ setupComplete }: { setupComplete: boolean }) {
     const report = useReport();
@@ -95,8 +95,12 @@ export function Loved({ setupComplete }: { setupComplete: boolean }) {
             .finally(() => pending.current.delete(show.id));
     };
 
-    const leave = () =>
-        setupComplete ? navigate({ name: 'settings' }, { replace: true }) : navigate({ name: 'setup', step: 5 });
+    const leave = () => {
+        if (!setupComplete) navigate({ name: 'setup', step: 5 });
+        // Something new pushed this entry, so its own is the one behind.
+        else if ((history.state as { from?: unknown } | null)?.from === LOVED_FROM_TONIGHT_NEW.from) history.back();
+        else navigate({ name: 'settings' }, { replace: true });
+    };
 
     const layout = {
         step: 4 as const,

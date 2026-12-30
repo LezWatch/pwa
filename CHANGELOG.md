@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- Add Tonight as the app's first screen (#231, #233). It offers three choices, Something new, A comfort rewatch and Surprise me, all worked out on the phone from your liked and watched shows and your filters. Not for me shows are never offered. Back returns to the same place on each Tonight screen, and Help explains Tonight.
+- Add On air this week to Tonight (#231). It lists the coming days' episodes by the phone's own days, marks premieres, and says "Also on …" when a show streams on one of your services.
+- Add a weekly `tonight` usage flag, listed in the privacy doc and the admin usage view (#231).
+
+### Changed
+
+- Move the Shows list to its own tab at `/shows`. The bottom bar now has five tabs: Tonight, Shows, Filters, Settings and Help (#231). Finishing setup lands on Tonight.
+- Weigh shared tropes in More like this by their LezWatch.TV category (#230). Good tropes count for more, bad and ploy tropes count for less and never make a show "like this" on their own, and "None!" no longer counts. Editors can move a trope between categories on LezWatch.TV and the ranking follows on the next sync.
+- Require the airing list and a category on every trope in the app catalogue, so a bad entry fails the sync instead of reaching phones (#229). This needs LezWatch.TV 8.3.0. A catalogue cached before 1.2.0 reads as nothing airing and every trope as `na` until the next sync.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added

@@ -6,23 +6,28 @@
     "tropes": {
       "101": {
         "slug": "law-enforcement",
-        "name": "Law enforcement"
+        "name": "Law enforcement",
+        "category": "na"
       },
       "102": {
         "slug": "period-drama",
-        "name": "Period drama"
+        "name": "Period drama",
+        "category": "na"
       },
       "103": {
         "slug": "sex-workers",
-        "name": "Sex workers"
+        "name": "Sex workers",
+        "category": "na"
       },
       "105": {
         "slug": "coming-out",
-        "name": "Coming out stories"
+        "name": "Coming out stories",
+        "category": "maybe"
       },
       "107": {
         "slug": "dead-queers",
-        "name": "Queers died"
+        "name": "Queers died",
+        "category": "bad"
       }
     },
     "genres": {
@@ -396,6 +401,35 @@
       "viewer_votes": null,
       "tmdb_id": 210009,
       "similar": []
+    }
+  ],
+  "airing": [
+    {
+      "show_id": 90003,
+      "airs_at": "2026-11-24T02:00:00Z",
+      "air_date": "2026-11-23",
+      "season": 2,
+      "episode": 5,
+      "episode_title": "Low Tide",
+      "all_day": false
+    },
+    {
+      "show_id": 90002,
+      "airs_at": "2026-11-25T05:00:00Z",
+      "air_date": "2026-11-25",
+      "season": null,
+      "episode": null,
+      "episode_title": null,
+      "all_day": true
+    },
+    {
+      "show_id": 90007,
+      "airs_at": "2026-11-25T05:00:00Z",
+      "air_date": "2026-11-25",
+      "season": 2,
+      "episode": 6,
+      "episode_title": "Harbor Lights",
+      "all_day": true
     }
   ]
 }

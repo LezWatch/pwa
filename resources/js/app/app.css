@@ -1701,3 +1701,242 @@ h2 {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
 }
+
+/* Tonight, the home screen */
+/* Something new and A comfort rewatch: the way back to Tonight, above the title. */
+.lw-app-tonight__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    border-radius: var(--radius-sm);
+}
+.lw-app-tonight__back:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-tonight__top {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+.lw-app-tonight__heading {
+    margin: 1.25rem 0 0.75rem;
+    font-size: 1.25rem;
+}
+.lw-app-tonight__choices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+.lw-app-tonight__choices > .lw-app-tonight__heading {
+    margin-bottom: 0;
+}
+.lw-app-tonight__choice {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 1rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.lw-app-tonight__choice:hover {
+    border-color: var(--pink);
+}
+.lw-app-tonight__choice[aria-expanded='true'] {
+    border-color: var(--pink);
+    background: var(--pink-light);
+}
+.lw-app-tonight__choice:disabled {
+    cursor: default;
+}
+.lw-app-tonight__choice:disabled:hover {
+    border-color: var(--surface-border);
+}
+.lw-app-tonight__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: var(--radius-md);
+    color: var(--surface);
+}
+.lw-app-tonight__icon--new {
+    background: var(--pink);
+}
+.lw-app-tonight__icon--rewatch {
+    background: var(--purple);
+}
+.lw-app-tonight__icon--surprise {
+    background: var(--plum);
+}
+.lw-app-tonight__text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-width: 0;
+}
+.lw-app-tonight__title {
+    font-weight: 700;
+    font-size: 1.0625rem;
+}
+.lw-app-tonight__line {
+    color: var(--ink-muted);
+    font: var(--text-small);
+}
+.lw-app-tonight__surprise {
+    overflow: hidden;
+    border: 2px solid var(--pink);
+    border-radius: var(--radius-lg);
+    background: var(--surface-subtle);
+}
+.lw-app-tonight__surprise--empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 0.875rem;
+}
+.lw-app-tonight__surprise-title {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    background: var(--purple);
+    color: var(--surface);
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-size: 1.375rem;
+    overflow-wrap: anywhere;
+}
+.lw-app-tonight__surprise-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 0.875rem;
+}
+.lw-app-tonight__surprise-meta {
+    margin: 0;
+    color: var(--ink-muted);
+    font: var(--text-small);
+}
+.lw-app-tonight__surprise-actions {
+    display: flex;
+    gap: 0.625rem;
+}
+.lw-app-tonight__surprise-actions .lw-btn {
+    flex: 1;
+    min-height: 2.75rem;
+    justify-content: center;
+    text-align: center;
+}
+.lw-app-tonight__browse {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--radius-lg);
+    background: var(--grey-light);
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+}
+.lw-app-tonight__choice:focus-visible,
+.lw-app-tonight__browse:focus-visible,
+.lw-app-tonight__row:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
+.lw-app-tonight__onair {
+    margin-top: 1.75rem;
+}
+.lw-app-tonight__onair > .lw-app-tonight__heading {
+    margin-top: 0;
+}
+.lw-app-tonight__none {
+    margin: 0;
+    color: var(--ink-muted);
+}
+.lw-app-tonight__day + .lw-app-tonight__day {
+    margin-top: 0.875rem;
+}
+.lw-app-tonight__day-label {
+    margin: 0 0 0.5rem;
+    color: var(--pink-deep);
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+.lw-app-tonight__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.lw-app-tonight__row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface-subtle);
+    color: var(--ink);
+    text-decoration: none;
+}
+.lw-app-tonight__time {
+    flex: none;
+    width: 4rem;
+    color: var(--ink-muted);
+    font: var(--text-small);
+    font-weight: 600;
+}
+.lw-app-tonight__ep {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+}
+.lw-app-tonight__ep-show {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+.lw-app-tonight__ep-line {
+    color: var(--ink-muted);
+    font: var(--text-small);
+    overflow-wrap: anywhere;
+}
+.lw-app-tonight__also {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--green-light);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.lw-app-tonight__also svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    color: var(--green);
+}
+.lw-app-tonight__surprise--empty .lw-btn {
+    min-height: 2.75rem;
+}

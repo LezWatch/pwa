@@ -6,6 +6,28 @@ export interface Term {
     name: string;
 }
 
+/** How LezWatch.TV's show score counts a trope. `na` is neither way. */
+export type TropeCategory = 'good' | 'maybe' | 'bad' | 'ploy' | 'na';
+
+export interface TropeTerm extends Term {
+    /** Missing from catalogues cached before 1.2.0: see `withShowDefaults`. */
+    category: TropeCategory;
+}
+
+/** One episode airing today through the next 7 days, in LezWatch.TV's site time. */
+export interface AiringEntry {
+    show_id: number;
+    /** ISO 8601 UTC. For an all-day entry, 00:00 on `air_date` in the show's timezone. */
+    airs_at: string;
+    /** YYYY-MM-DD, the day TVmaze gives. All-day entries are placed by this. */
+    air_date: string;
+    season: number | null;
+    episode: number | null;
+    episode_title: string | null;
+    /** True when TVmaze has no time, or the show is a streaming drop. */
+    all_day: boolean;
+}
+
 export type Trigger = 'low' | 'med' | 'high';
 export type Star = 'gold' | 'silver' | 'bronze' | 'anti';
 
@@ -46,13 +68,15 @@ export interface Catalogue {
     generated_at: string;
     data_version: string;
     terms: {
-        tropes: Record<string, Term>;
+        tropes: Record<string, TropeTerm>;
         genres: Record<string, Term>;
         formats: Record<string, Term>;
         countries: Record<string, Term>;
         stations: Record<string, Term>;
     };
     shows: Show[];
+    /** Sorted by `airs_at`. Missing from catalogues cached before 1.2.0: see `withShowDefaults`. */
+    airing: AiringEntry[];
 }
 
 export type OfferType = 'flatrate' | 'free' | 'ads' | 'rent' | 'buy';

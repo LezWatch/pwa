@@ -5,7 +5,10 @@ import type { Settings } from '../store';
 export type SetupStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 export type Route =
-    | { name: 'home' }
+    | { name: 'tonight' }
+    | { name: 'shows' }
+    | { name: 'tonight-new' }
+    | { name: 'tonight-rewatch' }
     | { name: 'settings' }
     | { name: 'not-for-me' }
     | { name: 'help' }
@@ -14,7 +17,10 @@ export type Route =
     | { name: 'setup'; step: SetupStep };
 
 export function parseRoute(pathname: string): Route | null {
-    if (pathname === '/') return { name: 'home' };
+    if (pathname === '/') return { name: 'tonight' };
+    if (pathname === '/shows') return { name: 'shows' };
+    if (pathname === '/tonight/new') return { name: 'tonight-new' };
+    if (pathname === '/tonight/rewatch') return { name: 'tonight-rewatch' };
     if (pathname === '/settings') return { name: 'settings' };
     if (pathname === '/settings/not-for-me') return { name: 'not-for-me' };
     if (pathname === '/help') return { name: 'help' };
@@ -30,7 +36,10 @@ export function parseRoute(pathname: string): Route | null {
 }
 
 export function routePath(route: Route): string {
-    if (route.name === 'home') return '/';
+    if (route.name === 'tonight') return '/';
+    if (route.name === 'shows') return '/shows';
+    if (route.name === 'tonight-new') return '/tonight/new';
+    if (route.name === 'tonight-rewatch') return '/tonight/rewatch';
     if (route.name === 'settings') return '/settings';
     if (route.name === 'not-for-me') return '/settings/not-for-me';
     if (route.name === 'help') return '/help';
@@ -67,10 +76,10 @@ export function navigate(
 }
 
 /** The screen Region returns to after Save, from the state Settings opens it with. */
-export type RegionOpener = 'home' | 'settings';
+export type RegionOpener = 'shows' | 'settings';
 
 export function regionOpener(): RegionOpener {
-    return (history.state as { from?: unknown } | null)?.from === 'settings' ? 'settings' : 'home';
+    return (history.state as { from?: unknown } | null)?.from === 'settings' ? 'settings' : 'shows';
 }
 
 /** The state a show is opened with from the list, so Back can return to that same entry. */
@@ -83,7 +92,7 @@ export const SHOW_FROM_LIST = { from: 'list' } as const;
  */
 export function backToList(): void {
     if ((history.state as { from?: unknown } | null)?.from === SHOW_FROM_LIST.from) history.back();
-    else navigate({ name: 'home' });
+    else navigate({ name: 'shows' });
 }
 
 /** The state a show is opened with from Search, so its Back returns to the results. */
@@ -95,25 +104,42 @@ export const SHOW_FROM_SEARCH = { from: 'search' } as const;
  */
 export const SHOW_FROM_SIMILAR = { from: 'similar' } as const;
 
+/** The state a show or a Tonight list is opened with from Tonight, so Back returns to its entry and place. */
+export const SHOW_FROM_TONIGHT = { from: 'tonight' } as const;
+
+/**
+ * The state a show is opened with from Tonight or one of its lists: the screen's name and path,
+ * for the show's back link. Back itself still goes back to that screen's entry and place.
+ */
+export const showFromTonight = (route: { name: 'tonight' | 'tonight-new' | 'tonight-rewatch' }) => ({
+    ...SHOW_FROM_TONIGHT,
+    title: route.name === 'tonight' ? 'Tonight' : route.name === 'tonight-new' ? 'Something new' : 'A comfort rewatch',
+    path: routePath(route),
+});
+
+/** The state Shows you've loved is opened with from Something new, so Done returns there. */
+export const LOVED_FROM_TONIGHT_NEW = { from: 'tonight-new' } as const;
+
 /** The state Search is opened with from the list, so its Back returns to the list's place. */
 export const SEARCH_FROM_LIST = { from: 'list' } as const;
 
 const from = () => (history.state as { from?: unknown } | null)?.from;
 
-/** The show page's own Back: to the list, search results or show that opened it, else to a new list. */
+/** The show page's own Back: to the list, search results, Tonight or show that opened it, else to a new list. */
 export function backFromShow(): void {
     const f = from();
-    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from || f === SHOW_FROM_SIMILAR.from) history.back();
-    else navigate({ name: 'home' });
+    if (f === SHOW_FROM_LIST.from || f === SHOW_FROM_SEARCH.from || f === SHOW_FROM_SIMILAR.from || f === SHOW_FROM_TONIGHT.from)
+        history.back();
+    else navigate({ name: 'shows' });
 }
 
 /** Leaves Search for the list. Opened from the list, it goes back to its entry and saved place. */
 export function leaveSearch(): void {
     if (from() === SEARCH_FROM_LIST.from) history.back();
-    else navigate({ name: 'home' });
+    else navigate({ name: 'shows' });
 }
 
-const current = (): Route => parseRoute(location.pathname) ?? { name: 'home' };
+const current = (): Route => parseRoute(location.pathname) ?? { name: 'tonight' };
 
 export function useRoute(): Route {
     const [route, setRoute] = useState<Route>(current);
