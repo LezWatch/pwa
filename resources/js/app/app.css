@@ -1834,6 +1834,7 @@ h2 {
 }
 .lw-app-tonight__surprise-actions .lw-btn {
     flex: 1;
+    min-height: 2.75rem;
     justify-content: center;
     text-align: center;
 }
@@ -1935,4 +1936,7 @@ h2 {
     width: 0.75rem;
     height: 0.75rem;
     color: var(--green);
+}
+.lw-app-tonight__surprise--empty .lw-btn {
+    min-height: 2.75rem;
 }
