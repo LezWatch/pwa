@@ -26,6 +26,12 @@ export const GlobeIcon = () => (
     </svg>
 );
 
+export const MoonIcon = () => (
+    <svg {...props}>
+        <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />
+    </svg>
+);
+
 export const TvIcon = () => (
     <svg {...props}>
         <rect x="3" y="7" width="18" height="13" rx="2" />

@@ -754,11 +754,11 @@ it('replaces a leftover sheet entry on mount', async () => {
     expect(dialog()).toBeNull();
 });
 
-it('has a nav with four items', async () => {
+it('has a nav with five items', async () => {
     render(<Home settings={base} />);
     await loaded();
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(4);
+    expect(within(nav).getAllByRole('link').length + within(nav).getAllByRole('button').length).toBe(5);
     expect(screen.getByRole('main').classList.contains('lw-app-has-nav')).toBe(true);
 });
 

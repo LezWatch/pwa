@@ -17,7 +17,7 @@ export function Tonight({ settings }: { settings: Settings }) {
             >
                 Browse all shows
             </a>
-            <BottomNav current="shows" />
+            <BottomNav current="tonight" />
         </main>
     );
 }
