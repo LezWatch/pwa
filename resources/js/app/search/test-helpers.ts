@@ -45,12 +45,15 @@ export function catalogue(
         generated_at: '',
         data_version: '',
         terms: {
-            tropes: dict(terms.tropes ?? {}),
+            tropes: Object.fromEntries(
+                Object.entries(dict(terms.tropes ?? {})).map(([id, term]) => [id, { ...term, category: 'na' as const }]),
+            ),
             genres: dict(terms.genres ?? {}),
             formats: {},
             countries: {},
             stations: dict(terms.stations ?? {}),
         },
         shows,
+        airing: [],
     };
 }

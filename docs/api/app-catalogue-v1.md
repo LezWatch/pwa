@@ -56,7 +56,7 @@ TMDB on its own schedule, and it's the bigger file.
   "generated_at": "2026-11-23T18:00:00Z",
   "data_version": "c0ffee12",
   "terms": {
-    "tropes":    { "101": { "slug": "law-enforcement", "name": "Law enforcement" } },
+    "tropes":    { "101": { "slug": "law-enforcement", "name": "Law enforcement", "category": "na" } },
     "genres":    { "301": { "slug": "drama", "name": "Drama" } },
     "formats":   { "401": { "slug": "tv-show", "name": "Series" } },
     "countries": { "501": { "slug": "usa", "name": "USA" } },
@@ -87,6 +87,17 @@ TMDB on its own schedule, and it's the bigger file.
       "viewer_votes": null,
       "tmdb_id": 210001,
       "similar": [90002]
+    }
+  ],
+  "airing": [
+    {
+      "show_id": 90001,
+      "airs_at": "2026-11-24T02:00:00Z",
+      "air_date": "2026-11-23",
+      "season": 4,
+      "episode": 7,
+      "episode_title": "Low Tide",
+      "all_day": false
     }
   ]
 }
@@ -139,9 +150,42 @@ is a shortcut, so the client doesn't need to know that slug.
 ### Term dictionaries
 
 Each holds every term used by at least one show in the response, and no others, as `{ "slug", "name" }`.
+Tropes also carry `category`, after `name`: how LezWatch.TV's show score counts the trope, one of
+`"good"`, `"maybe"`, `"bad"`, `"ploy"` or `"na"` (neither way). It is never `null`; a trope with no
+category set is `"na"`. Editors set it on the trope (ACF), and changing it rescores the shows that use
+it. `maybe` tropes are good only when the show doesn't also have Queer-for-Ratings; that rule lives in
+the score, not in this field. The death trope (`dead-queers`) has a category like any other, and
+`queer_death` stays the shortcut for the filter.
 The phone's trope list (A2, B2) is built from `terms.tropes`, sorted by `name`. Stars and
 trigger levels are fixed lists in the app, not dictionaries, because the screens hard-code
 their order and wording.
+
+### Airing
+
+`airing` lists the episodes of catalogue shows airing today through the next 7 days, in
+LezWatch.TV's site time. WordPress matches TVmaze's episodes (the data behind the site's calendar)
+to shows by `lezshows_tvmaze_id`, and leaves out any it can't match. It is always present, as `[]`
+when nothing airs, and it is sorted by `airs_at`, then `show_id`. The window moves each time the
+catalogue is rebuilt; the catalogue cache ends at site midnight at the latest.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `show_id` | int | A show in this catalogue's `shows`. |
+| `airs_at` | string (ISO 8601 UTC) | When it airs. The phone shows it in the device's own time. For an all-day entry, 00:00 on `air_date` in the show's timezone. |
+| `air_date` | string (`YYYY-MM-DD`) | The day TVmaze gives. All-day entries are placed by this, not by `airs_at`. |
+| `season`, `episode` | whole number or null | `null` when TVmaze has none (specials). |
+| `episode_title` | string or null | Plain text. |
+| `all_day` | bool | `true` when TVmaze has no time, or the show is a streaming (web channel) release, whose TVmaze times aren't real. |
+
+Every episode airing is listed, whatever station or country: the phone adds "Also on [service]" from
+availability.
+
+`airing` and trope `category` were added in PWA 1.2.0, WordPress side in LezWatch.TV 8.3.0
+([LezWatch/lwtv-underscores#925](https://github.com/LezWatch/lwtv-underscores/pull/925),
+[LezWatch/lwtv-underscores#930](https://github.com/LezWatch/lwtv-underscores/pull/930)). Like
+`seasons` and `added`, they stay schema 1, and the sync requires both: it rejects a catalogue without
+`airing`, or with a trope that lacks a known `category`. Phones can still hold a catalogue cached before
+1.2.0, so the app alone reads a missing `airing` as `[]` and a missing or unknown `category` as `"na"`.
 
 ## Availability
 
@@ -195,6 +239,8 @@ The per-region TMDB link isn't stored: it is `https://www.themoviedb.org/tv/{tmd
 | A5, B1 List and home | `title`, `year_start`, `seasons`, `formats`, the user's matching service, `tropes`, `star`, `we_love`, `trigger`, `lwtv_score`; `added` for the list order only |
 | B2, B3 Filter sheet, empty state | All of the above, counted on the phone |
 | C1 Show detail | the above, plus `viewer_score` and `viewer_votes` |
+| More like this | `tropes`, `genres`, `similar`; each trope's `category` from 1.2.0 (planned) |
+| Tonight: On air this week (planned, 1.2.0) | `airing`, with each show's card fields and the user's matching service |
 
 The sample files hold the design's made-up shows: the four on the list screens, plus one each
 that the default filters hide (a queer death, an excluded trope, a High warning, a service the

@@ -101,7 +101,61 @@ class AppCatalogueContractTest extends TestCase
 
                 return $d;
             }, 'shows[0].added: missing'],
+            'no trope category' => [function ($d) {
+                unset($d['terms']['tropes']['101']['category']);
+
+                return $d;
+            }, 'terms.tropes.101.category'],
+            'unknown trope category' => [function ($d) {
+                $d['terms']['tropes']['101']['category'] = 'meh';
+
+                return $d;
+            }, 'terms.tropes.101.category'],
+            'trope category null' => [function ($d) {
+                $d['terms']['tropes']['101']['category'] = null;
+
+                return $d;
+            }, 'terms.tropes.101.category'],
+            'no airing' => [function ($d) {
+                unset($d['airing']);
+
+                return $d;
+            }, 'airing: must be an array'],
+            'airing as an object' => [fn ($d) => [...$d, 'airing' => ['0' => $d['airing'][0], '5' => $d['airing'][1]]], 'airing: must be an array'],
+            'airing unsorted' => [fn ($d) => [...$d, 'airing' => array_reverse($d['airing'])], 'airing: must be sorted by airs_at, then show_id'],
+            'airing for a missing show' => [fn ($d) => self::setAiring($d, 'show_id', 12345), 'airing[0].show_id'],
+            'airing show_id as a string' => [fn ($d) => self::setAiring($d, 'show_id', '90003'), 'airing[0].show_id'],
+            'airing field missing' => [function ($d) {
+                unset($d['airing'][0]['episode_title']);
+
+                return $d;
+            }, 'airing[0].episode_title: missing'],
+            'airs_at in local time' => [fn ($d) => self::setAiring($d, 'airs_at', '2026-11-23T21:00:00-05:00'), 'airing[0].airs_at: must be an ISO 8601 time in UTC'],
+            'air_date with a time' => [fn ($d) => self::setAiring($d, 'air_date', '2026-11-23T00:00:00Z'), 'airing[0].air_date: must be a YYYY-MM-DD date'],
+            'air_date not a real day' => [fn ($d) => self::setAiring($d, 'air_date', '2026-02-30'), 'airing[0].air_date'],
+            'season as a string' => [fn ($d) => self::setAiring($d, 'season', '2'), 'airing[0].season'],
+            'negative episode' => [fn ($d) => self::setAiring($d, 'episode', -1), 'airing[0].episode'],
+            'all_day as a number' => [fn ($d) => self::setAiring($d, 'all_day', 0), 'airing[0].all_day: must be true or false'],
+            'empty episode title' => [fn ($d) => self::setAiring($d, 'episode_title', ''), 'airing.0.episode_title'],
+            'episode title with HTML' => [fn ($d) => self::setAiring($d, 'episode_title', '<b>Low Tide</b>'), 'has HTML'],
         ];
+    }
+
+    public function test_airing_may_be_empty(): void
+    {
+        $catalogue = [...self::sample('catalogue'), 'airing' => []];
+
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
+    }
+
+    public function test_every_trope_category_is_accepted(): void
+    {
+        foreach (['good', 'maybe', 'bad', 'ploy', 'na'] as $category) {
+            $catalogue = self::sample('catalogue');
+            $catalogue['terms']['tropes']['101']['category'] = $category;
+
+            $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue), $category);
+        }
     }
 
     public function test_added_may_be_null_or_carry_fractional_seconds(): void
@@ -202,6 +256,17 @@ class AppCatalogueContractTest extends TestCase
     private static function setShow(array $catalogue, string $field, mixed $value): array
     {
         $catalogue['shows'][0][$field] = $value;
+
+        return $catalogue;
+    }
+
+    /**
+     * @param  array<string, mixed>  $catalogue
+     * @return array<string, mixed>
+     */
+    private static function setAiring(array $catalogue, string $field, mixed $value): array
+    {
+        $catalogue['airing'][0][$field] = $value;
 
         return $catalogue;
     }
