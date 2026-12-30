@@ -69,7 +69,7 @@ export function Stars() {
     }
     if (hasAnti === null) return null;
 
-    const home = () => navigate({ name: 'home' });
+    const tonight = () => navigate({ name: 'tonight' });
     const noTier = only && tiers.length === 0;
 
     const finish = () => {
@@ -83,7 +83,7 @@ export function Stars() {
             });
             // Install is asked before Region now, so setup ends here with no second ask.
             await finishSetup();
-            home();
+            tonight();
         })().catch((e) => {
             setBusy(false);
             report(e);

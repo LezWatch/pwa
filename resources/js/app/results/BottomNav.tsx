@@ -35,13 +35,13 @@ export function BottomNav({
         e.preventDefault();
         if (current === 'show') backToList();
         else if (current === 'search') leaveSearch();
-        else if (current !== 'shows') navigate({ name: 'home' });
+        else if (current !== 'shows') navigate({ name: 'shows' });
     };
 
     return (
         <nav aria-label="Main" className="lw-app-nav">
             <a
-                href="/"
+                href="/shows"
                 aria-current={here('shows')}
                 className="lw-app-nav__item"
                 onClick={onShows}
@@ -54,7 +54,7 @@ export function BottomNav({
                 className="lw-app-nav__item"
                 aria-disabled={filtersDisabled || undefined}
                 onClick={(e) =>
-                    onFilters ? onFilters(e.currentTarget) : navigate({ name: 'home' }, { state: OPEN_FILTERS_STATE })
+                    onFilters ? onFilters(e.currentTarget) : navigate({ name: 'shows' }, { state: OPEN_FILTERS_STATE })
                 }
             >
                 <SlidersIcon />

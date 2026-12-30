@@ -376,7 +376,7 @@ it('a show not in the cached list gets a not-found state with a way back', async
     expect(await screen.findByRole('heading', { level: 1, name: "We can't find that show" })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark as watched' })).toBeNull();
     await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('offline with no saved list, it says so and offers the way back', async () => {
@@ -399,7 +399,7 @@ it('Back goes back in history when the list opened the show', async () => {
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     const link = screen.getByRole('link', { name: 'Back to your shows' });
-    expect(link.getAttribute('href')).toBe('/');
+    expect(link.getAttribute('href')).toBe('/shows');
     await userEvent.click(link);
     expect(back).toHaveBeenCalledOnce();
 });
@@ -429,7 +429,7 @@ it('Back opens the list when the show was opened directly', async () => {
     await open();
     await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
     await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('has the main nav, with Shows as the current screen', async () => {

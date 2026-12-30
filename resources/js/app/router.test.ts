@@ -19,8 +19,8 @@ import {
 const fresh = defaultSettings();
 const done = { ...defaultSettings(), setupComplete: true, region: 'US' };
 
-it('sends home to setup 1 until setup is complete', () => {
-    expect(resolveRoute({ name: 'home' }, fresh)).toEqual({ name: 'setup', step: 1 });
+it('sends Tonight to setup 1 until setup is complete', () => {
+    expect(resolveRoute({ name: 'tonight' }, fresh)).toEqual({ name: 'setup', step: 1 });
 });
 
 it('sends a later step to setup 1 when no region is chosen', () => {
@@ -42,12 +42,12 @@ it('keeps step 2 once a region is set', () => {
     expect(resolveRoute({ name: 'setup', step: 2 }, s)).toEqual({ name: 'setup', step: 2 });
 });
 
-it('keeps home when setup is complete', () => {
-    expect(resolveRoute({ name: 'home' }, done)).toEqual({ name: 'home' });
+it('keeps Tonight when setup is complete', () => {
+    expect(resolveRoute({ name: 'tonight' }, done)).toEqual({ name: 'tonight' });
 });
 
 it('parses known paths and rejects unknown ones', () => {
-    expect(parseRoute('/')).toEqual({ name: 'home' });
+    expect(parseRoute('/')).toEqual({ name: 'tonight' });
     expect(parseRoute('/setup/4')).toEqual({ name: 'setup', step: 4 });
     expect(parseRoute('/setup/5')).toEqual({ name: 'setup', step: 5 });
     expect(parseRoute('/setup/6')).toEqual({ name: 'setup', step: 6 });
@@ -98,9 +98,9 @@ it('navigate carries state, and regionOpener reads where Region was opened from'
     expect(regionOpener()).toBe('settings');
     navigate({ name: 'setup', step: 1 });
     expect(history.state).toBeNull();
-    expect(regionOpener()).toBe('home');
+    expect(regionOpener()).toBe('shows');
     history.replaceState({ from: 'elsewhere' }, '', '/setup/1');
-    expect(regionOpener()).toBe('home');
+    expect(regionOpener()).toBe('shows');
 });
 
 it('parses a show path with a positive whole-number id', () => {
@@ -116,7 +116,7 @@ it('sends a show to setup 1 until setup is complete, and keeps it after', () => 
     expect(resolveRoute({ name: 'show', id: 5 }, done)).toEqual({ name: 'show', id: 5 });
 });
 
-it('backToList goes back when the list opened the show, and to home otherwise', () => {
+it('backToList goes back when the list opened the show, and to the list otherwise', () => {
     history.replaceState(null, '', '/');
     navigate({ name: 'show', id: 90001 }, { state: SHOW_FROM_LIST });
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
@@ -127,7 +127,7 @@ it('backToList goes back when the list opened the show, and to home otherwise', 
     history.replaceState(null, '', '/show/90001');
     backToList();
     expect(back).toHaveBeenCalledOnce();
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     back.mockRestore();
 });
 
@@ -139,7 +139,7 @@ it('round-trips the Search path, and needs finished setup', () => {
     expect(resolveRoute({ name: 'search' }, done)).toEqual({ name: 'search' });
 });
 
-it('backFromShow goes back when the list, search or a suggested show opened the show, and home otherwise', () => {
+it('backFromShow goes back when the list, search or a suggested show opened the show, and the list otherwise', () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     for (const state of [SHOW_FROM_LIST, SHOW_FROM_SEARCH, { ...SHOW_FROM_SIMILAR, title: 'The Lantern Years' }]) {
         history.replaceState(state, '', '/show/90001');
@@ -149,11 +149,11 @@ it('backFromShow goes back when the list, search or a suggested show opened the 
     history.replaceState(null, '', '/show/90001');
     backFromShow();
     expect(back).toHaveBeenCalledTimes(3);
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     back.mockRestore();
 });
 
-it('leaveSearch goes back when the list opened search, and home otherwise', () => {
+it('leaveSearch goes back when the list opened search, and the list otherwise', () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     history.replaceState({ ...SEARCH_FROM_LIST, search: { query: 'x' } }, '', '/search');
     leaveSearch();
@@ -161,7 +161,7 @@ it('leaveSearch goes back when the list opened search, and home otherwise', () =
     history.replaceState({ search: { query: 'x' } }, '', '/search');
     leaveSearch();
     expect(back).toHaveBeenCalledOnce();
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     back.mockRestore();
 });
 
@@ -172,4 +172,18 @@ it('round-trips the Not for me path, and needs finished setup', () => {
     expect(parseRoute('/settings/other')).toBeNull();
     expect(resolveRoute({ name: 'not-for-me' }, fresh)).toEqual({ name: 'setup', step: 1 });
     expect(resolveRoute({ name: 'not-for-me' }, done)).toEqual({ name: 'not-for-me' });
+});
+
+it('parses and round-trips Tonight, the list and the two Tonight screens', () => {
+    const routes = [
+        ['/', { name: 'tonight' }],
+        ['/shows', { name: 'shows' }],
+        ['/tonight/new', { name: 'tonight-new' }],
+        ['/tonight/rewatch', { name: 'tonight-rewatch' }],
+    ] as const;
+    for (const [path, route] of routes) {
+        expect(parseRoute(path)).toEqual(route);
+        expect(routePath(route)).toBe(path);
+    }
+    expect(parseRoute('/tonight')).toBeNull();
 });

@@ -29,6 +29,9 @@ class AppShellTest extends TestCase
             'help' => ['/help'],
             'search' => ['/search'],
             'show' => ['/show/90001'],
+            'shows' => ['/shows'],
+            'tonight new' => ['/tonight/new'],
+            'tonight rewatch' => ['/tonight/rewatch'],
         ];
     }
 

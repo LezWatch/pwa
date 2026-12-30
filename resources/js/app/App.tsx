@@ -12,6 +12,7 @@ import { Search } from './screens/Search';
 import { Settings as SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { ShowDetail } from './screens/ShowDetail';
+import { Tonight } from './screens/Tonight';
 
 /*
  * Contract for screens: call `saveSettings(patch)`, then `navigate(next)`.
@@ -67,7 +68,7 @@ export function App() {
     // Re-read on every navigation, so each screen starts from what was saved.
     useEffect(() => {
         let live = true;
-        const forRoute = parseRoute(path) ?? { name: 'home' as const };
+        const forRoute = parseRoute(path) ?? { name: 'tonight' as const };
         getSettings().then(
             (settings) => live && setRead({ route: forRoute, settings }),
             (e) => live && report(e),
@@ -108,7 +109,9 @@ export function App() {
 
     return (
         <ReportContext.Provider value={report}>
-            {resolved.name === 'home' ? (
+            {resolved.name === 'tonight' || resolved.name === 'tonight-new' || resolved.name === 'tonight-rewatch' ? (
+                <Tonight key={attempt} settings={read.settings} />
+            ) : resolved.name === 'shows' ? (
                 <Home key={attempt} settings={read.settings} />
             ) : resolved.name === 'settings' ? (
                 <SettingsScreen key={attempt} settings={read.settings} />

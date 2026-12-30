@@ -50,7 +50,7 @@ vi.mock('./screens/Setup', async () => {
                         onClick={() => {
                             store
                                 .saveSettings(step === 1 ? { region: 'US' } : { setupComplete: true })
-                                .then(() => navigate(step === 1 ? { name: 'setup', step: 2 } : { name: 'home' }))
+                                .then(() => navigate(step === 1 ? { name: 'setup', step: 2 } : { name: 'tonight' }))
                                 .catch(report);
                         }}
                     >
@@ -79,8 +79,16 @@ it('renders step 1 for a fresh store and fixes the URL', async () => {
     expect(location.pathname).toBe('/setup/1');
 });
 
-it('renders the home screen once setup is complete', async () => {
+it('renders Tonight at / once setup is complete', async () => {
     await saveSettings({ setupComplete: true, region: 'US' });
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tonight' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Browse all shows' }).getAttribute('href')).toBe('/shows');
+});
+
+it('renders the Shows list at /shows', async () => {
+    await saveSettings({ setupComplete: true, region: 'US' });
+    history.replaceState(null, '', '/shows');
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Your Shows' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
@@ -109,6 +117,7 @@ it('sends /help to setup step 1 until setup is complete', async () => {
 
 it('Help in the nav opens Help, with Help marked current', async () => {
     await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    history.replaceState(null, '', '/shows');
     render(<App />);
     await screen.findByRole('heading', { name: 'Your Shows' });
     await userEvent.click(screen.getByRole('link', { name: 'Help' }));
@@ -119,6 +128,7 @@ it('Help in the nav opens Help, with Help marked current', async () => {
 
 it('Settings in the nav opens Settings, and Filters there opens the filter sheet on Shows', async () => {
     await saveSettings({ setupComplete: true, region: 'US', services: ['netflix'] });
+    history.replaceState(null, '', '/shows');
     render(<App />);
     await screen.findByRole('heading', { name: 'Your Shows' });
     await userEvent.click(screen.getByRole('link', { name: 'Settings' }));
@@ -126,7 +136,7 @@ it('Settings in the nav opens Settings, and Filters there opens the filter sheet
     expect(location.pathname).toBe('/settings');
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('sends /show/:id to setup step 1 until setup is complete', async () => {
@@ -139,6 +149,7 @@ it('sends /show/:id to setup step 1 until setup is complete', async () => {
 it('a show brought back with Undo on Not for me is listed on Shows', async () => {
     await saveSettings({ setupComplete: true, region: 'US', services: 'all' });
     await setHidden(90001, true);
+    history.replaceState(null, '', '/shows');
     render(<App />);
     await screen.findByText(/^\d+ shows?$/);
     expect(screen.queryByRole('link', { name: /^The Lantern Years/ })).toBeNull();
@@ -152,6 +163,7 @@ it('a show brought back with Undo on Not for me is listed on Shows', async () =>
 
 it('tapping a card opens the show, and Back returns to the list', async () => {
     await saveSettings({ setupComplete: true, region: 'US', services: 'all' });
+    history.replaceState(null, '', '/shows');
     render(<App />);
     await screen.findByRole('heading', { name: 'Your Shows' });
     await userEvent.click(await screen.findByRole('link', { name: /^The Lantern Years/ }));
@@ -159,7 +171,7 @@ it('tapping a card opens the show, and Back returns to the list', async () => {
     expect(location.pathname).toBe('/show/90001');
     await userEvent.click(screen.getByRole('link', { name: 'Back to your shows' }));
     expect(await screen.findByRole('heading', { name: 'Your Shows' })).toBeTruthy();
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
 });
 
 it('reloads when another tab wipes the store', async () => {
@@ -206,7 +218,7 @@ it('does not redirect on stale settings after a save then navigate (step 1 to 2)
     replace.mockRestore();
 });
 
-it('does not redirect on stale settings after finishing setup (step 6 to home)', async () => {
+it('does not redirect on stale settings after finishing setup (step 6 to Tonight)', async () => {
     await saveSettings({ region: 'US' });
     history.replaceState(null, '', '/setup/6');
     render(<App />);
@@ -214,7 +226,7 @@ it('does not redirect on stale settings after finishing setup (step 6 to home)',
     const replace = vi.spyOn(history, 'replaceState');
     failure.renders.length = 0;
     await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
-    await screen.findByRole('heading', { name: 'Your Shows' });
+    await screen.findByRole('heading', { name: 'Tonight' });
     await new Promise((r) => setTimeout(r, 50));
     expect(location.pathname).toBe('/');
     expect(failure.renders).not.toContain(1);

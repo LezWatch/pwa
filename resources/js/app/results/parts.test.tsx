@@ -188,7 +188,7 @@ it('on a show, Filters goes to Shows asking for the sheet', async () => {
     history.replaceState(null, '', '/show/90001');
     render(<BottomNav current="show" />);
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     expect((history.state as { openFilters?: boolean } | null)?.openFilters).toBe(true);
 });
 
@@ -196,7 +196,7 @@ it('on Settings, Filters goes to Shows asking for the sheet', async () => {
     history.replaceState(null, '', '/settings');
     render(<BottomNav current="settings" />);
     await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    expect(location.pathname).toBe('/');
+    expect(location.pathname).toBe('/shows');
     expect((history.state as { openFilters?: boolean } | null)?.openFilters).toBe(true);
 });
 

@@ -278,7 +278,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     const mark = markLabel(watched === true, rating !== null);
 
     const backLink = (className: string, children: ReactNode) => (
-        <a href="/" className={className} onClick={back} aria-label={backName}>
+        <a href="/shows" className={className} onClick={back} aria-label={backName}>
             {children}
         </a>
     );

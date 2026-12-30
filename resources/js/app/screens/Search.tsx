@@ -103,7 +103,7 @@ export function Search({ settings }: { settings: Settings }) {
         <main className="lw-app-settings lw-app-has-nav" ref={main}>
             <header className="lw-app-show__top">
                 <a
-                    href="/"
+                    href="/shows"
                     className="lw-app-show__back"
                     aria-label="Back to your shows"
                     onClick={(e) => {
