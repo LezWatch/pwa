@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { catalogue, show } from '../search/test-helpers';
-import type { Show } from '../types';
-import { prepareSimilar, rankSimilar } from './rank';
+import type { Show, TropeCategory } from '../types';
+import { prepareSimilar, rankSimilar, WEIGHTS } from './rank';
 
 const GENRES = { 1: 'Drama', 2: 'Comedy', 3: 'Crime' };
 const TROPES = { 11: 'Vampires', 12: 'Coming out', 13: 'Law enforcement' };
@@ -137,34 +137,90 @@ describe('rankSimilar', () => {
     });
 });
 
-describe('the death trope', () => {
-    // "Bury Your Queers": the catalogue's queer-death trope (AppCatalogueContract::QUEER_DEATH_TROPE).
-    const DEATH = 14;
-    const rankWithDeath = (shows: Show[], seeds: number[]) => {
-        const c = catalogue(shows, { genres: GENRES, tropes: { ...TROPES, [DEATH]: 'Bury Your Queers' } });
-        c.terms.tropes[String(DEATH)].slug = 'dead-queers';
+describe('trope categories', () => {
+    // Categories come from LezWatch.TV's show score (terms.tropes[id].category); editors set them.
+    const HAPPY = 21;
+    const BAITING = 22;
+    const OF_THE_WEEK = 23;
+    const NONE = 24;
+    const EXTRA: Record<number, { name: string; slug: string; category: TropeCategory }> = {
+        [HAPPY]: { name: 'Happy Ending', slug: 'happy-ending', category: 'good' },
+        [BAITING]: { name: 'Queerbaiting', slug: 'queerbaiting', category: 'bad' },
+        [OF_THE_WEEK]: { name: 'Queer of the Week', slug: 'queer-of-the-week', category: 'ploy' },
+        [NONE]: { name: 'None!', slug: 'none', category: 'na' },
+    };
+    const rankWith = (shows: Show[], seeds: number[]) => {
+        const names = Object.fromEntries(Object.entries(EXTRA).map(([id, t]) => [id, t.name]));
+        const c = catalogue(shows, { genres: GENRES, tropes: { ...TROPES, ...names } });
+        for (const [id, t] of Object.entries(EXTRA)) Object.assign(c.terms.tropes[id], { slug: t.slug, category: t.category });
         return rankSimilar(prepareSimilar(c), seeds, { year: YEAR });
     };
 
-    it('counts for less than any other shared trope, but still counts', () => {
-        const a = show('A', { genres: [1], tropes: [11, DEATH] });
-        const death = show('Death', { genres: [1], tropes: [DEATH] });
+    it('weighs a shared good trope above any other shared trope', () => {
+        const a = show('A', { genres: [1], tropes: [11, HAPPY] });
         const other = show('Other', { genres: [1], tropes: [11] });
+        const happy = show('With a happy ending', { genres: [1], tropes: [HAPPY] });
+        expect(titles(rankWith([a, other, happy], [a.id]))).toEqual(['With a happy ending', 'Other']);
+        expect(WEIGHTS.goodTrope).toBeGreaterThan(WEIGHTS.trope);
+        expect(WEIGHTS.goodTrope).toBeLessThan(WEIGHTS.genre);
+    });
+
+    for (const [label, weak] of [
+        ['bad', BAITING],
+        ['ploy', OF_THE_WEEK],
+    ] as const) {
+        it(`counts a ${label} trope for less than any other shared trope, but still counts`, () => {
+            const a = show('A', { genres: [1], tropes: [11, weak] });
+            const weakShow = show('Weak', { genres: [1], tropes: [weak] });
+            const other = show('Other', { genres: [1], tropes: [11] });
+            const plain = show('Plain', { genres: [1] });
+            const hits = rankWith([a, weakShow, other, plain], [a.id]);
+            expect(titles(hits)).toEqual(['Other', 'Weak', 'Plain']);
+            expect(hits[1].score - hits[2].score).toBe(WEIGHTS.weakTrope);
+        });
+
+        it(`never makes a show "like this" on a ${label} trope alone`, () => {
+            const a = show('A', { genres: [1], tropes: [weak] });
+            const b = show('B', { genres: [2], tropes: [weak] });
+            expect(rankWith([a, b], [a.id])).toEqual([]);
+        });
+
+        it(`names a ${label} trope last in the shared list`, () => {
+            const s1 = show('S1', { genres: [1], tropes: [weak] });
+            const s2 = show('S2', { genres: [1], tropes: [weak, 12] });
+            const c = show('C', { genres: [1], tropes: [weak, 12] });
+            expect(rankWith([s1, s2, c], [s1.id, s2.id])[0].shared).toEqual(['Drama', 'Coming out']);
+        });
+    }
+
+    it('names a good trope before another trope shared as often', () => {
+        const a = show('A', { genres: [1], tropes: [12, HAPPY] });
+        const c = show('C', { genres: [2], tropes: [12, HAPPY] });
+        expect(rankWith([a, c], [a.id])[0].shared).toEqual(['Happy Ending', 'Coming out']);
+    });
+
+    it('never counts or names "None!", the trope for a show with no tropes', () => {
+        const a = show('A', { genres: [1], tropes: [NONE] });
+        const none = show('None too', { genres: [2], tropes: [NONE] });
+        expect(rankWith([a, none], [a.id])).toEqual([]);
+
+        const withGenre = show('Also none', { genres: [1], tropes: [NONE] });
         const plain = show('Plain', { genres: [1] });
-        expect(titles(rankWithDeath([a, death, other, plain], [a.id]))).toEqual(['Other', 'Death', 'Plain']);
+        const [first, second] = rankWith([a, withGenre, plain], [a.id]);
+        expect(first.score).toBe(second.score);
+        expect(first.shared).toEqual(['Drama']);
     });
 
-    it('never makes a show "like this" on its own', () => {
-        const a = show('A', { genres: [1], tropes: [DEATH] });
-        const b = show('B', { genres: [2], tropes: [DEATH] });
-        expect(rankWithDeath([a, b], [a.id])).toEqual([]);
-    });
+    it('follows the category, not the slug: the death trope weighs what its category says', () => {
+        const a = show('A', { genres: [1], tropes: [11] });
+        const b = show('B', { genres: [2], tropes: [11] });
+        const c = catalogue([a, b], { genres: GENRES, tropes: TROPES });
+        c.terms.tropes['11'] = { slug: 'dead-queers', name: 'Bury Your Queers', category: 'na' };
+        expect(titles(rankSimilar(prepareSimilar(c), [a.id], { year: YEAR }))).toEqual(['B']);
 
-    it('is named last in the shared list', () => {
-        const s1 = show('S1', { genres: [1], tropes: [DEATH] });
-        const s2 = show('S2', { genres: [1], tropes: [DEATH, 12] });
-        const c = show('C', { genres: [1], tropes: [DEATH, 12] });
-        expect(rankWithDeath([s1, s2, c], [s1.id, s2.id])[0].shared).toEqual(['Drama', 'Coming out']);
+        const bad = structuredClone(c);
+        bad.terms.tropes['11'].category = 'bad';
+        expect(rankSimilar(prepareSimilar(bad), [a.id], { year: YEAR })).toEqual([]);
     });
 });
 
