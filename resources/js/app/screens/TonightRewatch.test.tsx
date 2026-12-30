@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { defaultSettings, setLiked, setWatched, type Settings } from '../../store';
+import { defaultSettings, noteFeature, setLiked, setWatched, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { ReportContext } from '../errors';
 import { catalogue, show } from '../search/test-helpers';
@@ -15,6 +15,10 @@ vi.mock('../data', async (orig) => ({
     loadCatalogue: vi.fn(async () => ({ data: data.catalogue, fromCache: false })),
     loadAvailability: vi.fn(async () => ({ data: data.availability, fromCache: false })),
     onDataUpdated: vi.fn(() => () => {}),
+}));
+vi.mock('../../store', async (orig) => ({
+    ...(await orig<typeof import('../../store')>()),
+    noteFeature: vi.fn(async () => {}),
 }));
 
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: 'all' };
@@ -44,6 +48,7 @@ async function favourite(...ids: number[]) {
 beforeEach(() => {
     closeDb();
     __resetForTests();
+    vi.mocked(noteFeature).mockClear();
     use([]);
     history.replaceState({ from: 'tonight' }, '', '/tonight/rewatch');
 });
@@ -136,4 +141,11 @@ it('Tonight goes back when opened from Tonight, and to / otherwise', async () =>
     await userEvent.click(link());
     expect(location.pathname).toBe('/');
     expect(back).toHaveBeenCalledOnce();
+});
+
+it('counts Tonight use once when opened', async () => {
+    open();
+    expect(noteFeature).toHaveBeenCalledWith('tonight');
+    await screen.findByRole('link', { name: 'Tonight', current: 'page' });
+    expect(noteFeature).toHaveBeenCalledTimes(1);
 });

@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { defaultSettings, setLiked, type Settings } from '../../store';
+import { defaultSettings, noteFeature, setLiked, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { ReportContext } from '../errors';
 import { OPEN_FILTERS_STATE } from '../results/BottomNav';
@@ -16,6 +16,10 @@ vi.mock('../data', async (orig) => ({
     loadCatalogue: vi.fn(async () => ({ data: data.catalogue, fromCache: false })),
     loadAvailability: vi.fn(async () => ({ data: data.availability, fromCache: false })),
     onDataUpdated: vi.fn(() => () => {}),
+}));
+vi.mock('../../store', async (orig) => ({
+    ...(await orig<typeof import('../../store')>()),
+    noteFeature: vi.fn(async () => {}),
 }));
 
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: 'all' };
@@ -41,6 +45,7 @@ function use(shows: Show[]) {
 beforeEach(() => {
     closeDb();
     __resetForTests();
+    vi.mocked(noteFeature).mockClear();
     use([wynonna, match(2)]);
     history.replaceState({ from: 'tonight' }, '', '/tonight/new');
 });
@@ -152,3 +157,10 @@ it('Tonight goes to / when opened any other way', async () => {
     expect(back).not.toHaveBeenCalled();
 });
 
+
+it('counts Tonight use once when opened', async () => {
+    open();
+    expect(noteFeature).toHaveBeenCalledWith('tonight');
+    await screen.findByRole('link', { name: 'Tonight', current: 'page' });
+    expect(noteFeature).toHaveBeenCalledTimes(1);
+});

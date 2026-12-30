@@ -1,5 +1,5 @@
-import { useMemo, useRef, type MouseEvent } from 'react';
-import type { Settings } from '../../store';
+import { useEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { noteFeature, type Settings } from '../../store';
 import { showMark } from '../results/marks';
 import { cardText } from '../results/labels';
 import { ShowCard } from '../results/ShowCard';
@@ -30,6 +30,11 @@ export function TonightRewatch({ settings }: { settings: Settings }) {
                 : null,
         [catalogue, availability, marks, settings],
     );
+
+    // Counted once a mount: this choice was opened, never what it listed.
+    useEffect(() => {
+        void noteFeature('tonight');
+    }, []);
 
     const main = useRef<HTMLElement>(null);
     const { keep } = useListPlace(main, list !== null);

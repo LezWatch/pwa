@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import type { Settings } from '../../store';
+import { noteFeature, type Settings } from '../../store';
 import { Button } from '../design';
 import { OPEN_FILTERS_STATE } from '../results/BottomNav';
 import type { Result } from '../results/filter';
@@ -28,6 +28,11 @@ export function TonightNew({ settings }: { settings: Settings }) {
               }));
         return { catalogue, availability, cold, liked: marks.liked.size, picks };
     }, [catalogue, availability, marks, settings]);
+
+    // Counted once a mount: this choice was opened, never what it listed.
+    useEffect(() => {
+        void noteFeature('tonight');
+    }, []);
 
     const main = useRef<HTMLElement>(null);
     const { initialShown, keep } = useListPlace(main, list !== null);

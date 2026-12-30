@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import type { Settings } from '../../store';
+import { noteFeature, type Settings } from '../../store';
 import { Alert } from '../design';
 import { BottomNav, OPEN_FILTERS_STATE } from '../results/BottomNav';
 import { ChevronIcon, DieIcon, MugIcon, SparkleIcon } from '../results/icons';
@@ -122,11 +122,17 @@ export function Tonight({ settings }: { settings: Settings }) {
         navigate({ name: 'show', id }, { state: SHOW_FROM_TONIGHT });
     };
 
+    // Tonight use is counted on the first Surprise me tap that opens the card, once a mount.
+    const noted = useRef(false);
     const toggleSurprise = () => {
         if (open) {
             setOpen(false);
             setSurprise(null);
         } else {
+            if (!noted.current) {
+                noted.current = true;
+                void noteFeature('tonight');
+            }
             setOpen(true);
             setSurprise(nextSurprise(poolIds, []));
         }

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
-import { defaultSettings, setHidden, setLiked, setWatched, type Settings } from '../../store';
+import { defaultSettings, noteFeature, setHidden, setLiked, setWatched, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { ReportContext } from '../errors';
 import { OPEN_FILTERS_STATE } from '../results/BottomNav';
@@ -40,6 +40,10 @@ vi.mock('../data', async (orig) => {
         }),
     };
 });
+vi.mock('../../store', async (orig) => ({
+    ...(await orig<typeof import('../../store')>()),
+    noteFeature: vi.fn(async () => {}),
+}));
 
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: 'all' };
 const catalogue = () => data.catalogue as Catalogue;
@@ -50,6 +54,7 @@ beforeEach(() => {
     data.catalogue = structuredClone(catalogueFixture);
     data.availability = structuredClone(availabilityFixture);
     data.hold = false;
+    vi.mocked(noteFeature).mockClear();
     history.replaceState(null, '', '/');
 });
 afterEach(() => {
@@ -252,6 +257,28 @@ it('opens a choice with from tonight', async () => {
     await userEvent.click(screen.getByRole('link', { name: /A comfort rewatch/ }));
     expect(location.pathname).toBe('/tonight/rewatch');
     expect(history.state).toEqual({ from: 'tonight' });
+});
+
+it('counts Tonight use on the first Surprise me tap only', async () => {
+    open();
+    await loaded();
+    expect(noteFeature).not.toHaveBeenCalled();
+    await userEvent.click(surpriseButton());
+    expect(noteFeature).toHaveBeenCalledWith('tonight');
+    await userEvent.click(within(card()!).getByRole('button', { name: 'Try another' }));
+    await userEvent.click(surpriseButton());
+    await userEvent.click(surpriseButton());
+    expect(noteFeature).toHaveBeenCalledTimes(1);
+});
+
+it('does not count a card restored by Back, or closing it', async () => {
+    history.replaceState({ tonight: { surprise: { id: 90004, shown: [90004] }, scrollY: 0 } }, '', '/');
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await loaded();
+    await userEvent.click(surpriseButton());
+    expect(card()).toBeNull();
+    expect(noteFeature).not.toHaveBeenCalled();
 });
 
 const localDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
