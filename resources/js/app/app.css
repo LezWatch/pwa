@@ -1937,6 +1937,27 @@ h2 {
     height: 0.75rem;
     color: var(--green);
 }
+/* The device's own mark: "Your rating: Like" with its face, "✓ Liked", or a muted "Not for me". */
+.lw-app-tonight__mark {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--ink);
+    font: var(--text-small);
+}
+.lw-app-tonight__face svg {
+    display: block;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+.lw-app-tonight__mark--liked svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--green);
+}
+.lw-app-tonight__mark--hidden {
+    color: var(--ink-muted);
+}
 .lw-app-tonight__surprise--empty .lw-btn {
     min-height: 2.75rem;
 }

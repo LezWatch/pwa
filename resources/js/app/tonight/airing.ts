@@ -1,6 +1,7 @@
 // On air this week, by the phone's own days. Every entry counts: no filters, not even Not for me.
-import type { Settings } from '../../store';
+import type { RatingValue, Settings } from '../../store';
 import { byName, showServices } from '../results/filter';
+import type { Marks } from '../results/marks';
 import type { AiringEntry, Availability, Catalogue, Show } from '../types';
 
 export interface AiringRow {
@@ -13,7 +14,25 @@ export interface AiringRow {
     station: string | null;
     /** The first of the person's services the show streams on. */
     service: string | null;
+    /** The LWTV score, or null for none. */
+    score: number | null;
     allDay: boolean;
+}
+
+/**
+ * This device's mark for an On air card: its rating, else Not for me, else Liked. A rating
+ * already says whether the show is liked, so a rated show shows only its face.
+ */
+export type AiringMark = { kind: 'rated'; value: RatingValue } | { kind: 'hidden' } | { kind: 'liked' };
+
+/** The card's mark, or null for none. None while the device is still being read. */
+export function airingMark(marks: Marks | null, id: number): AiringMark | null {
+    if (!marks) return null;
+    const rating = marks.ratings.get(id);
+    if (rating) return { kind: 'rated', value: rating.value };
+    if (marks.hidden.has(id)) return { kind: 'hidden' };
+    if (marks.liked.has(id)) return { kind: 'liked' };
+    return null;
 }
 
 export interface AiringDay {
@@ -80,6 +99,7 @@ export function airingDays(
             title: entry.episode_title,
             station: c.terms.stations[show.stations[0]]?.name ?? null,
             service: service === undefined ? null : (a?.services[service]?.name ?? service),
+            score: show.lwtv_score,
             allDay: entry.all_day,
         });
     }
