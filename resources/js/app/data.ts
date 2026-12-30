@@ -1,5 +1,5 @@
 import { deleteServerRatings, getIdentity } from '../store';
-import type { Availability, Catalogue, Show } from './types';
+import type { Availability, Catalogue, Show, TropeCategory, TropeTerm } from './types';
 
 type DataRoute = '/api/shows' | '/api/availability';
 
@@ -44,6 +44,9 @@ async function load<T>(route: DataRoute): Promise<{ data: T; fromCache: boolean 
  * A missing `we_love` is false and a missing `seasons` is null, as is a value
  * that isn't a bool or a positive whole number. A missing `added` is null, as is
  * one that isn't a string a date can be read from.
+ *
+ * Catalogues cached before 1.2.0 have no `airing` list and no trope `category`: a
+ * missing list is empty, and a missing or unknown category is `na`.
  */
 export function withShowDefaults(catalogue: Catalogue): Catalogue {
     if (!Array.isArray(catalogue?.shows)) return catalogue;
@@ -57,8 +60,21 @@ export function withShowDefaults(catalogue: Catalogue): Catalogue {
             seasons: typeof seasons === 'number' && Number.isInteger(seasons) && seasons > 0 ? seasons : null,
         };
     });
-    return { ...catalogue, shows };
+    const airing = Array.isArray(catalogue.airing) ? catalogue.airing : [];
+    const tropes = catalogue.terms?.tropes;
+    if (!tropes) return { ...catalogue, shows, airing };
+    const withCategories: Record<string, TropeTerm> = {};
+    for (const [id, term] of Object.entries(tropes)) {
+        const category: unknown = term.category;
+        withCategories[id] = {
+            ...term,
+            category: TROPE_CATEGORIES.includes(category as TropeCategory) ? (category as TropeCategory) : 'na',
+        };
+    }
+    return { ...catalogue, shows, airing, terms: { ...catalogue.terms, tropes: withCategories } };
 }
+
+const TROPE_CATEGORIES: readonly TropeCategory[] = ['good', 'maybe', 'bad', 'ploy', 'na'];
 
 export const loadCatalogue = () =>
     load<Catalogue>('/api/shows').then((r) => ({ ...r, data: withShowDefaults(r.data) }));

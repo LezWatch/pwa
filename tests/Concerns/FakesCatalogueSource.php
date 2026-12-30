@@ -66,7 +66,7 @@ trait FakesCatalogueSource
     /**
      * The catalogue fixture without the given shows, under a new data_version.
      * Drops them from other shows' `similar`, their terms no other show uses,
-     * so the result still passes the contract.
+     * and their airing entries, so the result still passes the contract.
      *
      * @param  list<int>  $ids
      * @return array<string, mixed>
@@ -80,6 +80,7 @@ trait FakesCatalogueSource
             $show['similar'] = array_values(array_diff($show['similar'], $ids));
         }
         unset($show);
+        $catalogue['airing'] = array_values(array_filter($catalogue['airing'], fn ($entry) => ! in_array($entry['show_id'], $ids, true)));
 
         foreach (array_keys($catalogue['terms']) as $field) {
             $used = array_unique(array_merge([], ...array_column($catalogue['shows'], $field)));

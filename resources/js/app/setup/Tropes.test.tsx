@@ -23,9 +23,9 @@ function twelve(): Catalogue {
     c.terms.tropes = {};
     for (let i = 1; i <= 12; i++) {
         const name = `Trope ${String(i).padStart(2, '0')}`;
-        c.terms.tropes[String(200 + i)] = { slug: `t-${i}`, name };
+        c.terms.tropes[String(200 + i)] = { slug: `t-${i}`, name, category: 'na' };
     }
-    c.terms.tropes['213'] = { slug: 'cafe', name: 'Café scenes' };
+    c.terms.tropes['213'] = { slug: 'cafe', name: 'Café scenes', category: 'na' };
     delete c.terms.tropes['212'];
     return c;
 }

@@ -37,7 +37,7 @@ function show(overrides: Partial<Show> = {}): Show {
 
 function catalogue(shows: Show[], tropeIds: number[] = [101, 102], genreIds: number[] = [301, 302]): Catalogue {
     const tropes: Catalogue['terms']['tropes'] = {};
-    for (const id of tropeIds) tropes[id] = { slug: `t${id}`, name: `Trope ${id}` };
+    for (const id of tropeIds) tropes[id] = { slug: `t${id}`, name: `Trope ${id}`, category: 'na' };
     const genres: Catalogue['terms']['genres'] = {};
     for (const id of genreIds) genres[id] = { slug: `g${id}`, name: `Genre ${id}` };
     return {
@@ -46,6 +46,7 @@ function catalogue(shows: Show[], tropeIds: number[] = [101, 102], genreIds: num
         data_version: '',
         terms: { tropes, genres, formats: {}, countries: {}, stations: {} },
         shows,
+        airing: [],
     };
 }
 

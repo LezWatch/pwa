@@ -33,6 +33,12 @@ final class AppCatalogueContract
 
     public const OFFER_TYPES = ['flatrate', 'free', 'ads', 'rent', 'buy'];
 
+    /** A trope's category on LezWatch.TV's show score; `na` is "not scored either way". */
+    public const TROPE_CATEGORIES = ['good', 'maybe', 'bad', 'ploy', 'na'];
+
+    /** Every airing entry field, in the doc's order. */
+    public const AIRING_FIELDS = ['show_id', 'airs_at', 'air_date', 'season', 'episode', 'episode_title', 'all_day'];
+
     public const QUEER_DEATH_TROPE = 'dead-queers';
 
     /** @var list<string> */
@@ -111,6 +117,9 @@ final class AppCatalogueContract
                 if (! is_array($term) || ! $this->isText($term['slug'] ?? null) || ! $this->isText($term['name'] ?? null)) {
                     $this->fail($path, 'must be { "slug", "name" } with non-empty strings');
                 }
+                if ($name === 'tropes' && ! in_array(is_array($term) ? ($term['category'] ?? null) : null, self::TROPE_CATEGORIES, true)) {
+                    $this->fail("{$path}.category", 'must be one of '.implode(', ', self::TROPE_CATEGORIES));
+                }
             }
         }
 
@@ -140,6 +149,8 @@ final class AppCatalogueContract
             $this->show("shows[{$i}]", $show, $terms, $ids, $deathTropes);
         }
 
+        $this->airing($data['airing'] ?? null, $ids);
+
         // Dictionaries hold the terms shows use and no others, so the phone
         // never offers a trope (A2, B2) that can't filter anything.
         foreach (self::TERM_FIELDS as $field) {
@@ -154,6 +165,75 @@ final class AppCatalogueContract
                     $this->fail("terms.{$field}.{$id}", 'no show uses it; leave unused terms out');
                 }
             }
+        }
+    }
+
+    /**
+     * The coming week's episodes: today plus the next 7 days in site time, worked out by WordPress.
+     *
+     * @param  list<mixed>  $ids  The catalogue's show ids.
+     */
+    private function airing(mixed $airing, array $ids): void
+    {
+        if (! is_array($airing) || ! array_is_list($airing)) {
+            $this->fail('airing', 'must be an array (empty when nothing airs)');
+
+            return;
+        }
+
+        $keys = [];
+        foreach ($airing as $i => $entry) {
+            $path = "airing[{$i}]";
+            if (! is_array($entry)) {
+                $this->fail($path, 'must be an object');
+
+                continue;
+            }
+
+            foreach (self::AIRING_FIELDS as $field) {
+                if (! array_key_exists($field, $entry)) {
+                    $this->fail("{$path}.{$field}", 'missing (missing values are null, but the field is always present)');
+                }
+            }
+
+            $showId = $entry['show_id'] ?? null;
+            if (! is_int($showId) || ! in_array($showId, $ids, true)) {
+                $this->fail("{$path}.show_id", 'must be the id of a show in this catalogue');
+            }
+
+            $airsAt = $entry['airs_at'] ?? null;
+            if (! is_string($airsAt) || ! preg_match(self::UTC_TIME, $airsAt)) {
+                $this->fail("{$path}.airs_at", 'must be an ISO 8601 time in UTC');
+            }
+
+            $date = $entry['air_date'] ?? null;
+            if (! is_string($date) || ! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) || ! checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                $this->fail("{$path}.air_date", 'must be a YYYY-MM-DD date');
+            }
+
+            foreach (['season', 'episode'] as $field) {
+                $value = $entry[$field] ?? null;
+                if ($value !== null && (! is_int($value) || $value < 0)) {
+                    $this->fail("{$path}.{$field}", 'must be a whole number, or null');
+                }
+            }
+
+            $title = $entry['episode_title'] ?? null;
+            if ($title !== null && ! is_string($title)) {
+                $this->fail("{$path}.episode_title", 'must be a string, or null');
+            }
+
+            if (! is_bool($entry['all_day'] ?? null)) {
+                $this->fail("{$path}.all_day", 'must be true or false');
+            }
+
+            $keys[] = [is_string($airsAt) ? $airsAt : '', is_int($showId) ? $showId : 0];
+        }
+
+        $sorted = $keys;
+        sort($sorted);
+        if ($keys !== $sorted) {
+            $this->fail('airing', 'must be sorted by airs_at, then show_id');
         }
     }
 
