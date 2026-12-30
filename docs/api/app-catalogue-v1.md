@@ -239,7 +239,7 @@ The per-region TMDB link isn't stored: it is `https://www.themoviedb.org/tv/{tmd
 | A5, B1 List and home | `title`, `year_start`, `seasons`, `formats`, the user's matching service, `tropes`, `star`, `we_love`, `trigger`, `lwtv_score`; `added` for the list order only |
 | B2, B3 Filter sheet, empty state | All of the above, counted on the phone |
 | C1 Show detail | the above, plus `viewer_score` and `viewer_votes` |
-| More like this | `tropes`, `genres`, `similar`; each trope's `category` from 1.2.0 (planned) |
+| More like this | `tropes`, `genres`, `similar`, and each trope's `category` and `slug` (`none` never counts) |
 | Tonight: On air this week (planned, 1.2.0) | `airing`, with each show's card fields and the user's matching service |
 
 The sample files hold the design's made-up shows: the four on the list screens, plus one each

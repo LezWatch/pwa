@@ -120,8 +120,9 @@ function rankSimilar(
 | Part | Weight |
 |---|---|
 | Each shared genre | highest |
-| Each shared trope | next |
-| The death trope ("Bury Your Queers", slug `dead-queers`) | less than any other trope, and never a hit on its own (Mika, after review) |
+| Each shared trope | next, by the trope's `category` (1.2.0, Mika 2026-12-30): good 2.5, maybe and na 2 |
+| Each shared bad or ploy trope (Bury Your Queers, Queerbaiting, Queer of the Week…) | 0.5, and never a hit on its own. Until 1.2.0 this was the death trope alone (Mika, after review) |
+| "None!" (slug `none`) | nothing, and never named |
 | Era: the year ranges overlap, or are close | above network |
 | Each shared network | below era |
 | Same format, shared country | small tie-breakers |
@@ -132,7 +133,7 @@ Era uses `year_start` and `year_end` (an on-air show runs to this year; a show w
 
 **Order:** picked hits first, then by score, highest first, then by `lwtv_score` (null last), then `byName.compare(title)`, then id. Among picked hits the same order applies, so the closest pick leads.
 
-**`shared`:** the genre and trope names the candidate shares with the seeds, most-shared across seeds first, genres before tropes on a tie, then by name; at most two. The death trope is named last, only when nothing else fills the two.
+**`shared`:** the genre and trope names the candidate shares with the seeds, most-shared across seeds first, genres before good tropes before other tropes on a tie, then by name; at most two. Bad and ploy tropes are named last, only when nothing else fills the two.
 
 **Not this module's job:** filters, services, Not for me, watched. Callers pass `eligible`. That keeps Tonight free to use its own rules (for example, unwatched only).
 
