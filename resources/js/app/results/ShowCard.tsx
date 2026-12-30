@@ -16,6 +16,8 @@ export function ShowCard({
     mark = null,
     rating = null,
     onOpen,
+    note = null,
+    openState = SHOW_FROM_LIST,
 }: {
     id: number;
     title: string;
@@ -26,6 +28,10 @@ export function ShowCard({
     rating?: Face | null;
     /** Called just before the show opens, while the list's history entry is still current. */
     onOpen?(): void;
+    /** A line after the meta line: why a Tonight list offers this show. */
+    note?: string | null;
+    /** The history state the show opens with, which says where its Back goes. */
+    openState?: object;
 }) {
     const space = title.lastIndexOf(' ');
     const head = space === -1 ? '' : title.slice(0, space + 1);
@@ -36,7 +42,7 @@ export function ShowCard({
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
         onOpen?.();
-        navigate({ name: 'show', id }, { state: SHOW_FROM_LIST });
+        navigate({ name: 'show', id }, { state: openState });
     };
     return (
         // The link's name reads the title first, then the lines below it.
@@ -70,6 +76,7 @@ export function ShowCard({
                             ) : null}
                         </p>
                     ) : null}
+                    {line(note ?? '')}
                     {line(text.trope)}
                     {line(text.service)}
                     <ScoreMeter score={text.score} />

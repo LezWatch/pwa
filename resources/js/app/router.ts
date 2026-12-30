@@ -107,6 +107,9 @@ export const SHOW_FROM_SIMILAR = { from: 'similar' } as const;
 /** The state a show or a Tonight list is opened with from Tonight, so Back returns to its entry and place. */
 export const SHOW_FROM_TONIGHT = { from: 'tonight' } as const;
 
+/** The state Shows you've loved is opened with from Something new, so Done returns there. */
+export const LOVED_FROM_TONIGHT_NEW = { from: 'tonight-new' } as const;
+
 /** The state Search is opened with from the list, so its Back returns to the list's place. */
 export const SEARCH_FROM_LIST = { from: 'list' } as const;
 

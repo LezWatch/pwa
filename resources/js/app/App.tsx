@@ -13,6 +13,8 @@ import { Settings as SettingsScreen } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { ShowDetail } from './screens/ShowDetail';
 import { Tonight } from './screens/Tonight';
+import { TonightNew } from './screens/TonightNew';
+import { TonightRewatch } from './screens/TonightRewatch';
 
 /*
  * Contract for screens: call `saveSettings(patch)`, then `navigate(next)`.
@@ -109,8 +111,12 @@ export function App() {
 
     return (
         <ReportContext.Provider value={report}>
-            {resolved.name === 'tonight' || resolved.name === 'tonight-new' || resolved.name === 'tonight-rewatch' ? (
+            {resolved.name === 'tonight' ? (
                 <Tonight key={attempt} settings={read.settings} />
+            ) : resolved.name === 'tonight-new' ? (
+                <TonightNew key={attempt} settings={read.settings} />
+            ) : resolved.name === 'tonight-rewatch' ? (
+                <TonightRewatch key={attempt} settings={read.settings} />
             ) : resolved.name === 'shows' ? (
                 <Home key={attempt} settings={read.settings} />
             ) : resolved.name === 'settings' ? (

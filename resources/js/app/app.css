@@ -1703,6 +1703,18 @@ h2 {
 }
 
 /* Tonight, the home screen */
+/* Something new and A comfort rewatch: the way back to Tonight, above the title. */
+.lw-app-tonight__back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    border-radius: var(--radius-sm);
+}
+.lw-app-tonight__back:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
 .lw-app-tonight__top {
     display: flex;
     flex-direction: column;

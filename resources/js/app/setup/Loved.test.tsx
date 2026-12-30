@@ -249,3 +249,14 @@ it('shows no rows until the device has said what is liked, so a tap is never los
     answer([]);
     expect(await screen.findByRole('button', { name: 'Liked: Carmilla' })).toBeTruthy();
 });
+
+it('goes back to Something new when opened from there', async () => {
+    history.replaceState({ from: 'tonight-new' }, '', '/setup/4');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    open(true);
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(back).toHaveBeenCalledOnce();
+    expect(location.pathname).toBe('/setup/4');
+    back.mockRestore();
+});
