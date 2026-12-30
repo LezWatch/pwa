@@ -45,3 +45,10 @@ it('readMarks gives effective liked', async () => {
     expect([...marks.liked].sort()).toEqual([1, 2, 3]);
     expect([...marks.hidden]).toEqual([5]);
 });
+
+it('readMarks says when each stored Liked mark was made', async () => {
+    await writeTx(['liked'], async (tx) => {
+        await tx.objectStore('liked').put({ showId: 1, likedAt: 123 });
+    });
+    expect([...(await readMarks()).likedAt]).toEqual([[1, 123]]);
+});

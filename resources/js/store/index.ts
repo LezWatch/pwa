@@ -20,6 +20,7 @@ export {
     listRatings,
     isLiked,
     listLiked,
+    listLikedRecords,
     setLiked,
     isHidden,
     listHidden,

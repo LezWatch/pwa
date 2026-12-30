@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { listHidden, listLiked, listRatings, listWatched, type RatingValue } from '../../store';
+import { listHidden, listLikedRecords, listRatings, listWatched, type RatingValue } from '../../store';
 import { useReport } from '../errors';
 import { FACES } from '../rating/faces';
 
@@ -13,6 +13,8 @@ export interface Marks {
     ratings: ReadonlyMap<number, { value: RatingValue; ratedAt: number }>;
     /** Rated Like or Love, or marked Liked and not rated. Never a Not-for-me show. */
     liked: ReadonlySet<number>;
+    /** When each stored Liked mark was made. A rated show's time is in `ratings`. */
+    likedAt: ReadonlyMap<number, number>;
     /** Marked Not for me. The list always leaves these out. */
     hidden: ReadonlySet<number>;
 }
@@ -30,6 +32,7 @@ export const NO_MARKS: Marks = {
     lowRated: new Set(),
     ratings: new Map(),
     liked: new Set(),
+    likedAt: new Map(),
     hidden: new Set(),
 };
 
@@ -38,17 +41,18 @@ export const WATCHED_RATED_LABEL = 'Watched and rated';
 
 /** Reads every list from the device. One read covers every card on the screen. */
 export async function readMarks(): Promise<Marks> {
-    const [watched, ratings, storedLiked, hiddenIds] = await Promise.all([listWatched(), listRatings(), listLiked(), listHidden()]);
+    const [watched, ratings, storedLiked, hiddenIds] = await Promise.all([listWatched(), listRatings(), listLikedRecords(), listHidden()]);
     const rated = new Set(ratings.map((r) => r.showId));
     const hidden = new Set(hiddenIds);
     // A rating, once there is one, decides; a stored Liked mark only speaks for an unrated show.
-    const liked = [...ratings.filter((r) => r.value >= LIKED_MIN).map((r) => r.showId), ...storedLiked.filter((id) => !rated.has(id))];
+    const liked = [...ratings.filter((r) => r.value >= LIKED_MIN).map((r) => r.showId), ...storedLiked.map((r) => r.showId).filter((id) => !rated.has(id))];
     return {
         watched: new Set(watched),
         rated,
         lowRated: new Set(ratings.filter((r) => r.value <= LOW_RATED_MAX).map((r) => r.showId)),
         ratings: new Map(ratings.map((r) => [r.showId, { value: r.value, ratedAt: r.ratedAt }])),
         liked: new Set(liked.filter((id) => !hidden.has(id))),
+        likedAt: new Map(storedLiked.map((r) => [r.showId, r.likedAt])),
         hidden,
     };
 }
