@@ -587,13 +587,16 @@ h2 {
     justify-content: center;
     gap: 0.125rem;
     min-height: 2.75rem;
-    padding: 0.5rem 0.25rem;
+    /* Narrow sides: with nowrap and raised text, five labels still fit 320px at 150%. */
+    padding: 0.5rem 0.125rem;
     border: 0;
     background: none;
     color: var(--ink-muted);
     font: var(--text-caption);
     font-weight: 600;
     text-decoration: none;
+    /* One line per label, even with larger text: a wrapped label makes the bar taller. */
+    white-space: nowrap;
     cursor: pointer;
 }
 .lw-app-nav__item[aria-current='page'] {

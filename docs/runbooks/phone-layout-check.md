@@ -118,7 +118,8 @@ Set the viewport to 360 wide, then check 390 too. Like at least one watched show
 The fixture's airing entries are dated November 2026, so both airing sections are empty until you give them rows. To see rows, open the browser console before This week loads and wrap `fetch` so `/api/shows` returns `airing` entries dated today, tomorrow and the day after: one timed, two all-day, one of them episode 1, across at least two shows on your services.
 
 - [ ] This week (http://localhost:5199/) reads "This week" and the region and services line, then "Your shows on air this week", then "What are you in the mood for?" with the three choices, then "Other shows on your services".
-- [ ] The bottom bar has five tabs, This week · Shows · Filters · Settings · Help, with This week current. No label wraps.
+- [ ] The bottom bar has five tabs, On Now · Shows · Filters · Settings · Help, with On Now current. No label wraps.
+- [ ] At 320 wide with the browser's text size raised, all five tab labels still fit on one line, and none is cut off.
 - [ ] Without airing rows and with an empty watch list, Your shows on air this week reads "Add shows to your watch list to see them here first." and Other shows on your services reads "Nothing else on your services this week."
 - [ ] Open a show from Other shows. Under its title, "Add to watch list" sits above Mark as watched, with "Your watch list shows come first on This week." under it. It's at least 44px tall and fits the width.
 - [ ] Tap Add to watch list. It reads "On your watch list" with a check, in green.
