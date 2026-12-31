@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-31
+
+### Added
+
+- Show the LWTV score on each On air this week card, in a ring that fills to the score and runs red to green (#238). A show with no score gets an empty ring with a dash.
+- Show your mark on each On air card (#238). A rated show shows its rating face, an unrated show you liked shows "Liked", and a Not for me show gets a muted card with a "Not for me" pill.
+- Add Help entries on installing the app, the circle scores, and the difference between liking a show and rating it.
+
+### Changed
+
+- Rework Help as questions and answers, in a new order, with a shorter data retention entry and a link to LezWatch.TV's feedback form (#237).
+
 ## [1.2.0] - 2026-12-30
 
 ### Added
