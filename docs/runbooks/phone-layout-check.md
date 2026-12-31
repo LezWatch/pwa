@@ -109,6 +109,27 @@ The fixture's airing entries are dated November 2026, so On air this week reads 
 - [ ] A comfort rewatch (http://localhost:5199/tonight/rewatch) lists The Lantern Years with "Ended 2023 · 3 seasons".
 - [ ] On every screen nothing scrolls sideways and every link and button is at least 44px tall.
 
+1.3.0 renamed this screen to This week and split On air this week in two. The boxes above are kept as the record of 1.2.0; check 1.3.0 and later with the next section.
+
+## 1.3.0: This week
+
+Set the viewport to 360 wide, then check 390 too. Like at least one watched show first (The Lantern Years works), so every choice has something to show. Start with an empty watch list.
+
+The fixture's airing entries are dated November 2026, so both airing sections are empty until you give them rows. To see rows, open the browser console before This week loads and wrap `fetch` so `/api/shows` returns `airing` entries dated today, tomorrow and the day after: one timed, two all-day, one of them episode 1, across at least two shows on your services.
+
+- [ ] This week (http://localhost:5199/) reads "This week" and the region and services line, then "Your shows on air this week", then "What are you in the mood for?" with the three choices, then "Other shows on your services".
+- [ ] The bottom bar has five tabs, On Now · Shows · Filters · Settings · Help, with On Now current. No label wraps.
+- [ ] At 320 wide with the browser's text size raised, all five tab labels still fit on one line, and none is cut off.
+- [ ] Without airing rows and with an empty watch list, Your shows on air this week reads "Add shows to your watch list to see them here first." and Other shows on your services reads "Nothing else on your services this week."
+- [ ] Open a show from Other shows. Under its title, "Add to watch list" sits above Mark as watched, with "Your watch list shows come first on This week." under it. It's at least 44px tall and fits the width.
+- [ ] Tap Add to watch list. It reads "On your watch list" with a check, in green.
+- [ ] The show's back link is named "Back to This week". Tap it: This week comes back where it was, with the row you opened focused.
+- [ ] With airing rows, the watch-listed show's airings move to Your shows on air this week, by day ("Tonight · …" first), each on a light pink card. It's no longer listed under Other shows on your services.
+- [ ] Each card has the time (or "All day"), the title, the episode line ("Premiere" for episode 1), "Also on …" for a show on your services, and the LWTV ring on the right. Long titles wrap.
+- [ ] Put a show on your watch list that has no airings this week, and take the other off. Your shows on air this week reads "None of your shows air this week."
+- [ ] Something new (http://localhost:5199/tonight/new) and A comfort rewatch (http://localhost:5199/tonight/rewatch) have a "This week" back link, named "Back to This week".
+- [ ] On every screen nothing scrolls sideways and every link and button is at least 44px tall.
+
 ## Compare with the design
 
 Compare against `docs/design/screens/b2-filter-sheet.png` and `b3-nothing-matches.png`. The screenshots from each check are in `docs/design/checks/<version>/`. Add a new folder when the layout changes on purpose. There is no design board for setup's Genres step or the sub-pages: the 0.4.0 screenshots are the record.

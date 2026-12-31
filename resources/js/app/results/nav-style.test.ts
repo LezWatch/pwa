@@ -17,3 +17,8 @@ it('shares the nav width between however many items it has, so five fit', () => 
     expect(nav).toMatch(/display:\s*flex/);
     expect(item).toMatch(/flex:\s*1;/);
 });
+
+it('keeps every nav label on one line, even with larger text', () => {
+    const item = /\.lw-app-nav__item\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(item).toMatch(/white-space:\s*nowrap/);
+});

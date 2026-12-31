@@ -411,7 +411,8 @@
       "season": 2,
       "episode": 5,
       "episode_title": "Low Tide",
-      "all_day": false
+      "all_day": false,
+      "all_day_reason": null
     },
     {
       "show_id": 90002,
@@ -420,7 +421,8 @@
       "season": null,
       "episode": null,
       "episode_title": null,
-      "all_day": true
+      "all_day": true,
+      "all_day_reason": "no_time"
     },
     {
       "show_id": 90007,
@@ -429,7 +431,8 @@
       "season": 2,
       "episode": 6,
       "episode_title": "Harbor Lights",
-      "all_day": true
+      "all_day": true,
+      "all_day_reason": "streaming"
     }
   ]
 }

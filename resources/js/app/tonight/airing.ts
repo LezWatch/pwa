@@ -3,11 +3,11 @@
 import type { RatingValue, Settings } from '../../store';
 import { byName, showServices } from '../results/filter';
 import type { Marks } from '../results/marks';
-import type { AiringEntry, Availability, Catalogue, Show } from '../types';
+import type { AiringEntry, AllDayReason, Availability, Catalogue, Show } from '../types';
 
 export interface AiringRow {
     show: Show;
-    /** Local time, or 'All day'. */
+    /** Local time, 'Streams any time' for a streaming drop, or 'All day' (see allDayTime). */
     time: string;
     /** 'S4 E7', 'S5 E1 · Premiere' or 'New episode'. */
     episode: string;
@@ -18,6 +18,27 @@ export interface AiringRow {
     /** The LWTV score, or null for none. */
     score: number | null;
     allDay: boolean;
+    /** Why it's all-day, or null when timed or the reason is unknown. */
+    allDayReason: AllDayReason | null;
+}
+
+/**
+ * An entry's all-day reason, or null for a timed entry or an unknown reason: a catalogue from before
+ * LezWatch.TV 8.4.1 has none, and a value this app doesn't know reads as unknown too.
+ */
+export function allDayReason(entry: AiringEntry): AllDayReason | null {
+    if (!entry.all_day) return null;
+    const reason = entry.all_day_reason;
+    return reason === 'streaming' || reason === 'no_time' ? reason : null;
+}
+
+/**
+ * The time column for an all-day entry. A streaming drop is there to watch whenever. A broadcast with no
+ * time, or an unknown reason, says "All day": it's true for both cases, where "Time TBA" would be wrong
+ * for a streaming drop (it has no time to announce).
+ */
+export function allDayTime(reason: AllDayReason | null): string {
+    return reason === 'streaming' ? 'Streams any time' : 'All day';
 }
 
 /**
@@ -58,6 +79,36 @@ function episodeText({ season, episode }: AiringEntry): string {
     return `S${season} E${episode}${episode === 1 ? ' · Premiere' : ''}`;
 }
 
+/** Day keys (YYYY-MM-DD) and their headings, in the phone's own days. `locale` undefined is the device's. */
+function dayNames(timeZone: string, locale?: string) {
+    // en-CA writes dates as YYYY-MM-DD.
+    const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    // A key is already a local date, so it's read and written as UTC to leave it where it is.
+    const heading = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const label = (key: string) =>
+        heading
+            .formatToParts(new Date(`${key}T00:00:00Z`))
+            .map((p) => (p.type === 'literal' ? p.value.replace(/,/g, '') : p.value))
+            .join('');
+    return { key: (d: Date) => dayKey.format(d), label, tonight: (key: string) => `Tonight · ${label(key)}` };
+}
+
+/** Today's key and its "Tonight · {date}" heading. `locale` undefined is the device's. */
+export function tonightDay(now: Date, timeZone: string, locale?: string): { key: string; label: string } {
+    const names = dayNames(timeZone, locale);
+    const key = names.key(now);
+    return { key, label: names.tonight(key) };
+}
+
+/**
+ * The days with today first: an empty Tonight day goes before the rest when something airs later in
+ * the week but nothing today, so tomorrow's group isn't read as tonight's. No days stays no days.
+ */
+export function withTonight(days: AiringDay[], today: { key: string; label: string }): AiringDay[] {
+    if (days.length === 0 || days[0].key === today.key) return days;
+    return [{ key: today.key, label: today.label, rows: [] }, ...days];
+}
+
 /** The days from today on. `locale` undefined is the device's. */
 export function airingDays(
     c: Catalogue,
@@ -67,24 +118,15 @@ export function airingDays(
     timeZone: string,
     locale?: string,
 ): AiringDay[] {
-    // en-CA writes dates as YYYY-MM-DD.
-    const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    const names = dayNames(timeZone, locale);
     const clock = new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone });
-    // A key is already a local date, so it's read and written as UTC to leave it where it is.
-    const heading = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    const dayLabel = (key: string) =>
-        heading
-            .formatToParts(new Date(`${key}T00:00:00Z`))
-            .map((p) => (p.type === 'literal' ? p.value.replace(/,/g, '') : p.value))
-            .join('');
-
-    const today = dayKey.format(now);
+    const today = names.key(now);
     const shows = new Map(c.shows.map((show) => [show.id, show]));
 
     const listed = c.airing.flatMap((entry) => {
         const show = shows.get(entry.show_id);
         if (!show) return [];
-        const key = entry.all_day ? entry.air_date : dayKey.format(new Date(entry.airs_at));
+        const key = entry.all_day ? entry.air_date : names.key(new Date(entry.airs_at));
         return key < today ? [] : [{ key, entry, show }];
     });
     listed.sort(
@@ -99,19 +141,21 @@ export function airingDays(
     for (const { key, entry, show } of listed) {
         let day = days[days.length - 1];
         if (day?.key !== key) {
-            day = { key, label: key === today ? `Tonight · ${dayLabel(key)}` : dayLabel(key), rows: [] };
+            day = { key, label: key === today ? names.tonight(key) : names.label(key), rows: [] };
             days.push(day);
         }
         const service = a ? showServices(show, a, s)[0] : undefined;
+        const reason = allDayReason(entry);
         day.rows.push({
             show,
-            time: entry.all_day ? 'All day' : clock.format(new Date(entry.airs_at)),
+            time: entry.all_day ? allDayTime(reason) : clock.format(new Date(entry.airs_at)),
             episode: episodeText(entry),
             title: entry.episode_title,
             station: c.terms.stations[show.stations[0]]?.name ?? null,
             service: service === undefined ? null : (a?.services[service]?.name ?? service),
             score: show.lwtv_score,
             allDay: entry.all_day,
+            allDayReason: reason,
         });
     }
     return days;

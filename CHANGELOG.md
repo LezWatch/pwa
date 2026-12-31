@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-31
+
+### Added
+
+- Add a light "Rate it" link under "Liked" on This week's On air cards, for liked shows you haven't rated (#249). It opens the show with Rate this show focused, and Back returns to the same card.
+
+### Changed
+
+- Say "Streams any time", with a play mark, for streaming drops on This week, instead of "All day" (#247). Broadcasts with no airtime still say "All day". This uses the airing's new `all_day_reason`, sent from LezWatch.TV 8.4.1 and documented in the app catalogue contract (#269). A catalogue from before then reads every all-day entry as "All day".
+- Show all-day times on This week as a filled chip, so they no longer look like a time slot (#247).
+- Label your rating's face "You" on On air cards, beside the LWTV label on the score, so it doesn't read as part of LWTV's score (#245).
+- Start "Other shows on your services" at Tonight with "Nothing new on tonight." when nothing in it airs today but something does later in the week (#248).
+- Label the `tonight` usage flag "Used This week" in the admin usage view (#264). The flag's key stays `tonight`.
+
+### Fixed
+
+- Stop the bottom bar's first tab wrapping onto two lines on a phone with larger text (#267). It's now called "On Now". The screen is still called This week.
+
 ## [1.3.0] - 2026-12-31
 
 ### Added

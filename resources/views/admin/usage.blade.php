@@ -15,7 +15,7 @@
         'backup' => 'Exported a backup',
         'help' => 'Help',
         'search' => 'Searched',
-        'tonight' => 'Used Tonight',
+        'tonight' => 'Used This week',
     ];
 @endphp
 

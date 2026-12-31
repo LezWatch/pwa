@@ -3,7 +3,7 @@ import { defaultSettings, type Settings } from '../../store';
 import { catalogue, show } from '../search/test-helpers';
 import type { AiringEntry, Availability, Show } from '../types';
 import { NO_MARKS, type Marks } from '../results/marks';
-import { airingDays, airingMark, onYourServices, scoreTone, splitWeek } from './airing';
+import { airingDays, airingMark, allDayReason, allDayTime, onYourServices, scoreTone, splitWeek, tonightDay, withTonight } from './airing';
 
 const now = new Date('2026-12-30T22:00:00Z');
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -59,6 +59,24 @@ describe('airingDays', () => {
         const [day] = days([allDay(alpha, '2027-01-01')]);
         expect(day.key).toBe('2027-01-01');
         expect(day.rows[0]).toMatchObject({ time: 'All day', allDay: true });
+    });
+
+    it('words an all-day entry by its reason: a streaming drop streams any time, the rest are all day', () => {
+        const got = days([
+            allDay(alpha, '2027-01-01', { all_day_reason: 'streaming' }),
+            allDay(beta, '2027-01-01', { all_day_reason: 'no_time' }),
+            allDay(gamma, '2027-01-01'),
+        ]);
+        expect(got[0].rows.map((r) => [r.show.title, r.time, r.allDayReason])).toEqual([
+            ['Alpha', 'Streams any time', 'streaming'],
+            ['Beta', 'All day', 'no_time'],
+            ['Gamma', 'All day', null],
+        ]);
+    });
+
+    it('gives a timed entry no all-day reason', () => {
+        const [day] = days([entry(alpha, { all_day_reason: null })]);
+        expect(day.rows[0]).toMatchObject({ allDay: false, allDayReason: null });
     });
 
     it('labels days in the locale, marking today', () => {
@@ -212,6 +230,34 @@ describe('splitWeek', () => {
     });
 });
 
+describe('tonightDay and withTonight', () => {
+    const today = tonightDay(now, 'America/New_York', 'en-GB');
+
+    it("names today's key and Tonight heading in the phone's own day", () => {
+        expect(today).toEqual({ key: '2026-12-30', label: 'Tonight · Wed 30 Dec' });
+        // Already the 31st in Sydney.
+        expect(tonightDay(now, 'Australia/Sydney', 'en-GB')).toEqual({ key: '2026-12-31', label: 'Tonight · Thu 31 Dec' });
+    });
+
+    it('puts an empty Tonight first when nothing airs today but something does later', () => {
+        const got = withTonight(days([allDay(alpha, '2027-01-01')], 'America/New_York', 'en-GB'), today);
+        expect(got.map((d) => [d.key, d.label, d.rows.length])).toEqual([
+            ['2026-12-30', 'Tonight · Wed 30 Dec', 0],
+            ['2027-01-01', 'Fri 1 Jan', 1],
+        ]);
+    });
+
+    it('adds nothing when nothing airs all week', () => {
+        expect(withTonight([], today)).toEqual([]);
+    });
+
+    it('leaves the days as they are when something airs today', () => {
+        const d = days([allDay(alpha, '2026-12-30'), allDay(beta, '2027-01-01')], 'America/New_York', 'en-GB');
+        expect(withTonight(d, today)).toBe(d);
+        expect(d[0].label).toBe('Tonight · Wed 30 Dec');
+    });
+});
+
 describe('the score', () => {
     it("carries the show's LWTV score", () => {
         const [day] = days([entry(alpha), entry(beta, { airs_at: '2027-01-02T02:00:00Z' })]);
@@ -251,5 +297,32 @@ describe('scoreTone', () => {
     it('keeps a score outside 0 to 100 on the scale', () => {
         expect(scoreTone(-5)).toBe(1);
         expect(scoreTone(120)).toBe(5);
+    });
+});
+
+describe('allDayReason', () => {
+    it('reads streaming and no_time as sent', () => {
+        expect(allDayReason(allDay(alpha, '2027-01-01', { all_day_reason: 'streaming' }))).toBe('streaming');
+        expect(allDayReason(allDay(alpha, '2027-01-01', { all_day_reason: 'no_time' }))).toBe('no_time');
+    });
+
+    it('reads a missing, null or unknown reason as unknown', () => {
+        expect(allDayReason(allDay(alpha, '2027-01-01'))).toBeNull();
+        expect(allDayReason(allDay(alpha, '2027-01-01', { all_day_reason: null }))).toBeNull();
+        // A value a later LezWatch.TV might send, which this app doesn't know.
+        const later = { ...allDay(alpha, '2027-01-01'), all_day_reason: 'premiere' } as unknown as AiringEntry;
+        expect(allDayReason(later)).toBeNull();
+    });
+
+    it('ignores a reason on a timed entry', () => {
+        expect(allDayReason(entry(alpha, { all_day_reason: 'streaming' }))).toBeNull();
+    });
+});
+
+describe('allDayTime', () => {
+    it('says a streaming drop streams any time, and anything else is all day', () => {
+        expect(allDayTime('streaming')).toBe('Streams any time');
+        expect(allDayTime('no_time')).toBe('All day');
+        expect(allDayTime(null)).toBe('All day');
     });
 });

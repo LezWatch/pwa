@@ -192,6 +192,13 @@ export const CheckIcon = () => (
     </svg>
 );
 
+/** A streaming drop's mark on an On air card. */
+export const PlayIcon = () => (
+    <svg {...props} data-icon="play">
+        <path d="M8 5.5v13l10.5-6.5z" />
+    </svg>
+);
+
 /** Add to watch list, before the show is on it. */
 export const BookmarkIcon = () => (
     <svg {...props} data-icon="bookmark">

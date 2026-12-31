@@ -587,13 +587,16 @@ h2 {
     justify-content: center;
     gap: 0.125rem;
     min-height: 2.75rem;
-    padding: 0.5rem 0.25rem;
+    /* Narrow sides: with nowrap and raised text, five labels still fit 320px at 150%. */
+    padding: 0.5rem 0.125rem;
     border: 0;
     background: none;
     color: var(--ink-muted);
     font: var(--text-caption);
     font-weight: 600;
     text-decoration: none;
+    /* One line per label, even with larger text: a wrapped label makes the bar taller. */
+    white-space: nowrap;
     cursor: pointer;
 }
 .lw-app-nav__item[aria-current='page'] {
@@ -1942,6 +1945,28 @@ h2 {
     font: var(--text-small);
     font-weight: 600;
 }
+/* An all-day entry: a filled chip in the time column, so it reads as "any time that day" rather than a
+   slot. Its own fill, so the text is ink on surface-border (11:1 light, 5.7:1 dark) on any card, the pink
+   Your shows ones included. */
+.lw-app-tonight__time--all-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    /* Inside the column's 4rem, so the episode column and Rate it line up with timed cards'. */
+    box-sizing: border-box;
+    padding: 0.25rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-border);
+    color: var(--ink);
+    line-height: 1.2;
+    text-align: center;
+}
+.lw-app-tonight__time--all-day svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+}
 .lw-app-tonight__ep {
     display: flex;
     flex: 1;
@@ -2003,9 +2028,46 @@ h2 {
     width: 0.75rem;
     height: 0.75rem;
 }
+/* A liked show with no rating: the card's link, then a strip under it with a light Rate it link, drawn
+   as one card. The strip is the link's neighbour, never inside it, and lines up with the episode column. */
+.lw-app-tonight__item--rate .lw-app-tonight__row {
+    padding-bottom: 0;
+    border-bottom: none;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.lw-app-tonight__rate-row {
+    /* The row's padding, the time column and the gap, less the link's own padding, so Rate it sits under
+       "✓ Liked". */
+    padding: 0 0.75rem 0 5.25rem;
+    border: 1px solid var(--surface-border);
+    border-top: none;
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+    background: var(--surface-subtle);
+}
+/* 44px each way, as the app's other tap targets, while the text stays small. */
+.lw-app-tonight__rate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
+    color: var(--pink-deep);
+    font: var(--text-small);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+.lw-app-tonight__rate:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
 /* A watch-listed show's card, in Your shows: a light accent fill, and the section's heading says why.
    Pink light at half strength, so the muted time and episode line stay 4.5:1 on it. */
-.lw-app-tonight__row--mine {
+.lw-app-tonight__row--mine,
+.lw-app-tonight__row--mine + .lw-app-tonight__rate-row {
     border-color: var(--pink);
     /* Without color-mix, a plain card with the pink edge. */
     background: var(--surface-subtle);
@@ -2025,6 +2087,9 @@ h2 {
 }
 .lw-app-tonight__row--hidden .lw-app-tonight__face,
 .lw-app-tonight__row--hidden .lw-app-tonight__ring-arc {
+    color: var(--ink-muted);
+}
+.lw-app-tonight__row--hidden .lw-app-tonight__time--all-day {
     color: var(--ink-muted);
 }
 .lw-app-tonight__row--hidden .lw-app-tonight__also {
@@ -2062,6 +2127,20 @@ h2 {
     display: block;
     width: 1.75rem;
     height: 1.75rem;
+}
+/* The face with "YOU" under it, set like the LWTV label, so the two read as a pair: yours, then LWTV's. */
+.lw-app-tonight__you {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.0625rem;
+}
+.lw-app-tonight__you-label {
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
 }
 /* The LWTV box around the ring, so the site's score never reads as the device's own. */
 .lw-app-tonight__lwtv {

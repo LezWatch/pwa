@@ -1022,3 +1022,33 @@ describe('watch list', () => {
         expect(vi.mocked(setOnWatchList)).toHaveBeenCalledOnce();
     });
 });
+
+describe('opened from a Rate it link', () => {
+    const rateIt = () => history.replaceState({ ...showFromTonight({ name: 'tonight' }), rate: true }, '', '/show/90001');
+
+    it('focuses Rate this show when the show is watched, and drops the flag from the entry', async () => {
+        await setWatched(90001, true);
+        await setLiked(90001, true);
+        rateIt();
+        await open();
+        const rate = await screen.findByRole('button', { name: 'Rate this show' });
+        await vi.waitFor(() => expect(document.activeElement).toBe(rate));
+        expect(history.state).toEqual(showFromTonight({ name: 'tonight' }));
+    });
+
+    it('focuses Mark as watched when the show is no longer watched (un-watched since), since rating comes after it', async () => {
+        // Liking marks a show watched, so this is a show un-marked between the tap and the page.
+        rateIt();
+        await open();
+        await vi.waitFor(() => expect(document.activeElement).toBe(watchButton()));
+        expect(screen.getByText('Mark this show as watched to rate it.')).toBeTruthy();
+    });
+
+    it('moves no focus when opened the usual way from This week', async () => {
+        await setWatched(90001, true);
+        history.replaceState(showFromTonight({ name: 'tonight' }), '', '/show/90001');
+        await open();
+        await screen.findByRole('button', { name: 'Rate this show' });
+        expect(document.activeElement).toBe(document.body);
+    });
+});

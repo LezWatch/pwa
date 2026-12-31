@@ -146,6 +146,6 @@ it('Tonight goes back when opened from Tonight, and to / otherwise', async () =>
 it('counts Tonight use once when opened', async () => {
     open();
     expect(noteFeature).toHaveBeenCalledWith('tonight');
-    await screen.findByRole('link', { name: 'This week', current: 'page' });
+    await screen.findByRole('link', { name: 'On Now', current: 'page' });
     expect(noteFeature).toHaveBeenCalledTimes(1);
 });
