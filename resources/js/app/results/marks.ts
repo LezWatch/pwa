@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { listHidden, listLikedRecords, listRatings, listWatched, type RatingValue } from '../../store';
+import { listHidden, listLikedRecords, listRatings, listWatchList, listWatched, type RatingValue } from '../../store';
 import { useReport } from '../errors';
 import { FACES } from '../rating/faces';
 
-/** The shows this device has watched, rated, liked and marked Not for me. Read on the device only; nothing is sent. */
+/** The shows this device has watched, rated, liked, watch-listed and marked Not for me. Read on the device only; nothing is sent. */
 export interface Marks {
     watched: ReadonlySet<number>;
     rated: ReadonlySet<number>;
@@ -17,6 +17,8 @@ export interface Marks {
     likedAt: ReadonlyMap<number, number>;
     /** Marked Not for me. The list always leaves these out. */
     hidden: ReadonlySet<number>;
+    /** On the watch list: the shows this person is keeping up with. Never a Not-for-me show. */
+    watchList: ReadonlySet<number>;
 }
 
 /** The highest rating that counts as low: the Meh face's. */
@@ -34,6 +36,7 @@ export const NO_MARKS: Marks = {
     liked: new Set(),
     likedAt: new Map(),
     hidden: new Set(),
+    watchList: new Set(),
 };
 
 export const WATCHED_LABEL = 'Watched';
@@ -41,7 +44,13 @@ export const WATCHED_RATED_LABEL = 'Watched and rated';
 
 /** Reads every list from the device. One read covers every card on the screen. */
 export async function readMarks(): Promise<Marks> {
-    const [watched, ratings, storedLiked, hiddenIds] = await Promise.all([listWatched(), listRatings(), listLikedRecords(), listHidden()]);
+    const [watched, ratings, storedLiked, hiddenIds, watchList] = await Promise.all([
+        listWatched(),
+        listRatings(),
+        listLikedRecords(),
+        listHidden(),
+        listWatchList(),
+    ]);
     const rated = new Set(ratings.map((r) => r.showId));
     const hidden = new Set(hiddenIds);
     // A rating, once there is one, decides; a stored Liked mark only speaks for an unrated show.
@@ -54,6 +63,8 @@ export async function readMarks(): Promise<Marks> {
         liked: new Set(liked.filter((id) => !hidden.has(id))),
         likedAt: new Map(storedLiked.map((r) => [r.showId, r.likedAt])),
         hidden,
+        // The store keeps the two apart; this holds even if a record was written some other way.
+        watchList: new Set(watchList.filter((id) => !hidden.has(id))),
     };
 }
 

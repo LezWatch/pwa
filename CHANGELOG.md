@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-31
+
+### Added
+
+- Add the watch list's storage, for the shows you're keeping up with (#251). It's its own mark: adding a show never changes Watched, Liked or a rating. Adding a show clears Not for me, and marking a show Not for me takes it off the list. The list stays on the phone: it's never sent to the server or counted in the usage counts.
+- Carry the watch list in backups, in a new optional field, so the backup format stays at version 1 (#251). Importing a backup replaces the phone's watch list, and a backup made before the watch list leaves it empty.
+- Add to watch list from a show's page (#252). The button sits above Mark as watched, since you can follow a show before you've watched it. Once pressed it reads "On your watch list" with a check, in green, and the line under it says your watch list shows come first on This week. Adding a show clears Not for me, and Not for me takes it back off.
+- Lead the first screen with "Your shows on air this week" (#253): every airing of a show on your watch list, by day, on whatever service it's on, with a light pink card. With an empty list it reads "Add shows to your watch list to see them here first.", and when none of your shows air, "None of your shows air this week."
+- Show a "We've moved" notice on the old address, `pwa.lezwatchtv.com`, once setup is finished (#259). Its How to move sheet walks through saving a backup, opening `lezwatchtv.app` and adding it to the Home Screen again, then restoring the backup. A browser keeps each address's data apart, so nothing comes across by itself. Before setup is finished, the old address goes straight to the new one.
+
+### Changed
+
+- Move the app to `https://lezwatchtv.app` (#255). `pwa.lezwatchtv.com` will redirect there once the move notice has been up for at least four weeks.
+- Say up front that the Genres and Tropes setup steps are optional (#250). Each opens "Optional. Pick nothing to see every genre." and says it can be changed any time in Filters. With nothing picked, the footer reads "Showing every genre" and the button "Continue with every genre". The Stars step also says it can be changed in Filters.
+- Limit the rest of the week's airings to "Other shows on your services", after the mood choices (#253). A show counts if it streams on one of your services or has a TV station, so a network show stays in. Watch list and Not for me shows are left out. With nothing left it reads "Nothing else on your services this week."
+- Rename the Tonight screen to This week (#254): its heading, the bottom bar tab, and the back links from a show and from Something new and A comfort rewatch. The first day still reads "Tonight · …", and the addresses stay the same. Help's entry becomes "What is "This week" for?" and covers the watch list and Other shows.
+
+### Fixed
+
+- Draw every sheet and dialog above setup's Continue bar and the bottom nav (#256). On a fresh install, the restore sheet's Restore button couldn't be tapped.
+
 ## [1.2.1] - 2026-12-31
 
 ### Added

@@ -134,7 +134,7 @@ it('opens a card from tonight and keeps its place', async () => {
 it('Tonight goes back when opened from Tonight, and to / otherwise', async () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     open();
-    const link = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Tonight' });
+    const link = () => within(screen.getByRole('banner')).getByRole('link', { name: 'Back to This week' });
     await userEvent.click(link());
     expect(back).toHaveBeenCalledOnce();
     history.replaceState(null, '', '/tonight/rewatch');
@@ -146,6 +146,6 @@ it('Tonight goes back when opened from Tonight, and to / otherwise', async () =>
 it('counts Tonight use once when opened', async () => {
     open();
     expect(noteFeature).toHaveBeenCalledWith('tonight');
-    await screen.findByRole('link', { name: 'Tonight', current: 'page' });
+    await screen.findByRole('link', { name: 'This week', current: 'page' });
     expect(noteFeature).toHaveBeenCalledTimes(1);
 });

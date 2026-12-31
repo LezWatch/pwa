@@ -9,6 +9,7 @@ import {
     getRating,
     isHidden,
     isLiked,
+    isOnWatchList,
     isWatched,
     listWatched,
     noteFeature,
@@ -18,6 +19,7 @@ import {
     setUsageCounts,
     setHidden,
     setLiked,
+    setOnWatchList,
     setRating,
     setWatched,
     withdrawRating,
@@ -61,6 +63,8 @@ vi.mock('../../store', async (orig) => {
         setWatched: vi.fn(store.setWatched),
         setLiked: vi.fn(store.setLiked),
         isLiked: vi.fn(store.isLiked),
+        isOnWatchList: vi.fn(store.isOnWatchList),
+        setOnWatchList: vi.fn(store.setOnWatchList),
         listWatched: vi.fn(store.listWatched),
         noteFeature: vi.fn(store.noteFeature),
         getIdentity: vi.fn(async () => fakeIdentity),
@@ -426,7 +430,7 @@ it('leaves a modified click on Back to the browser', async () => {
 });
 
 it.each([
-    [{ name: 'tonight' } as const, 'Back to Tonight', '/'],
+    [{ name: 'tonight' } as const, 'Back to This week', '/'],
     [{ name: 'tonight-new' } as const, 'Back to Something new', '/tonight/new'],
     [{ name: 'tonight-rewatch' } as const, 'Back to A comfort rewatch', '/tonight/rewatch'],
 ])('opened from %o, Back is named for that screen, links to it and goes back', async (route, name, path) => {
@@ -455,8 +459,8 @@ it('opened from Tonight while offline, the way back is named for Tonight', async
     history.replaceState(showFromTonight({ name: 'tonight' }), '', '/show/90001');
     await open();
     expect(await screen.findByText(/You're offline/)).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Back to Tonight' });
-    expect(link.textContent).toBe('Back to Tonight');
+    const link = screen.getByRole('link', { name: 'Back to This week' });
+    expect(link.textContent).toBe('Back to This week');
     expect(link.getAttribute('href')).toBe('/');
 });
 
@@ -861,5 +865,160 @@ describe('More like this', () => {
         await diamond();
         await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledWith(0, 300));
         expect(scrollTo).not.toHaveBeenCalledWith(0, 0);
+    });
+});
+
+describe('watch list', () => {
+    const listButton = () => screen.getByRole('button', { name: /^(Add to watch list|On your watch list)$/ });
+    const HELP = 'Your watch list shows come first on This week.';
+    const shown = async () => {
+        await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+        return vi.waitFor(() => listButton());
+    };
+
+    it('the watch list button toggles', async () => {
+        await open();
+        await shown();
+        expect(listButton().textContent).toBe('Add to watch list');
+        expect(listButton().getAttribute('aria-pressed')).toBe('false');
+
+        await userEvent.click(listButton());
+        await pressed(listButton, true);
+        expect(listButton().textContent).toBe('On your watch list');
+        expect(await isOnWatchList(90001)).toBe(true);
+
+        await userEvent.click(listButton());
+        await pressed(listButton, false);
+        expect(listButton().textContent).toBe('Add to watch list');
+        expect(await isOnWatchList(90001)).toBe(false);
+    });
+
+    it('starts pressed for a show already on the watch list', async () => {
+        await setOnWatchList(90001, true);
+        await open();
+        await shown();
+        expect(listButton().getAttribute('aria-pressed')).toBe('true');
+        expect(listButton().textContent).toBe('On your watch list');
+    });
+
+    it('sits above Mark as watched, apart from Liked and Not for me', async () => {
+        await open();
+        await shown();
+        await ready();
+        // DOCUMENT_POSITION_FOLLOWING: the second node comes after the first.
+        expect(listButton().compareDocumentPosition(watchButton()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(listButton().closest('.lw-app-show__prefs')).toBeNull();
+    });
+
+    it('shows a bookmark when off and a check when on', async () => {
+        await open();
+        await shown();
+        expect(listButton().querySelector('[data-icon="bookmark"]')).not.toBeNull();
+        expect(listButton().querySelector('[data-icon="check"]')).toBeNull();
+        await userEvent.click(listButton());
+        await pressed(listButton, true);
+        expect(listButton().querySelector('[data-icon="check"]')).not.toBeNull();
+        expect(listButton().querySelector('[data-icon="bookmark"]')).toBeNull();
+    });
+
+    it('the help line shows', async () => {
+        await open();
+        await shown();
+        expect(screen.getByText(HELP)).toBeTruthy();
+    });
+
+    it('Not for me turns the watch list off on screen', async () => {
+        await setOnWatchList(90001, true);
+        await open();
+        await shown();
+        await ready();
+        await pressed(listButton, true);
+
+        await userEvent.click(notForMeButton());
+
+        await pressed(notForMeButton, true);
+        await pressed(listButton, false);
+        expect(await isOnWatchList(90001)).toBe(false);
+    });
+
+    it('adding to the watch list clears Not for me on screen', async () => {
+        await setHidden(90001, true);
+        await open();
+        await shown();
+        await pressed(notForMeButton, true);
+
+        await userEvent.click(listButton());
+
+        await pressed(listButton, true);
+        await pressed(notForMeButton, false);
+        expect(screen.queryByText(HIDDEN_LINE)).toBeNull();
+        expect(await isHidden(90001)).toBe(false);
+    });
+
+    it('leaves Watched, Liked and the rating alone', async () => {
+        await setLiked(90001, true);
+        await open();
+        await shown();
+        await pressed(likedButton, true);
+
+        await userEvent.click(listButton());
+        await pressed(listButton, true);
+
+        expect(likedButton().getAttribute('aria-pressed')).toBe('true');
+        expect(watchButton().getAttribute('aria-pressed')).toBe('true');
+        expect(await isLiked(90001)).toBe(true);
+        expect(await getRating(90001)).toBeNull();
+    });
+
+    it('the button waits for the device', async () => {
+        await setOnWatchList(90001, true);
+        let answer!: (on: boolean) => void;
+        vi.mocked(isOnWatchList).mockImplementationOnce(() => new Promise<boolean>((resolve) => (answer = resolve)));
+        let sawOff = false;
+        const watcher = new MutationObserver(() => {
+            sawOff ||= screen.queryByRole('button', { name: 'Add to watch list' }) !== null;
+        });
+        watcher.observe(document.body, { childList: true, subtree: true });
+
+        await open();
+        await screen.findByRole('heading', { level: 1, name: 'The Lantern Years' });
+        expect(screen.queryByRole('button', { name: /watch list/ })).toBeNull();
+        expect(screen.queryByText(HELP)).toBeNull();
+
+        await act(async () => answer(true));
+        await pressed(listButton, true);
+        watcher.disconnect();
+        expect(sawOff).toBe(false);
+    });
+
+    it('a write error shows the Not changed alert and keeps the button as it was', async () => {
+        const report = await open();
+        await shown();
+        vi.mocked(setOnWatchList).mockRejectedValueOnce(new Error('disk full'));
+
+        await userEvent.click(listButton());
+
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toContain('Not changed:');
+        expect(alert.textContent).toContain("We couldn't change your watch list");
+        expect(listButton().getAttribute('aria-pressed')).toBe('false');
+        expect(report).not.toHaveBeenCalled();
+
+        // The next try clears it.
+        await userEvent.click(listButton());
+        await pressed(listButton, true);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('two quick clicks change it once', async () => {
+        await open();
+        await shown();
+        vi.mocked(setOnWatchList).mockClear();
+
+        fireEvent.click(listButton());
+        fireEvent.click(listButton());
+
+        await pressed(listButton, true);
+        expect(vi.mocked(setOnWatchList)).toHaveBeenCalledOnce();
     });
 });

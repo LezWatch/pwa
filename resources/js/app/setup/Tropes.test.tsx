@@ -79,17 +79,34 @@ it('Any is checked by default and Include checks after choosing it', async () =>
     expect(radio('Any', 'Law enforcement').checked).toBe(true);
 });
 
-it('counts included and excluded', async () => {
+it('with nothing picked, says every trope shows and offers to continue with every trope', async () => {
     render(<Tropes />);
     await screen.findByRole('radiogroup', { name: 'Law enforcement' });
-    expect(screen.getByText('0 included · 0 excluded')).toBeTruthy();
+    expect(screen.getByText('Showing every trope')).toBeTruthy();
+    expect(screen.queryByText('0 included · 0 excluded')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue with every trope' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+});
+
+it('continuing with every trope saves none and goes to step 4', async () => {
+    render(<Tropes />);
+    await screen.findByRole('radiogroup', { name: 'Law enforcement' });
+    await userEvent.click(screen.getByRole('button', { name: 'Continue with every trope' }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/4'));
+    expect((await getSettings()).tropes).toEqual({});
+});
+
+it('counts included and excluded once anything is picked', async () => {
+    render(<Tropes />);
+    await screen.findByRole('radiogroup', { name: 'Law enforcement' });
     await userEvent.click(radio('Include', 'Law enforcement'));
     await userEvent.click(radio('Exclude', 'Sex workers'));
     expect(radio('Exclude', 'Sex workers').checked).toBe(true);
     expect(screen.getByText('1 included · 1 excluded')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
 });
 
-it('saves the choices, drops Any, and goes to step 3', async () => {
+it('saves the choices, drops Any, and goes to step 4', async () => {
     await saveSettings({ region: 'US' });
     render(<Tropes />);
     await screen.findByRole('radiogroup', { name: 'Law enforcement' });
@@ -140,4 +157,7 @@ it('is step 3 of 6', async () => {
     await screen.findByRole('radiogroup', { name: 'Law enforcement' });
     expect(screen.getByText('Step 3 of 6')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Choose your tropes' })).toBeTruthy();
+    expect(document.querySelector('.lw-app-setup__intro')?.textContent).toBe(
+        'Optional. Pick nothing to see every trope. Include means a show must have at least one of your included tropes. Exclude hides any show that has it. Change these any time in Filters.',
+    );
 });

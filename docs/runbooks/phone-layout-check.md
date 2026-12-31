@@ -16,9 +16,10 @@ Open it in a browser with the viewport set to 390x844 (device mode in Chrome Dev
 
 Setup has six steps since 1.1.0. Genres is step 2, before Tropes, and Shows you've loved is step 4, after Tropes. After setup is finished, open http://localhost:5199/setup/2 to see it again.
 
-- [ ] It reads "Step 2 of 6" and "Choose your genres", with the Include and Exclude intro.
+- [ ] It reads "Step 2 of 6" and "Choose your genres", with an intro that opens "Optional. Pick nothing to see every genre." and ends "Change these any time in Filters."
+- [ ] With nothing picked, the footer reads "Showing every genre" and the button "Continue with every genre", each on one line at 360 wide.
 - [ ] Each genre row has the Any / Include / Exclude control, and nothing scrolls sideways.
-- [ ] Pick a genre. The footer reads "N included · N excluded". Come back to the step: the picks are listed first.
+- [ ] Pick a genre. The footer reads "N included · N excluded" and the button "Continue". Come back to the step: the picks are listed first.
 - [ ] Continue is at least 44px tall and goes to "Step 3 of 6", "Choose your tropes".
 
 ## Setup step 4: Shows you've loved
