@@ -47,7 +47,7 @@ Liking a show is how the app determines what else you might like to watch. It's 
 
 ## What's your data retention policy?
 
-tl;dr: Your region, services, filters, watched list, ratings, and Liked and Not for me marks are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show, or turn on usage counts.
+tl;dr: Your region, services, filters, watched list, ratings, and Liked and Not for me marks are kept on this device. There are no accounts. Nothing is sent to us unless you rate a show, or turn on usage counts.
 
 We went the extra level and made sure any data we get is scrubbed and anonymized by a key your device creates, following security industry standards. Your IP address, name, email, device, etc are all private. Our server actually blocks us from tracking that as an extra layer, in case we missed something.
 
@@ -57,7 +57,7 @@ All your data stays on your device until you tap "Delete my data" in Settings. T
 
 ## Do you track usage counts?
 
-_ONLY_ if you opt in.
+Only if you opt in.
 
 If you turn on "Send anonymous usage counts" in Settings, your phone sends a count once a week: the app version, whether it's on your Home Screen, and which features you used, like filters or ratings. Never what you picked, watched or rated. When something goes wrong, it sends the kind of problem, at most once a day, never the error itself. The server keeps only totals, nothing that tells your phone from anyone else's.
 
