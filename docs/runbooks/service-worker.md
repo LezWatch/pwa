@@ -68,13 +68,13 @@ The panic wipe doesn't touch these caches. They hold only public data.
 ### 2.1 Desktop Safari
 
 1. Safari > Settings > Advanced: turn on **Show features for web developers**.
-2. Open the site, then **Develop > Service Workers > pwa.lezwatchtv.com**.
+2. Open the site, then **Develop > Service Workers > lezwatchtv.app**.
    That opens an inspector for the worker itself.
 3. In its Console, `BUILD.version` is the build the worker has, and
    `BUILD.files` what it cached. Compare `BUILD.version` with the live one:
 
    ```bash
-   curl -s https://pwa.lezwatchtv.com/sw.js | head -c 200
+   curl -s https://lezwatchtv.app/sw.js | head -c 200
    ```
 
 4. In the page's own inspector (Develop > the page), the **Storage** tab >
@@ -96,7 +96,7 @@ The panic wipe doesn't touch these caches. They hold only public data.
 ### 2.3 Check the headers
 
 ```bash
-curl -sI https://pwa.lezwatchtv.com/sw.js
+curl -sI https://lezwatchtv.app/sw.js
 ```
 
 Expect `200`, `Content-Type: application/javascript; charset=utf-8`,
@@ -176,7 +176,7 @@ ratings or key.
    change. Say all this in the PR; it is high risk, so Mika reviews it.
 3. Merge and deploy as usual. The build must change for nothing else; this is
    the only change in the release.
-4. Check it: `curl -s https://pwa.lezwatchtv.com/sw.js | grep -c unregister`
+4. Check it: `curl -s https://lezwatchtv.app/sw.js | grep -c unregister`
    prints `1`. On a test iPhone, open the app twice; in Web Inspector, the
    Service Worker entry is gone and Cache Storage has no `lwtv-*` caches.
    [Section 5](#5-repeat-the-dry-run-on-an-iphone) has the full checklist.

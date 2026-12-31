@@ -55,7 +55,7 @@ Go to https://console.cloud.google.com and pick (or create) the LWTV project
   * Application type: **Web application**
   * Name: `LWTV PWA admin`
   * **Authorized redirect URIs**, one line each:
-    * `https://pwa.lezwatchtv.com/<ADMIN_PATH>/callback`
+    * `https://lezwatchtv.app/<ADMIN_PATH>/callback`
     * `http://localhost:8069/<ADMIN_PATH>/callback` (for step 2)
   * **Create**
 * Copy the **Client ID** and **Client secret**. The secret is shown once.
@@ -94,7 +94,7 @@ assigned admins.
 On the server, in `.env`:
 
 ```env
-APP_URL=https://pwa.lezwatchtv.com
+APP_URL=https://lezwatchtv.app
 ADMIN_PATH=<from 1.1>
 GOOGLE_CLIENT_ID=<from 1.2>
 GOOGLE_CLIENT_SECRET=<from 1.2>
@@ -128,7 +128,7 @@ docker compose -f compose.yaml exec -u www-data app test -r /run/secrets/google-
 ```
 
 If the return is readable, you will be able to log in at
-`https://pwa.lezwatchtv.com/<ADMIN_PATH>/login`
+`https://lezwatchtv.app/<ADMIN_PATH>/login`
 
 If that URL is a 404, the restart didn't pick up
 `ADMIN_PATH`; see [5.6](#56-changed-env-but-nothing-changed-production).
