@@ -15,6 +15,8 @@ import {
     listHidden,
 } from './shows';
 import { getSettings, saveSettings } from './settings';
+import { isOnWatchList, listWatchList, listWatchListRecords, setOnWatchList } from './watchlist';
+import { setUsageCounts } from './usage';
 import { MIN_ITERATIONS, encryptBackup, type BackupPlaintext } from './backup-format';
 import { exportBackup } from './backup';
 import { importBackup } from './import';
@@ -392,3 +394,122 @@ test('drops a liked entry for a rated show and imports the rest', async () => {
     expect(await getRating(7)).toBe(5);
     expect(await listLiked()).toEqual([8]);
 });
+
+test('import restores the watch list', async () => {
+    const plain: BackupPlaintext = {
+        ...base(),
+        watchlist: [
+            { showId: 3, addedAt: 111 },
+            { showId: 9, addedAt: 222 },
+        ],
+    };
+    await importBackup(await fileOf(plain), PASS);
+    expect(await listWatchListRecords()).toEqual([
+        { showId: 3, addedAt: 111 },
+        { showId: 9, addedAt: 222 },
+    ]);
+});
+
+test('round trip keeps the watch list', async () => {
+    await setOnWatchList(9, true);
+    await setOnWatchList(3, true);
+    const before = await listWatchListRecords();
+
+    const { blob } = await exportBackup(PASS);
+    await wipeEverything();
+    expect(await listWatchList()).toEqual([]);
+    await importBackup(blob, PASS);
+
+    expect(await listWatchListRecords()).toEqual(before);
+});
+
+test('import replaces an existing watch list', async () => {
+    await setOnWatchList(5, true);
+    await setOnWatchList(6, true);
+    // A backup from before the watch list: no `watchlist` field at all.
+    const plain = base();
+    expect('watchlist' in plain).toBe(false);
+    await importBackup(await fileOf(plain), PASS);
+    expect(await listWatchList()).toEqual([]);
+    expect(await isOnWatchList(5)).toBe(false);
+});
+
+test('import replaces an existing watch list with the backup\'s', async () => {
+    await setOnWatchList(5, true);
+    await importBackup(await fileOf({ ...base(), watchlist: [{ showId: 8, addedAt: 1 }] }), PASS);
+    expect(await listWatchList()).toEqual([8]);
+});
+
+test('an empty watchlist field imports as an empty list', async () => {
+    await setOnWatchList(5, true);
+    await importBackup(await fileOf({ ...base(), watchlist: [] }), PASS);
+    expect(await listWatchList()).toEqual([]);
+});
+
+test('import drops a watch list entry that is also Not for me', async () => {
+    const plain: BackupPlaintext = {
+        ...base(),
+        hidden: [{ showId: 4, hiddenAt: 10 }],
+        watchlist: [
+            { showId: 4, addedAt: 20 },
+            { showId: 6, addedAt: 30 },
+        ],
+    };
+    await importBackup(await fileOf(plain), PASS);
+    expect(await listHidden()).toEqual([4]);
+    expect(await listWatchList()).toEqual([6]);
+});
+
+test('a watch list entry needs no watched entry', async () => {
+    await importBackup(await fileOf({ ...base(), watchlist: [{ showId: 77, addedAt: 1 }] }), PASS);
+    expect(await listWatchList()).toEqual([77]);
+    expect(await listWatched()).toEqual([20, 21]);
+});
+
+test('stored watch list entries have only the known fields', async () => {
+    const plain: any = { ...base(), watchlist: [{ showId: 3, addedAt: 1, extra: 'x' }] };
+    await importBackup(await fileOf(plain), PASS);
+    expect(await listWatchListRecords()).toEqual([{ showId: 3, addedAt: 1 }]);
+});
+
+test('import keeps the usage record', async () => {
+    await setUsageCounts(true);
+    const before = await (await getDb()).get('settings', 'usage');
+    expect(before).toBeDefined();
+    await setOnWatchList(5, true);
+    await importBackup(await fileOf({ ...base(), watchlist: [{ showId: 8, addedAt: 1 }] }), PASS);
+    expect(await (await getDb()).get('settings', 'usage')).toEqual(before);
+    expect(await listWatchList()).toEqual([8]);
+});
+
+const badWatchList: Array<[string, (p: any) => void]> = [
+    ['a duplicate watch list showId', (p) => (p.watchlist = [{ showId: 8, addedAt: 1 }, { showId: 8, addedAt: 2 }])],
+    [
+        'a duplicate watch list showId that is also Not for me',
+        (p) => {
+            p.hidden = [{ showId: 8, hiddenAt: 1 }];
+            p.watchlist = [{ showId: 8, addedAt: 1 }, { showId: 8, addedAt: 2 }];
+        },
+    ],
+    ['a zero watch list showId', (p) => (p.watchlist = [{ showId: 0, addedAt: 1 }])],
+    ['a negative watch list showId', (p) => (p.watchlist = [{ showId: -3, addedAt: 1 }])],
+    ['a non-integer watch list showId', (p) => (p.watchlist = [{ showId: 8.5, addedAt: 1 }])],
+    ['a string watch list showId', (p) => (p.watchlist = [{ showId: '8', addedAt: 1 }])],
+    ['a non-finite addedAt', (p) => (p.watchlist = [{ showId: 8, addedAt: 'now' }])],
+    ['a missing addedAt', (p) => (p.watchlist = [{ showId: 8 }])],
+    ['a watch list entry that is not an object', (p) => (p.watchlist = [8])],
+    ['watchlist that is not an array', (p) => (p.watchlist = { shows: [] })],
+    ['watchlist that is null', (p) => (p.watchlist = null)],
+];
+
+for (const [name, mutate] of badWatchList) {
+    test(`rejects ${name} as invalid-contents and changes nothing`, async () => {
+        await seedDevice();
+        await setOnWatchList(5, true);
+        const plain: any = base();
+        mutate(plain);
+        await rejectsWith(importBackup(await fileOf(plain), PASS), 'invalid-contents');
+        await expectDeviceUntouched();
+        expect(await listWatchList()).toEqual([5]);
+    });
+}

@@ -6,6 +6,9 @@ import {
     type LikedRecord,
     type RatingRecord,
     type WatchedRecord,
+    type WatchListEntry,
+    type WatchListRecord,
+    WATCHLIST_KEY,
 } from './db';
 import { withDefaults, type Settings } from './settings';
 
@@ -24,18 +27,20 @@ export async function exportBackup(passphrase: string): Promise<{ blob: Blob; fi
     // One readonly transaction, so a write from another tab can't land between
     // the reads and leave, say, a rating for a show the file says is unwatched.
     const snapshot = await readDb(
-        () => ({ settings: undefined, watched: [], ratings: [], liked: [], hidden: [], identity: undefined }),
+        () => ({ settings: undefined, watched: [], ratings: [], liked: [], hidden: [], watchlist: [], identity: undefined }),
         async (db): Promise<{
             settings: Settings | undefined;
             watched: WatchedRecord[];
             ratings: RatingRecord[];
             liked: LikedRecord[];
             hidden: HiddenRecord[];
+            watchlist: WatchListEntry[];
             identity: IdentityRecord | undefined;
         }> => {
             const tx = db.transaction(['settings', 'watched', 'ratings', 'liked', 'hidden', 'identity'], 'readonly');
-            const [settings, watched, ratings, liked, hidden, identity] = await Promise.all([
+            const [settings, watchlist, watched, ratings, liked, hidden, identity] = await Promise.all([
                 tx.objectStore('settings').get('current'),
+                tx.objectStore('settings').get(WATCHLIST_KEY),
                 tx.objectStore('watched').getAll(),
                 tx.objectStore('ratings').getAll(),
                 tx.objectStore('liked').getAll(),
@@ -43,8 +48,17 @@ export async function exportBackup(passphrase: string): Promise<{ blob: Blob; fi
                 tx.objectStore('identity').get('primary'),
                 tx.done,
             ]);
-            // `current` is always the Settings; the usage counts' record sits under another key.
-            return { settings: settings as Settings | undefined, watched, ratings, liked, hidden, identity };
+            // `current` is always the Settings; the usage counts' record sits under another key
+            // and stays out. The watch list has its own key and its own field in the file.
+            return {
+                settings: settings as Settings | undefined,
+                watched,
+                ratings,
+                liked,
+                hidden,
+                watchlist: (watchlist as WatchListRecord | undefined)?.shows ?? [],
+                identity,
+            };
         },
     );
 
@@ -58,6 +72,9 @@ export async function exportBackup(passphrase: string): Promise<{ blob: Blob; fi
         ratings: snapshot.ratings.sort((a, b) => a.showId - b.showId),
         liked: snapshot.liked.sort((a, b) => a.showId - b.showId),
         hidden: snapshot.hidden.sort((a, b) => a.showId - b.showId),
+        watchlist: snapshot.watchlist
+            .map(({ showId, addedAt }) => ({ showId, addedAt }))
+            .sort((a, b) => a.showId - b.showId),
         identity: identity && {
             alg: 'Ed25519',
             privateJwk: await crypto.subtle.exportKey('jwk', identity.privateKey),

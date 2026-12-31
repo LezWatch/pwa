@@ -13,6 +13,7 @@ import {
 } from './backup-format';
 import { exportBackup } from './backup';
 import { importBackup } from './import';
+import { listWatchListRecords, setOnWatchList } from './watchlist';
 
 const plain: BackupPlaintext = {
     schema: 1,
@@ -255,4 +256,29 @@ test('exportBackup reads one snapshot: a write landing mid-export cannot make an
     const watched = new Set(out.watched.map((w) => w.showId));
     for (const r of out.ratings) expect(watched).toContain(r.showId);
     await expect(importBackup(blob, 'correct horse')).resolves.toBeUndefined();
+});
+
+test('export includes the watch list, sorted by show id', async () => {
+    await setOnWatchList(9, true);
+    await setOnWatchList(3, true);
+    const records = await listWatchListRecords();
+    const { blob } = await exportBackup('correct horse');
+    const plain = (await decryptBackup(await blob.text(), 'correct horse')) as BackupPlaintext;
+    expect(plain.watchlist).toEqual(records);
+    expect(plain.watchlist!.map((e) => e.showId)).toEqual([3, 9]);
+});
+
+test('export with no watch list writes an empty one', async () => {
+    const { blob } = await exportBackup('correct horse');
+    const plain = (await decryptBackup(await blob.text(), 'correct horse')) as BackupPlaintext;
+    expect(plain.watchlist).toEqual([]);
+});
+
+test('the file format stays at version 1 with the watch list in it', async () => {
+    await setOnWatchList(3, true);
+    const { blob } = await exportBackup('correct horse');
+    const file = JSON.parse(await blob.text());
+    expect(file.version).toBe(1);
+    const plain = (await decryptBackup(await blob.text(), 'correct horse')) as BackupPlaintext;
+    expect(plain.schema).toBe(1);
 });
