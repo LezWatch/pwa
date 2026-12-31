@@ -807,8 +807,8 @@ answers on the old address, and only when offline, so leave it.
    server_name pwa.lezwatchtv.com lezwatchtv.app;
    ```
 
-   Then add the new name to the certificate. Certbot keeps the certificate's name,
-   so the files stay where they are:
+   Reload, then add the new name to the certificate. Certbot keeps the certificate's
+   name, so the files stay where they are:
 
    ```bash
    sudo nginx -t && sudo systemctl reload nginx
@@ -848,22 +848,23 @@ answers on the old address, and only when offline, so leave it.
 
 5. **Merge the 1.3.0 release.** Its deploy checks `https://lezwatchtv.app/up`.
 
-6. **Redirect the old address.** Take `pwa.lezwatchtv.com` out of the HTTPS block's
-   `server_name`, so that block is for `lezwatchtv.app` only. Then add this block to
-   the same file, below the others. It uses the same certificate, which covers both
-   names. Keep the ratings `access_log` line: an old install's votes and usage pings
-   still reach the old address, and the redirect must not log them either.
+6. **Redirect the old address.** The site file ends up with the map and three
+   server blocks: port 80 for both names, HTTPS for the app on `lezwatchtv.app`
+   only, and HTTPS for `pwa.lezwatchtv.com` that only redirects. Every block keeps
+   the ratings `access_log` line: an old install's votes and usage pings still reach
+   the old address, and the redirect must not log them either.
+
+   Replace the port 80 block with this one. It sends both names straight to the new
+   address over HTTPS, in one hop. Delete certbot's two `if ($host = ...)` blocks:
+   they run before the final `return`, so leaving them in sends `http://pwa...` to
+   `https://pwa...` first. Renewals don't need them; `certbot --nginx` adds its own
+   config for the challenge.
 
    ```nginx
    server {
-       listen 443 ssl;
-       listen [::]:443 ssl;
-       server_name pwa.lezwatchtv.com;
-
-       ssl_certificate /etc/letsencrypt/live/pwa.lezwatchtv.com/fullchain.pem;
-       ssl_certificate_key /etc/letsencrypt/live/pwa.lezwatchtv.com/privkey.pem;
-       include /etc/letsencrypt/options-ssl-nginx.conf;
-       ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+       listen 80;
+       listen [::]:80;
+       server_name pwa.lezwatchtv.com lezwatchtv.app;
 
        access_log /var/log/nginx/access.log combined if=$pwa_ratings_access_log;
 
@@ -871,22 +872,51 @@ answers on the old address, and only when offline, so leave it.
    }
    ```
 
-   Copy the four `ssl_` and `include` lines from the HTTPS block certbot made, in
-   case they differ. Leave the port 80 block with both names: it sends both to
-   HTTPS, and the old address then gets the redirect. Check that its
-   `if ($host = ...)` lines name both.
+   In the HTTPS block with the `location /` and `proxy_pass`, change `server_name` to:
+
+   ```nginx
+   server_name lezwatchtv.app;
+   ```
+
+   Then add this block at the end of the file. It uses the same certificate, which
+   covers both names. Copy the certificate lines from the app's HTTPS block, along
+   with any `include` or `ssl_dhparam` lines certbot put there:
+
+   ```nginx
+   server {
+       listen 443 ssl;
+       listen [::]:443 ssl;
+       http2 on;
+       server_name pwa.lezwatchtv.com;
+       ssl_certificate /etc/letsencrypt/live/pwa.lezwatchtv.com/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/pwa.lezwatchtv.com/privkey.pem;
+
+       access_log /var/log/nginx/access.log combined if=$pwa_ratings_access_log;
+
+       return 301 https://lezwatchtv.app$request_uri;
+   }
+   ```
 
    ```bash
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-   Check:
+   Check both schemes on the old address, and the app on the new one:
 
    ```bash
    curl -sI https://pwa.lezwatchtv.com/show/1 | grep -i -E '^(HTTP|location)'
    ```
 
-   It prints a `301` and `location: https://lezwatchtv.app/show/1`.
+   ```bash
+   curl -sI http://pwa.lezwatchtv.com/show/1 | grep -i -E '^(HTTP|location)'
+   ```
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://lezwatchtv.app/up
+   ```
+
+   The first two each print a `301` and `location: https://lezwatchtv.app/show/1`,
+   and the last prints `200`.
 
 7. **Remove the old callback.** Once the admin has worked on the new address for a
    day, delete `https://pwa.lezwatchtv.com/<ADMIN_PATH>/callback` from the Google
