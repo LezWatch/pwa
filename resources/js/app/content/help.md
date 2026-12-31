@@ -37,6 +37,10 @@ Ratings show how viewers felt about a show. Once enough people have rated one, i
 
 You can rate a show once you've marked it as watched. Each phone has one rating per show: rating again replaces it, and un-marking a show as watched takes it back.
 
+## What's the difference between liking a show and rating it?
+
+Liking a show is how the app determines what else you might like to watch. It's for you and you alone. That data never reaches us. But ratings are to share with everyone and eventually show up on LWTV as 'viewer ratings'. That's right! You're going to make the site better!
+
 ## What's your data retention policy?
 
 tl;dr: Your region, services, filters, watched list, ratings, and Liked and Not for me marks are kept on this device. There are no accounts. Nothing is sent to us _unless_ you rate a show, or turn on usage counts.
