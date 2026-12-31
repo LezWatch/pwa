@@ -157,3 +157,27 @@ it('says Nothing new on tonight under an empty Tonight day, before the later day
     // Not the week's empty line: the section has rows.
     expect(screen.queryByText('Nothing else on your services this week.')).toBeNull();
 });
+
+it('labels a rated face You for the eye, set like the LWTV label, and only where there is a face', () => {
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
+    const face = within(card('Rated Show')).getByRole('img', { name: 'Your rating: Love' });
+    const label = face.closest('.lw-app-tonight__you')?.querySelector('.lw-app-tonight__you-label');
+    expect(label?.textContent).toBe('You');
+    // Hidden from screen readers, which already hear "Your rating".
+    expect(label?.getAttribute('aria-hidden')).toBe('true');
+    expect(label?.closest('.lw-app-tonight__lwtv')).toBeNull();
+    for (const title of ['Liked Show', 'Plain Show', 'Hidden Show']) {
+        expect(card(title).querySelector('.lw-app-tonight__you')).toBeNull();
+    }
+});
+
+it("reads the card's rating as yours, before the LWTV score", () => {
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
+    // jsdom joins the spans without spaces, so only the order is pinned.
+    expect(screen.getByRole('link', { name: /^All day Rated Show.*Your rating: Love\s*LWTV score\s*84\s*out of 100$/ })).toBe(card('Rated Show'));
+    expect(screen.getByRole('link', { name: /^All day Rated Hidden Show.*Not for me\s*Your rating: Hate\s*LWTV score\s*12/ })).toBe(
+        card('Rated Hidden Show'),
+    );
+    // "You" itself is never read.
+    expect(screen.queryByRole('link', { name: /\bYou\b/ })).toBeNull();
+});

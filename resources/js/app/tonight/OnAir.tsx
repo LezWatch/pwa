@@ -24,7 +24,8 @@ function MarkLine({ line }: { line: NonNullable<AiringMark['line']> }) {
 }
 
 /**
- * The right column: this device's face for the show, if rated, above the LWTV score in a ring, boxed as LWTV's.
+ * The right column: this device's face for the show, if rated and labelled You, above the LWTV score in a ring,
+ * boxed as LWTV's.
  * Both take their color from the red-to-green scale; the face's name and the number carry the meaning.
  * No score, an empty ring with a dash.
  */
@@ -34,8 +35,15 @@ function Side({ mark, score }: { mark: AiringMark | null; score: number | null }
     return (
         <span className="lw-app-tonight__side">
             {face ? (
-                <span className={`lw-app-tonight__face lw-app-tone--${face.value}`} role="img" aria-label={`Your rating: ${face.word}`}>
-                    <face.Icon />
+                // Labelled You, as the ring is labelled LWTV, so the face doesn't read as part of LWTV's score.
+                // The label is for the eye; a screen reader hears "Your rating: Love" first, then the LWTV score.
+                <span className="lw-app-tonight__you">
+                    <span className={`lw-app-tonight__face lw-app-tone--${face.value}`} role="img" aria-label={`Your rating: ${face.word}`}>
+                        <face.Icon />
+                    </span>
+                    <span className="lw-app-tonight__you-label" aria-hidden="true">
+                        You
+                    </span>
                 </span>
             ) : null}
             {/* Boxed and labelled LWTV, so it doesn't read as this device's own score. The label is for the

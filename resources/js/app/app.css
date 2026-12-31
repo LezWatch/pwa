@@ -2063,6 +2063,20 @@ h2 {
     width: 1.75rem;
     height: 1.75rem;
 }
+/* The face with "YOU" under it, set like the LWTV label, so the two read as a pair: yours, then LWTV's. */
+.lw-app-tonight__you {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.0625rem;
+}
+.lw-app-tonight__you-label {
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
 /* The LWTV box around the ring, so the site's score never reads as the device's own. */
 .lw-app-tonight__lwtv {
     display: flex;
