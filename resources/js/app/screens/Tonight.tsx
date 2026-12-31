@@ -5,7 +5,7 @@ import { BottomNav, OPEN_FILTERS_STATE } from '../results/BottomNav';
 import { ChevronIcon, DieIcon, MugIcon, SparkleIcon } from '../results/icons';
 import { cardText, headerLine } from '../results/labels';
 import { navigate, routePath, SHOW_FROM_TONIGHT, showFromTonight, type Route } from '../router';
-import { airingDays, splitWeek } from '../tonight/airing';
+import { airingDays, splitWeek, tonightDay, withTonight } from '../tonight/airing';
 import { OnAir } from '../tonight/OnAir';
 import { nextSurprise, rewatchShows, surprisePool } from '../tonight/picks';
 import { SurpriseCard } from '../tonight/SurpriseCard';
@@ -138,14 +138,17 @@ export function Tonight({ settings }: { settings: Settings }) {
     );
     const poolIds = useMemo(() => counts?.pool.map((r) => r.show.id) ?? [], [counts]);
 
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const days = useMemo(
-        () =>
-            catalogue
-                ? airingDays(catalogue, availability, settings, now, Intl.DateTimeFormat().resolvedOptions().timeZone)
-                : null,
-        [catalogue, availability, settings, now],
+        () => (catalogue ? airingDays(catalogue, availability, settings, now, timeZone) : null),
+        [catalogue, availability, settings, now, timeZone],
     );
-    const week = useMemo(() => (days ? splitWeek(days, marks, availability, settings) : null), [days, marks, availability, settings]);
+    const week = useMemo(() => {
+        if (!days) return null;
+        const { yours, others } = splitWeek(days, marks, availability, settings);
+        // Other shows starts at Tonight even when nothing airs today, so tomorrow isn't read as tonight.
+        return { yours, others: withTonight(others, tonightDay(now, timeZone)) };
+    }, [days, marks, availability, settings, now, timeZone]);
 
     // The screen as it is now, kept beside whatever else the entry holds just before leaving it,
     // for Back to bring back.

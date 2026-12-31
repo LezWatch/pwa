@@ -566,6 +566,44 @@ it('says when nothing else is on your services', async () => {
     expect(await within(others()).findByText('Nothing else on your services this week.')).toBeTruthy();
 });
 
+const tomorrowOnly = (show_id: number): AiringEntry => {
+    const now = new Date();
+    const day = localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12, 0));
+    return { show_id, airs_at: `${day}T05:00:00Z`, air_date: day, season: 1, episode: 1, episode_title: null, all_day: true };
+};
+
+it('starts Other shows at Tonight, with Nothing new on tonight, when its rows are all later in the week', async () => {
+    catalogue().airing = [tomorrowOnly(90002)];
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(others()).getAllByRole('link')).toHaveLength(1));
+    const days = within(others()).getAllByRole('heading', { level: 3 });
+    expect(days.map((d) => /^Tonight · /.test(d.textContent ?? ''))).toEqual([true, false]);
+    expect(within(others()).getByText('Nothing new on tonight.')).toBeTruthy();
+    expect(within(others()).queryByText('Nothing else on your services this week.')).toBeNull();
+});
+
+it('has no Tonight line in Other shows when the section is empty all week, nor ever in Your shows', async () => {
+    await setOnWatchList(90003, true);
+    catalogue().airing = [tomorrowOnly(90003)];
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(mine()).getAllByRole('link')).toHaveLength(1));
+    // Your shows is unchanged: it starts at tomorrow.
+    expect(within(mine()).getAllByRole('heading', { level: 3 }).map((d) => d.textContent?.startsWith('Tonight'))).toEqual([false]);
+    expect(within(others()).getByText('Nothing else on your services this week.')).toBeTruthy();
+    expect(screen.queryByText('Nothing new on tonight.')).toBeNull();
+});
+
+it('lists today in Other shows with no Nothing new line when something airs tonight', async () => {
+    catalogue().airing = [allDayToday(90002), tomorrowOnly(90003)];
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(others()).getAllByRole('link')).toHaveLength(2));
+    expect(within(others()).getAllByRole('heading', { level: 3 })[0].textContent).toMatch(/^Tonight · /);
+    expect(screen.queryByText('Nothing new on tonight.')).toBeNull();
+});
+
 it('back restores focus to a Your shows row', async () => {
     await setOnWatchList(90003, true);
     await setOnWatchList(90002, true);

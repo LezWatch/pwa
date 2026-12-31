@@ -3,7 +3,7 @@ import { defaultSettings, type Settings } from '../../store';
 import { catalogue, show } from '../search/test-helpers';
 import type { AiringEntry, Availability, Show } from '../types';
 import { NO_MARKS, type Marks } from '../results/marks';
-import { airingDays, airingMark, onYourServices, scoreTone, splitWeek } from './airing';
+import { airingDays, airingMark, onYourServices, scoreTone, splitWeek, tonightDay, withTonight } from './airing';
 
 const now = new Date('2026-12-30T22:00:00Z');
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -209,6 +209,34 @@ describe('splitWeek', () => {
         const d = week([allDay(beta, '2026-12-30')]);
         const { yours } = splitWeek(d, marks({ watchList: new Set([beta.id]) }), a, settings);
         expect(yours[0].label).toBe('Tonight · Wed 30 Dec');
+    });
+});
+
+describe('tonightDay and withTonight', () => {
+    const today = tonightDay(now, 'America/New_York', 'en-GB');
+
+    it("names today's key and Tonight heading in the phone's own day", () => {
+        expect(today).toEqual({ key: '2026-12-30', label: 'Tonight · Wed 30 Dec' });
+        // Already the 31st in Sydney.
+        expect(tonightDay(now, 'Australia/Sydney', 'en-GB')).toEqual({ key: '2026-12-31', label: 'Tonight · Thu 31 Dec' });
+    });
+
+    it('puts an empty Tonight first when nothing airs today but something does later', () => {
+        const got = withTonight(days([allDay(alpha, '2027-01-01')], 'America/New_York', 'en-GB'), today);
+        expect(got.map((d) => [d.key, d.label, d.rows.length])).toEqual([
+            ['2026-12-30', 'Tonight · Wed 30 Dec', 0],
+            ['2027-01-01', 'Fri 1 Jan', 1],
+        ]);
+    });
+
+    it('adds nothing when nothing airs all week', () => {
+        expect(withTonight([], today)).toEqual([]);
+    });
+
+    it('leaves the days as they are when something airs today', () => {
+        const d = days([allDay(alpha, '2026-12-30'), allDay(beta, '2027-01-01')], 'America/New_York', 'en-GB');
+        expect(withTonight(d, today)).toBe(d);
+        expect(d[0].label).toBe('Tonight · Wed 30 Dec');
     });
 });
 

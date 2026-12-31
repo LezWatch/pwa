@@ -145,3 +145,15 @@ it('leaves rows unmarked without mine', () => {
     expect(card('Plain Show').getAttribute('data-opener')).toBe('air:2027-01-01:3');
     expect(document.querySelector('.lw-app-tonight__row--mine')).toBeNull();
 });
+
+it('says Nothing new on tonight under an empty Tonight day, before the later days', () => {
+    const week: AiringDay[] = [{ key: '2026-12-31', label: 'Tonight · Thu Dec 31', rows: [] }, ...days];
+    render(<OnAir {...section} days={week} onShow={vi.fn()} />);
+    const [tonight, later] = screen.getAllByRole('heading', { level: 3 });
+    expect(tonight.textContent).toBe('Tonight · Thu Dec 31');
+    expect(tonight.nextElementSibling?.textContent).toBe('Nothing new on tonight.');
+    expect(tonight.closest('.lw-app-tonight__day')?.querySelector('ul')).toBeNull();
+    expect(later.textContent).toBe('Fri Jan 1');
+    // Not the week's empty line: the section has rows.
+    expect(screen.queryByText('Nothing else on your services this week.')).toBeNull();
+});

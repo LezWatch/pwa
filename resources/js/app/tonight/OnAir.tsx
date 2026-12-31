@@ -111,39 +111,44 @@ export function OnAir({
                 days.map((day) => (
                     <div key={day.key} className="lw-app-tonight__day">
                         <h3 className="lw-app-tonight__day-label">{day.label}</h3>
-                        <ul className="lw-app-tonight__rows">
-                            {day.rows.map((row, i) => {
-                                const mark = airingMark(marks, row.show.id);
-                                const opener = `${prefix}:${day.key}:${i}`;
-                                const modifiers = `${mine ? ' lw-app-tonight__row--mine' : ''}${mark?.line === 'hidden' ? ' lw-app-tonight__row--hidden' : ''}`;
-                                return (
-                                    <li key={`${row.show.id}-${i}`}>
-                                        <a
-                                            className={`lw-app-tonight__row${modifiers}`}
-                                            href={routePath({ name: 'show', id: row.show.id })}
-                                            data-opener={opener}
-                                            onClick={(e) => onShow(e, row.show.id, opener)}
-                                        >
-                                            <span className="lw-app-tonight__time">{row.time}</span>
-                                            <div className="lw-app-tonight__ep">
-                                                <span className="lw-app-tonight__ep-show">{row.show.title}</span>
-                                                <span className="lw-app-tonight__ep-line">
-                                                    {[row.episode, row.title, row.station].filter(Boolean).join(' · ')}
-                                                </span>
-                                                {row.service ? (
-                                                    <span className="lw-app-tonight__also">
-                                                        <CheckIcon />
-                                                        {`Also on ${row.service}`}
+                        {/* Only Tonight is ever empty (withTonight): nothing today, something later. */}
+                        {day.rows.length === 0 ? (
+                            <p className="lw-app-tonight__none">Nothing new on tonight.</p>
+                        ) : (
+                            <ul className="lw-app-tonight__rows">
+                                {day.rows.map((row, i) => {
+                                    const mark = airingMark(marks, row.show.id);
+                                    const opener = `${prefix}:${day.key}:${i}`;
+                                    const modifiers = `${mine ? ' lw-app-tonight__row--mine' : ''}${mark?.line === 'hidden' ? ' lw-app-tonight__row--hidden' : ''}`;
+                                    return (
+                                        <li key={`${row.show.id}-${i}`}>
+                                            <a
+                                                className={`lw-app-tonight__row${modifiers}`}
+                                                href={routePath({ name: 'show', id: row.show.id })}
+                                                data-opener={opener}
+                                                onClick={(e) => onShow(e, row.show.id, opener)}
+                                            >
+                                                <span className="lw-app-tonight__time">{row.time}</span>
+                                                <div className="lw-app-tonight__ep">
+                                                    <span className="lw-app-tonight__ep-show">{row.show.title}</span>
+                                                    <span className="lw-app-tonight__ep-line">
+                                                        {[row.episode, row.title, row.station].filter(Boolean).join(' · ')}
                                                     </span>
-                                                ) : null}
-                                                {mark?.line ? <MarkLine line={mark.line} /> : null}
-                                            </div>
-                                            <Side mark={mark} score={row.score} />
-                                        </a>
-                                    </li>
-                                );
-                            })}
-                        </ul>
+                                                    {row.service ? (
+                                                        <span className="lw-app-tonight__also">
+                                                            <CheckIcon />
+                                                            {`Also on ${row.service}`}
+                                                        </span>
+                                                    ) : null}
+                                                    {mark?.line ? <MarkLine line={mark.line} /> : null}
+                                                </div>
+                                                <Side mark={mark} score={row.score} />
+                                            </a>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
                     </div>
                 ))
             )}
