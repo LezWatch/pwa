@@ -1184,6 +1184,7 @@ h2 {
 .lw-app-show__back:focus-visible,
 .lw-app-show__wide:focus-visible,
 .lw-app-watch:focus-visible,
+.lw-app-watchlist:focus-visible,
 .lw-app-pref:focus-visible {
     outline: 3px solid var(--lw-focus);
     outline-offset: 2px;
@@ -1298,7 +1299,8 @@ h2 {
     margin: 2rem 0 1rem;
 }
 /* Pressed shows a check mark as well as the tint, so the state is never color alone. */
-.lw-app-watch {
+.lw-app-watch,
+.lw-app-watchlist {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1323,6 +1325,19 @@ h2 {
 }
 .lw-app-watch:disabled {
     cursor: wait;
+}
+/* The watch list toggle, above Mark as watched. On, it's in the success color and its words change too. */
+.lw-app-watchlist[aria-pressed='true'] {
+    border-color: var(--green);
+    background: var(--green-light);
+    color: #333333;
+}
+.lw-app-watchlist svg {
+    flex: none;
+}
+/* Its help line sits between it and Mark as watched. */
+.lw-app-show__hint--list {
+    margin: 0.5rem 0 1rem;
 }
 /* Rate this show opens C2. */
 .lw-app-rate {
