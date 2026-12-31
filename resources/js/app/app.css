@@ -368,6 +368,9 @@ h2 {
 .lw-app-sheet {
     position: fixed;
     inset: 0;
+    /* Above the setup screen's sticky Continue bar and the bottom nav. A sheet can be
+       rendered before either in the page, and without this the later one draws on top. */
+    z-index: 10;
     display: flex;
     align-items: flex-end;
     justify-content: center;
