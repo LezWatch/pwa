@@ -775,19 +775,33 @@ If the key leaks, delete its `authorized_keys` line first, then rotate it (secti
 ## 9. Move from pwa.lezwatchtv.com
 
 The app was at `https://pwa.lezwatchtv.com` until 1.3.0. Its address is now
-`https://lezwatchtv.app`, and the old one answers every request with a `301` to the
-same path on the new one. These steps move a server that runs the old setup. Do them
-in this order: the deploy checks `https://lezwatchtv.app/up`, so the new address
-must work before the release that changes the check is merged.
+`https://lezwatchtv.app`. For a while both addresses serve the app, and the app on the
+old one shows people how to move. Then the old address answers every request with a
+`301` to the same path on the new one. These steps move a server that runs the old
+setup. Do them in this order: the deploy checks `https://lezwatchtv.app/up`, so the new
+address must work before the release that changes the check is merged.
 
-**What people notice.** A browser keeps each address's data apart, so the move
-can't take anything with it. Someone who set the app up on the old address starts
-again on the new one: the setup choices, likes, ratings key and offline copy stay
-behind. An installed app keeps opening the old address. When it's online, the old
-service worker loads the page from the network, gets the redirect, and the new
-address opens in a browser view inside the installed app. Installing again from
-`https://lezwatchtv.app` fixes that. Offline, the old install still opens its cached
-copy, and its data stops updating.
+**Why there's a notice first.** A browser keeps each address's data apart, so the move
+can't take anything with it: the setup choices, likes, ratings key and offline copy
+stay on the old address. A backup can carry them across, but only while the old
+address still serves the app. So from 1.3.0, the app on `pwa.lezwatchtv.com`
+(`resources/js/app/move.ts`):
+
+* sends anyone who hasn't finished setup straight to the same page on the new
+  address, since they have nothing to move;
+* shows everyone else a "We've moved" notice above every screen. Its **How to move**
+  sheet saves a backup, then says to open the new address, add it to the Home Screen
+  again, and restore the backup in setup.
+
+The notice can't be dismissed. Once the redirect is in, the app never loads on the old
+address again, so nobody sees the notice after that. Leave the notice up long enough
+for people to open the app: at least four weeks after 1.3.0 ships (step 6).
+
+**After the redirect.** An installed app keeps opening the old address. When it's
+online, the old service worker loads the page from the network, gets the redirect,
+and the new address opens in a browser view inside the installed app. Installing
+again from `https://lezwatchtv.app` fixes that. Offline, the old install still opens
+its cached copy, and its data stops updating.
 
 The old service worker stays on those phones. A browser won't follow a redirect
 when it checks `/sw.js` for an update, so it can't be replaced or removed. It only
@@ -846,9 +860,16 @@ answers on the old address, and only when offline, so leave it.
    From now on the admin works only on the new address: its Google callback and its
    cookie are built from `APP_URL`.
 
-5. **Merge the 1.3.0 release.** Its deploy checks `https://lezwatchtv.app/up`.
+5. **Merge the 1.3.0 release.** Its deploy checks `https://lezwatchtv.app/up`, and it
+   turns on the notice on the old address. Check it: open `https://pwa.lezwatchtv.com`
+   on a device where setup is done, and the "We've moved" notice shows. On a device
+   where it isn't, the page goes to `https://lezwatchtv.app` instead.
 
-6. **Redirect the old address.** The site file ends up with the map and three
+   Leave both addresses serving the app for at least four weeks, so people see the
+   notice. The admin's usage page can't tell the two addresses apart, so there's no
+   count of who's left; pick the date and say it in the release notes.
+
+6. **Redirect the old address,** once the notice has been up for four weeks. The site file ends up with the map and three
    server blocks: port 80 for both names, HTTPS for the app on `lezwatchtv.app`
    only, and HTTPS for `pwa.lezwatchtv.com` that only redirects. Every block keeps
    the ratings `access_log` line: an old install's votes and usage pings still reach
