@@ -5,7 +5,7 @@ import { BottomNav, OPEN_FILTERS_STATE } from '../results/BottomNav';
 import { ChevronIcon, DieIcon, MugIcon, SparkleIcon } from '../results/icons';
 import { cardText, headerLine } from '../results/labels';
 import { navigate, routePath, SHOW_FROM_TONIGHT, showFromTonight, type Route } from '../router';
-import { airingDays, splitWeek } from '../tonight/airing';
+import { airingDays, splitWeek, tonightDay, withTonight } from '../tonight/airing';
 import { OnAir } from '../tonight/OnAir';
 import { nextSurprise, rewatchShows, surprisePool } from '../tonight/picks';
 import { SurpriseCard } from '../tonight/SurpriseCard';
@@ -16,10 +16,10 @@ type Surprise = { id: number; shown: number[] };
 /**
  * What was tapped to leave, as its `data-opener` key: 'see' (the Surprise card), 'new' or
  * 'rewatch' (a choice), a Your shows row's `mine:<day>:<index>` or an Other shows row's
- * `air:<day>:<index>`. Not a show's id, since one show can be in the card and on several rows at once.
+ * `air:<day>:<index>`, with `:rate` for that row's Rate it link. Not a show's id, since one show can be in the card and on several rows at once.
  */
 type Opener = string;
-const OPENER = /^(see|new|rewatch|(?:air|mine):\d{4}-\d{2}-\d{2}:\d{1,3})$/;
+const OPENER = /^(see|new|rewatch|(?:air|mine):\d{4}-\d{2}-\d{2}:\d{1,3}(?::rate)?)$/;
 
 /**
  * What this screen keeps in its own history entry, so Back brings it back as it was left: the
@@ -48,6 +48,8 @@ const SURPRISE_ID = 'lw-app-tonight-surprise';
 
 /** Shows open with This week's name and path, for their back link. */
 const OPEN_SHOW = showFromTonight({ name: 'tonight' });
+/** The same, from a Rate it link: the show page focuses its rating control. */
+const RATE_SHOW = { ...OPEN_SHOW, rate: true };
 
 const sameDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -138,14 +140,17 @@ export function Tonight({ settings }: { settings: Settings }) {
     );
     const poolIds = useMemo(() => counts?.pool.map((r) => r.show.id) ?? [], [counts]);
 
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const days = useMemo(
-        () =>
-            catalogue
-                ? airingDays(catalogue, availability, settings, now, Intl.DateTimeFormat().resolvedOptions().timeZone)
-                : null,
-        [catalogue, availability, settings, now],
+        () => (catalogue ? airingDays(catalogue, availability, settings, now, timeZone) : null),
+        [catalogue, availability, settings, now, timeZone],
     );
-    const week = useMemo(() => (days ? splitWeek(days, marks, availability, settings) : null), [days, marks, availability, settings]);
+    const week = useMemo(() => {
+        if (!days) return null;
+        const { yours, others } = splitWeek(days, marks, availability, settings);
+        // Other shows starts at Tonight even when nothing airs today, so tomorrow isn't read as tonight.
+        return { yours, others: withTonight(others, tonightDay(now, timeZone)) };
+    }, [days, marks, availability, settings, now, timeZone]);
 
     // The screen as it is now, kept beside whatever else the entry holds just before leaving it,
     // for Back to bring back.
@@ -163,11 +168,11 @@ export function Tonight({ settings }: { settings: Settings }) {
             navigate(route, { state });
         };
 
-    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number, opener: Opener) => {
+    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number, opener: Opener, rate = false) => {
         if (!plain(e)) return;
         e.preventDefault();
         keep(opener);
-        navigate({ name: 'show', id }, { state: OPEN_SHOW });
+        navigate({ name: 'show', id }, { state: rate ? RATE_SHOW : OPEN_SHOW });
     };
 
     // Tonight use is counted on the first Surprise me tap that opens the card, once a mount.

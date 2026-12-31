@@ -54,8 +54,14 @@ interface SimilarPlace {
 }
 
 /** What this page's history entry says, read once on mount. */
-function readEntry(): { from: unknown; title: string | null; path: string | null; similar: SimilarPlace | null } {
-    const state = history.state as { from?: unknown; title?: unknown; path?: unknown; similar?: Partial<SimilarPlace> } | null;
+function readEntry(): { from: unknown; title: string | null; path: string | null; similar: SimilarPlace | null; rate: boolean } {
+    const state = history.state as {
+        from?: unknown;
+        title?: unknown;
+        path?: unknown;
+        similar?: Partial<SimilarPlace>;
+        rate?: unknown;
+    } | null;
     const similar = state?.similar;
     return {
         from: state?.from,
@@ -63,6 +69,8 @@ function readEntry(): { from: unknown; title: string | null; path: string | null
         // Only a path to one of this app's screens: it becomes the back link's href.
         path: typeof state?.path === 'string' && parseRoute(state.path) ? state.path : null,
         similar: typeof similar?.scrollY === 'number' && typeof similar.showId === 'number' ? { scrollY: similar.scrollY, showId: similar.showId } : null,
+        // Opened from a Rate it link (This week's On air cards): focus goes to the rating control.
+        rate: state?.rate === true,
     };
 }
 
@@ -104,6 +112,7 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     // Read once: the page's own entry says where it was opened from, and where it was left.
     const [entry] = useState(readEntry);
     const restore = useRef(entry.similar);
+    const rateOnArrival = useRef(entry.rate);
     const hideButton = useRef<HTMLButtonElement>(null);
 
     // A flag for the usage counts, if they're on: a show's page was opened, never which.
@@ -299,6 +308,17 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
         const { similar: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
         history.replaceState(rest, '', location.pathname);
     }, [state.kind, marks, ownRead]);
+
+    // Opened by Rate it: once this show's own buttons are drawn, focus Rate this show, or Mark as watched
+    // when it isn't watched (un-marked since), since that comes first. Once only: the flag leaves the entry, so coming
+    // back to this page later doesn't move focus again.
+    useLayoutEffect(() => {
+        if (!rateOnArrival.current || state.kind !== 'found' || !ownRead) return;
+        rateOnArrival.current = false;
+        (rateButton.current ?? page.current?.querySelector<HTMLElement>('.lw-app-watch'))?.focus();
+        const { rate: _, ...rest } = (history.state ?? {}) as Record<string, unknown>;
+        history.replaceState(rest, '', location.pathname);
+    }, [state.kind, ownRead]);
 
     const openSimilar = (show: Show) => {
         if (state.kind !== 'found') return;
