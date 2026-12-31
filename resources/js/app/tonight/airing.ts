@@ -3,11 +3,11 @@
 import type { RatingValue, Settings } from '../../store';
 import { byName, showServices } from '../results/filter';
 import type { Marks } from '../results/marks';
-import type { AiringEntry, Availability, Catalogue, Show } from '../types';
+import type { AiringEntry, AllDayReason, Availability, Catalogue, Show } from '../types';
 
 export interface AiringRow {
     show: Show;
-    /** Local time, or 'All day'. */
+    /** Local time, 'Streams any time' for a streaming drop, or 'All day' (see allDayTime). */
     time: string;
     /** 'S4 E7', 'S5 E1 · Premiere' or 'New episode'. */
     episode: string;
@@ -18,6 +18,27 @@ export interface AiringRow {
     /** The LWTV score, or null for none. */
     score: number | null;
     allDay: boolean;
+    /** Why it's all-day, or null when timed or the reason is unknown. */
+    allDayReason: AllDayReason | null;
+}
+
+/**
+ * An entry's all-day reason, or null for a timed entry or an unknown reason: a catalogue from before
+ * LezWatch.TV 8.4.1 has none, and a value this app doesn't know reads as unknown too.
+ */
+export function allDayReason(entry: AiringEntry): AllDayReason | null {
+    if (!entry.all_day) return null;
+    const reason = entry.all_day_reason;
+    return reason === 'streaming' || reason === 'no_time' ? reason : null;
+}
+
+/**
+ * The time column for an all-day entry. A streaming drop is there to watch whenever. A broadcast with no
+ * time, or an unknown reason, says "All day": it's true for both cases, where "Time TBA" would be wrong
+ * for a streaming drop (it has no time to announce).
+ */
+export function allDayTime(reason: AllDayReason | null): string {
+    return reason === 'streaming' ? 'Streams any time' : 'All day';
 }
 
 /**
@@ -124,15 +145,17 @@ export function airingDays(
             days.push(day);
         }
         const service = a ? showServices(show, a, s)[0] : undefined;
+        const reason = allDayReason(entry);
         day.rows.push({
             show,
-            time: entry.all_day ? 'All day' : clock.format(new Date(entry.airs_at)),
+            time: entry.all_day ? allDayTime(reason) : clock.format(new Date(entry.airs_at)),
             episode: episodeText(entry),
             title: entry.episode_title,
             station: c.terms.stations[show.stations[0]]?.name ?? null,
             service: service === undefined ? null : (a?.services[service]?.name ?? service),
             score: show.lwtv_score,
             allDay: entry.all_day,
+            allDayReason: reason,
         });
     }
     return days;

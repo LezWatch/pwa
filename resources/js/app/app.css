@@ -1945,6 +1945,28 @@ h2 {
     font: var(--text-small);
     font-weight: 600;
 }
+/* An all-day entry: a filled chip in the time column, so it reads as "any time that day" rather than a
+   slot. Its own fill, so the text is ink on surface-border (11:1 light, 5.7:1 dark) on any card, the pink
+   Your shows ones included. */
+.lw-app-tonight__time--all-day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    /* Inside the column's 4rem, so the episode column and Rate it line up with timed cards'. */
+    box-sizing: border-box;
+    padding: 0.25rem;
+    border-radius: var(--radius-md);
+    background: var(--surface-border);
+    color: var(--ink);
+    line-height: 1.2;
+    text-align: center;
+}
+.lw-app-tonight__time--all-day svg {
+    width: 1rem;
+    height: 1rem;
+    fill: currentColor;
+}
 .lw-app-tonight__ep {
     display: flex;
     flex: 1;
@@ -2065,6 +2087,9 @@ h2 {
 }
 .lw-app-tonight__row--hidden .lw-app-tonight__face,
 .lw-app-tonight__row--hidden .lw-app-tonight__ring-arc {
+    color: var(--ink-muted);
+}
+.lw-app-tonight__row--hidden .lw-app-tonight__time--all-day {
     color: var(--ink-muted);
 }
 .lw-app-tonight__row--hidden .lw-app-tonight__also {

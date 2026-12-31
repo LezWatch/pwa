@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { faceOf } from '../rating/faces';
-import { CheckIcon, XIcon } from '../results/icons';
+import { CheckIcon, PlayIcon, XIcon } from '../results/icons';
 import type { Marks } from '../results/marks';
 import { routePath } from '../router';
 import { airingMark, scoreTone, type AiringDay, type AiringMark } from './airing';
@@ -142,7 +142,12 @@ export function OnAir({
                                                 data-opener={opener}
                                                 onClick={(e) => onShow(e, row.show.id, opener)}
                                             >
-                                                <span className="lw-app-tonight__time">{row.time}</span>
+                                                {/* An all-day entry has no slot, so its time is a chip, not a clock time;
+                                                    a streaming drop's also has a play mark. */}
+                                                <span className={`lw-app-tonight__time${row.allDay ? ' lw-app-tonight__time--all-day' : ''}`}>
+                                                    {row.allDayReason === 'streaming' ? <PlayIcon /> : null}
+                                                    {row.time}
+                                                </span>
                                                 <div className="lw-app-tonight__ep">
                                                     <span className="lw-app-tonight__ep-show">{row.show.title}</span>
                                                     <span className="lw-app-tonight__ep-line">
