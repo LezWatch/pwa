@@ -30,6 +30,7 @@ describe('letterMarks', () => {
 describe('regions', () => {
     it('sorts regions by name', () => {
         expect(regionOptions(a)).toEqual([
+            { code: 'CA', name: 'Canada' },
             { code: 'GB', name: 'United Kingdom' },
             { code: 'US', name: 'United States' },
         ]);
@@ -39,11 +40,12 @@ describe('regions', () => {
         // An iPhone set to English (US) in the UK: the time zone says where they are.
         expect(defaultRegion(a, { timeZone: 'Europe/London', languages: ['en-US'] })).toBe('GB');
         expect(defaultRegion(a, { timeZone: 'America/New_York', languages: ['en-GB'] })).toBe('US');
+        expect(defaultRegion(a, { timeZone: 'America/Toronto', languages: ['en-US'] })).toBe('CA');
     });
 
     it('falls back to the languages, in order, when the time zone gives no region', () => {
-        // Canada isn't in the fixture, so Toronto gives nothing and en-US wins.
-        expect(defaultRegion(a, { timeZone: 'America/Toronto', languages: ['en-US'] })).toBe('US');
+        // Germany isn't in the fixture, so Berlin gives nothing and en-US wins.
+        expect(defaultRegion(a, { timeZone: 'Europe/Berlin', languages: ['en-US'] })).toBe('US');
         expect(defaultRegion(a, { timeZone: 'Etc/UTC', languages: ['fr-FR', 'en-GB'] })).toBe('GB');
         expect(defaultRegion(a, { timeZone: 'Not/AZone', languages: ['en-gb'] })).toBe('GB');
         expect(defaultRegion(a, { languages: ['zh-Hant-US'] })).toBe('US');
@@ -70,13 +72,13 @@ describe('zoneCountry', () => {
 
 describe('serviceGrid', () => {
     it('gives the US list in order and the rest', () => {
-        expect(serviceGrid(a, 'US')).toEqual({ grid: a.regions.US.services, rest: ['bbc-iplayer'] });
+        expect(serviceGrid(a, 'US')).toEqual({ grid: a.regions.US.services, rest: ['bbc-iplayer', 'cbc-gem', 'crave'] });
     });
 
-    it('gives GB its 4, with the other 5 sorted by name', () => {
+    it('gives GB its 4, with the other 7 sorted by name', () => {
         const { grid, rest } = serviceGrid(a, 'GB');
         expect(grid).toEqual(['netflix', 'bbc-iplayer', 'prime-video', 'disney-plus']);
-        expect(rest).toEqual(['apple-tv-plus', 'hulu', 'max', 'paramount-plus', 'peacock']);
+        expect(rest).toEqual(['apple-tv-plus', 'cbc-gem', 'crave', 'hulu', 'max', 'paramount-plus', 'peacock']);
     });
 
     it('has no rest when the region lists everything', () => {

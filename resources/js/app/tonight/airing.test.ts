@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { defaultSettings, type Settings } from '../../store';
 import { catalogue, show } from '../search/test-helpers';
 import type { AiringEntry, Availability, Show } from '../types';
-import { airingDays } from './airing';
+import { NO_MARKS, type Marks } from '../results/marks';
+import { airingDays, airingMark, scoreTone } from './airing';
 
 const now = new Date('2026-12-30T22:00:00Z');
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -23,7 +24,7 @@ function entry(s: Show, p: Partial<AiringEntry> = {}): AiringEntry {
 const allDay = (s: Show, date: string, p: Partial<AiringEntry> = {}) =>
     entry(s, { all_day: true, air_date: date, airs_at: `${date}T00:00:00Z`, ...p });
 
-const alpha = show('Alpha', { stations: [1, 2] });
+const alpha = show('Alpha', { stations: [1, 2], lwtv_score: 84 });
 const beta = show('Beta');
 const gamma = show('Gamma');
 
@@ -125,5 +126,47 @@ describe('airingDays', () => {
             ['Gamma', false],
             ['Alpha', false],
         ]);
+    });
+});
+
+describe('the score', () => {
+    it("carries the show's LWTV score", () => {
+        const [day] = days([entry(alpha), entry(beta, { airs_at: '2027-01-02T02:00:00Z' })]);
+        expect(day.rows.map((r) => r.score)).toEqual([84, null]);
+    });
+});
+
+describe('airingMark', () => {
+    const marks = (p: Partial<Marks>): Marks => ({ ...NO_MARKS, ...p });
+    const rated = (value: 1 | 2 | 3 | 4 | 5) => new Map([[alpha.id, { value, ratedAt: 1 }]]);
+
+    it('is null while the device is still being read, and for a show with no mark', () => {
+        expect(airingMark(null, alpha.id)).toBeNull();
+        expect(airingMark(NO_MARKS, alpha.id)).toBeNull();
+    });
+
+    it('gives the rating with no Liked line, since the face already says it', () => {
+        const m = marks({ ratings: rated(4), liked: new Set([alpha.id]) });
+        expect(airingMark(m, alpha.id)).toEqual({ rating: 4, line: null });
+    });
+
+    it('says Liked for a show marked Liked and not rated', () => {
+        expect(airingMark(marks({ liked: new Set([alpha.id]) }), alpha.id)).toEqual({ rating: null, line: 'liked' });
+    });
+
+    it('says Not for me for a hidden show, rated or not', () => {
+        expect(airingMark(marks({ hidden: new Set([alpha.id]) }), alpha.id)).toEqual({ rating: null, line: 'hidden' });
+        expect(airingMark(marks({ ratings: rated(2), hidden: new Set([alpha.id]) }), alpha.id)).toEqual({ rating: 2, line: 'hidden' });
+    });
+});
+
+describe('scoreTone', () => {
+    it('steps from red to green in bands of 20', () => {
+        expect([0, 19, 20, 39, 40, 59, 60, 79, 80, 100].map(scoreTone)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
+    });
+
+    it('keeps a score outside 0 to 100 on the scale', () => {
+        expect(scoreTone(-5)).toBe(1);
+        expect(scoreTone(120)).toBe(5);
     });
 });

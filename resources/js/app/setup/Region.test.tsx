@@ -93,7 +93,7 @@ it('Show all services adds the rest tiles', async () => {
 
 it('hides Show all services when there is nothing more', async () => {
     const a = structuredClone(availabilityFixture);
-    a.regions.US.services = [...a.regions.US.services, 'bbc-iplayer'];
+    a.regions.US.services = [...a.regions.US.services, 'bbc-iplayer', 'cbc-gem', 'crave'];
     avail.value = a;
     render(<Region />);
     await userEvent.selectOptions(await country(), 'United States');

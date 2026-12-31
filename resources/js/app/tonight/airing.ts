@@ -1,6 +1,7 @@
 // On air this week, by the phone's own days. Every entry counts: no filters, not even Not for me.
-import type { Settings } from '../../store';
+import type { RatingValue, Settings } from '../../store';
 import { byName, showServices } from '../results/filter';
+import type { Marks } from '../results/marks';
 import type { AiringEntry, Availability, Catalogue, Show } from '../types';
 
 export interface AiringRow {
@@ -13,7 +14,35 @@ export interface AiringRow {
     station: string | null;
     /** The first of the person's services the show streams on. */
     service: string | null;
+    /** The LWTV score, or null for none. */
+    score: number | null;
     allDay: boolean;
+}
+
+/**
+ * This device's marks for an On air card. `rating` is its face, on the right. `line` is under the
+ * episode: Not for me whenever the show is marked so, rated or not; otherwise Liked, but only for an
+ * unrated show, since a rating's face already says whether it's liked.
+ */
+export interface AiringMark {
+    rating: RatingValue | null;
+    line: 'hidden' | 'liked' | null;
+}
+
+/** A step on the red-to-green scale: 1 is Hate's red, 3 Meh's yellow, 5 Love's green. */
+export type Tone = 1 | 2 | 3 | 4 | 5;
+
+/** A score's step on the scale, in bands of 20: 0–19 is red, 80–100 green. */
+export function scoreTone(score: number): Tone {
+    return Math.min(5, Math.max(1, Math.floor(score / 20) + 1)) as Tone;
+}
+
+/** The card's marks, or null for none. None while the device is still being read. */
+export function airingMark(marks: Marks | null, id: number): AiringMark | null {
+    if (!marks) return null;
+    const rating = marks.ratings.get(id)?.value ?? null;
+    const line = marks.hidden.has(id) ? 'hidden' : rating === null && marks.liked.has(id) ? 'liked' : null;
+    return rating === null && line === null ? null : { rating, line };
 }
 
 export interface AiringDay {
@@ -80,6 +109,7 @@ export function airingDays(
             title: entry.episode_title,
             station: c.terms.stations[show.stations[0]]?.name ?? null,
             service: service === undefined ? null : (a?.services[service]?.name ?? service),
+            score: show.lwtv_score,
             allDay: entry.all_day,
         });
     }
