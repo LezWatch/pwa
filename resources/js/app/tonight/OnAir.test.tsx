@@ -23,6 +23,7 @@ const row = (s: AiringRow['show']): AiringRow => ({
     service: null,
     score: s.lwtv_score,
     allDay: true,
+    allDayReason: null,
 });
 
 const days: AiringDay[] = [{ key: '2027-01-01', label: 'Fri Jan 1', rows: [rated, liked, hidden, plain, ratedHidden].map(row) }];
@@ -221,4 +222,35 @@ it("opens the show to rate it with the row's own Rate it opener, in either secti
         expect(onShow).toHaveBeenLastCalledWith(expect.anything(), liked.id, `${prefix}:2027-01-01:1`);
         cleanup();
     }
+});
+
+it('draws an all-day time as a chip, with a play mark for a streaming drop, and a timed one as plain text', () => {
+    const timed = show('Timed Show');
+    const streaming = show('Streaming Show');
+    const noTime = show('No Time Show');
+    const unknown = show('Unknown Show');
+    const rows: AiringRow[] = [
+        { ...row(timed), time: '8:00 PM', allDay: false },
+        { ...row(streaming), time: 'Streams any time', allDayReason: 'streaming', service: 'Paramount+ with Showtime' },
+        { ...row(noTime), time: 'All day', allDayReason: 'no_time' },
+        { ...row(unknown), time: 'All day' },
+    ];
+    render(<OnAir {...section} days={[{ key: '2027-01-01', label: 'Fri Jan 1', rows }]} onShow={vi.fn()} />);
+    const time = (title: string) => card(title).querySelector('.lw-app-tonight__time') as HTMLElement;
+
+    expect(time('Timed Show').textContent).toBe('8:00 PM');
+    expect(time('Timed Show').classList.contains('lw-app-tonight__time--all-day')).toBe(false);
+
+    expect(time('Streaming Show').textContent).toBe('Streams any time');
+    expect(time('Streaming Show').classList.contains('lw-app-tonight__time--all-day')).toBe(true);
+    // The mark is for the eye; the words say it.
+    expect(time('Streaming Show').querySelector('svg[data-icon="play"]')?.getAttribute('aria-hidden')).toBe('true');
+    expect(within(card('Streaming Show')).getByText('Also on Paramount+ with Showtime')).toBeTruthy();
+
+    for (const title of ['No Time Show', 'Unknown Show']) {
+        expect(time(title).textContent).toBe('All day');
+        expect(time(title).classList.contains('lw-app-tonight__time--all-day')).toBe(true);
+        expect(time(title).querySelector('svg')).toBeNull();
+    }
+    expect(screen.getByRole('link', { name: /^Streams any time Streaming Show/ })).toBe(card('Streaming Show'));
 });

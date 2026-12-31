@@ -26,7 +26,15 @@ export interface AiringEntry {
     episode_title: string | null;
     /** True when TVmaze has no time, or the show is a streaming drop. */
     all_day: boolean;
+    /**
+     * Why it's all-day: 'streaming' for a web channel release, 'no_time' for a broadcast with no time,
+     * null when timed. Missing from catalogues built before LezWatch.TV 8.4.1; read with allDayReason,
+     * which takes a missing or unknown value as unknown.
+     */
+    all_day_reason?: AllDayReason | null;
 }
+
+export type AllDayReason = 'streaming' | 'no_time';
 
 export type Trigger = 'low' | 'med' | 'high';
 export type Star = 'gold' | 'silver' | 'bronze' | 'anti';
