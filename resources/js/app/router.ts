@@ -113,7 +113,7 @@ export const SHOW_FROM_TONIGHT = { from: 'tonight' } as const;
  */
 export const showFromTonight = (route: { name: 'tonight' | 'tonight-new' | 'tonight-rewatch' }) => ({
     ...SHOW_FROM_TONIGHT,
-    title: route.name === 'tonight' ? 'Tonight' : route.name === 'tonight-new' ? 'Something new' : 'A comfort rewatch',
+    title: route.name === 'tonight' ? 'This week' : route.name === 'tonight-new' ? 'Something new' : 'A comfort rewatch',
     path: routePath(route),
 });
 

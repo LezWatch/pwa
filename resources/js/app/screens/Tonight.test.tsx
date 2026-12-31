@@ -80,7 +80,7 @@ const poolSize = async () => surprisePool(catalogue(), data.availability as Avai
 it('shows the three choices with no counts and Surprise me disabled while loading', () => {
     data.hold = true;
     open();
-    expect(screen.getByRole('heading', { level: 1, name: 'Tonight' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'This week' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'What are you in the mood for?' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Something new, like what I love' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'A comfort rewatch' })).toBeTruthy();
@@ -187,7 +187,7 @@ it('opens the pick from tonight, and Back brings the same card without repeats',
     const replace = vi.spyOn(history, 'replaceState');
     await userEvent.click(within(card()!).getByRole('link', { name: 'See the show' }));
     expect(location.pathname).toBe(`/show/${id}`);
-    expect(history.state).toEqual({ from: 'tonight', title: 'Tonight', path: '/' });
+    expect(history.state).toEqual({ from: 'tonight', title: 'This week', path: '/' });
     const saved = replace.mock.calls.at(-1)!;
     expect(saved[0]).toEqual({ from: 'tonight', tonight: { surprise: { id, shown: [id] }, scrollY: 240, opener: 'see' } });
     expect(saved[2]).toBe('/');
@@ -294,7 +294,7 @@ it('does not count a card restored by Back, or closing it', async () => {
 
 const localDay = (d: Date) => new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 
-it('lists On air this week under its days, with Also on for a show on the services', async () => {
+it('lists Other shows under their days, with Also on for a show on the services', async () => {
     const now = new Date();
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 21, 0);
     const airing: AiringEntry[] = [
@@ -325,7 +325,7 @@ it('lists On air this week under its days, with Also on for a show on the servic
 
     await userEvent.click(rows[0]);
     expect(location.pathname).toBe('/show/90003');
-    expect(history.state).toEqual({ from: 'tonight', title: 'Tonight', path: '/' });
+    expect(history.state).toEqual({ from: 'tonight', title: 'This week', path: '/' });
 });
 
 it('says when nothing else is airing, for an older catalogue with no airing at all', async () => {
@@ -487,7 +487,7 @@ it('Your shows comes first, then the mood choices, then Other shows', async () =
     await loaded();
     const headings = screen.getAllByRole('heading').filter((h) => h.tagName === 'H1' || h.tagName === 'H2');
     expect(headings.map((h) => h.textContent)).toEqual([
-        'Tonight',
+        'This week',
         'Your shows on air this week',
         'What are you in the mood for?',
         'Other shows on your services',

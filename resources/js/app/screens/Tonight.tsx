@@ -46,7 +46,7 @@ function saved(): Saved | null {
 
 const SURPRISE_ID = 'lw-app-tonight-surprise';
 
-/** Shows open with Tonight's name and path, for their back link. */
+/** Shows open with This week's name and path, for their back link. */
 const OPEN_SHOW = showFromTonight({ name: 'tonight' });
 
 const sameDay = (a: Date, b: Date) =>
@@ -230,7 +230,7 @@ export function Tonight({ settings }: { settings: Settings }) {
             }}
         >
             <header className="lw-app-tonight__top">
-                <h1 className="lw-app-home__title">Tonight</h1>
+                <h1 className="lw-app-home__title">This week</h1>
                 {availability ? <p className="lw-app-home__sub">{headerLine(availability, settings)}</p> : null}
             </header>
 
