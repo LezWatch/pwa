@@ -2003,9 +2003,41 @@ h2 {
     width: 0.75rem;
     height: 0.75rem;
 }
+/* A liked show with no rating: the card's link, then a strip under it with a light Rate it link, drawn
+   as one card. The strip is the link's neighbour, never inside it, and lines up with the episode column. */
+.lw-app-tonight__item--rate .lw-app-tonight__row {
+    padding-bottom: 0.25rem;
+    border-bottom: none;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+}
+.lw-app-tonight__rate-row {
+    /* The row's padding, the time column and the gap, so Rate it sits under "✓ Liked". */
+    padding: 0 0.75rem 0.375rem 5.5rem;
+    border: 1px solid var(--surface-border);
+    border-top: none;
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+    background: var(--surface-subtle);
+}
+.lw-app-tonight__rate {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+    color: var(--pink-deep);
+    font: var(--text-small);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+.lw-app-tonight__rate:focus-visible {
+    outline: 3px solid var(--lw-focus);
+    outline-offset: 2px;
+}
 /* A watch-listed show's card, in Your shows: a light accent fill, and the section's heading says why.
    Pink light at half strength, so the muted time and episode line stay 4.5:1 on it. */
-.lw-app-tonight__row--mine {
+.lw-app-tonight__row--mine,
+.lw-app-tonight__row--mine + .lw-app-tonight__rate-row {
     border-color: var(--pink);
     /* Without color-mix, a plain card with the pink edge. */
     background: var(--surface-subtle);

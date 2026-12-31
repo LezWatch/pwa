@@ -181,3 +181,44 @@ it("reads the card's rating as yours, before the LWTV score", () => {
     // "You" itself is never read.
     expect(screen.queryByRole('link', { name: /\bYou\b/ })).toBeNull();
 });
+
+const rateLinks = () => screen.queryAllByRole('link', { name: /^Rate it/ });
+
+it('offers Rate it only on a liked show with no rating, named for the show, beside the card and not inside it', () => {
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
+    const links = rateLinks();
+    expect(links.map((a) => a.textContent)).toEqual(['Rate it: Liked Show']);
+    const [rate] = links;
+    expect(screen.getByRole('link', { name: 'Rate it: Liked Show' })).toBe(rate);
+    expect(rate.getAttribute('href')).toBe(`/show/${liked.id}`);
+    // Never a link inside a link: the card's link and Rate it are neighbours in the row.
+    expect(rate.parentElement?.closest('a')).toBeNull();
+    expect(card('Liked Show').contains(rate)).toBe(false);
+    expect(rate.closest('li')).toBe(card('Liked Show').closest('li'));
+    expect(rate.closest('li')?.classList).toContain('lw-app-tonight__item--rate');
+    // Rated (liked or not), Not for me and unmarked shows have none.
+    for (const title of ['Rated Show', 'Hidden Show', 'Plain Show', 'Rated Hidden Show']) {
+        expect(card(title).closest('li')?.querySelector('.lw-app-tonight__rate')).toBeNull();
+    }
+});
+
+it('offers no Rate it while the device is still being read', () => {
+    render(<OnAir {...section} days={days} onShow={vi.fn()} />);
+    expect(rateLinks()).toEqual([]);
+});
+
+it("opens the show to rate it with the row's own Rate it opener, in either section", () => {
+    for (const prefix of ['air', 'mine'] as const) {
+        const onShow = vi.fn((e: { preventDefault(): void }) => e.preventDefault());
+        render(<OnAir {...section} prefix={prefix} days={days} marks={marks} onShow={onShow} />);
+        const [rate] = rateLinks();
+        expect(rate.getAttribute('data-opener')).toBe(`${prefix}:2027-01-01:1:rate`);
+        rate.click();
+        expect(onShow).toHaveBeenCalledTimes(1);
+        expect(onShow).toHaveBeenCalledWith(expect.anything(), liked.id, `${prefix}:2027-01-01:1:rate`, true);
+        // The card itself still opens the show the usual way.
+        card('Liked Show').click();
+        expect(onShow).toHaveBeenLastCalledWith(expect.anything(), liked.id, `${prefix}:2027-01-01:1`);
+        cleanup();
+    }
+});

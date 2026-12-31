@@ -96,8 +96,11 @@ export function OnAir({
     days: AiringDay[];
     /** This device's marks. None show while they're still being read. */
     marks?: Marks | null;
-    /** `opener` is the row's own key, `<prefix>:<day>:<index>`, for Back to focus that row again. */
-    onShow(e: MouseEvent<HTMLAnchorElement>, id: number, opener: string): void;
+    /**
+     * `opener` is the row's own key, `<prefix>:<day>:<index>`, for Back to focus that row again; its Rate it
+     * link's is `<prefix>:<day>:<index>:rate`, with `rate` true, to open the show at its rating control.
+     */
+    onShow(e: MouseEvent<HTMLAnchorElement>, id: number, opener: string, rate?: boolean): void;
     /** The heading's id, for the section's name. */
     id: string;
     heading: string;
@@ -129,7 +132,10 @@ export function OnAir({
                                     const opener = `${prefix}:${day.key}:${i}`;
                                     const modifiers = `${mine ? ' lw-app-tonight__row--mine' : ''}${mark?.line === 'hidden' ? ' lw-app-tonight__row--hidden' : ''}`;
                                     return (
-                                        <li key={`${row.show.id}-${i}`}>
+                                        <li
+                                            key={`${row.show.id}-${i}`}
+                                            className={mark?.line === 'liked' ? 'lw-app-tonight__item--rate' : undefined}
+                                        >
                                             <a
                                                 className={`lw-app-tonight__row${modifiers}`}
                                                 href={routePath({ name: 'show', id: row.show.id })}
@@ -152,6 +158,21 @@ export function OnAir({
                                                 </div>
                                                 <Side mark={mark} score={row.score} />
                                             </a>
+                                            {/* A light nudge for a liked show with no rating: the card's link's
+                                                neighbour, not inside it, as TitleSearch's rowAction. */}
+                                            {mark?.line === 'liked' ? (
+                                                <div className="lw-app-tonight__rate-row">
+                                                    <a
+                                                        className="lw-app-tonight__rate"
+                                                        href={routePath({ name: 'show', id: row.show.id })}
+                                                        data-opener={`${opener}:rate`}
+                                                        onClick={(e) => onShow(e, row.show.id, `${opener}:rate`, true)}
+                                                    >
+                                                        Rate it
+                                                        <span className="lw-app-visually-hidden">{`: ${row.show.title}`}</span>
+                                                    </a>
+                                                </div>
+                                            ) : null}
                                         </li>
                                     );
                                 })}

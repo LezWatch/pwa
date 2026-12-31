@@ -16,10 +16,10 @@ type Surprise = { id: number; shown: number[] };
 /**
  * What was tapped to leave, as its `data-opener` key: 'see' (the Surprise card), 'new' or
  * 'rewatch' (a choice), a Your shows row's `mine:<day>:<index>` or an Other shows row's
- * `air:<day>:<index>`. Not a show's id, since one show can be in the card and on several rows at once.
+ * `air:<day>:<index>`, with `:rate` for that row's Rate it link. Not a show's id, since one show can be in the card and on several rows at once.
  */
 type Opener = string;
-const OPENER = /^(see|new|rewatch|(?:air|mine):\d{4}-\d{2}-\d{2}:\d{1,3})$/;
+const OPENER = /^(see|new|rewatch|(?:air|mine):\d{4}-\d{2}-\d{2}:\d{1,3}(?::rate)?)$/;
 
 /**
  * What this screen keeps in its own history entry, so Back brings it back as it was left: the
@@ -48,6 +48,8 @@ const SURPRISE_ID = 'lw-app-tonight-surprise';
 
 /** Shows open with This week's name and path, for their back link. */
 const OPEN_SHOW = showFromTonight({ name: 'tonight' });
+/** The same, from a Rate it link: the show page focuses its rating control. */
+const RATE_SHOW = { ...OPEN_SHOW, rate: true };
 
 const sameDay = (a: Date, b: Date) =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -166,11 +168,11 @@ export function Tonight({ settings }: { settings: Settings }) {
             navigate(route, { state });
         };
 
-    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number, opener: Opener) => {
+    const openShow = (e: MouseEvent<HTMLAnchorElement>, id: number, opener: Opener, rate = false) => {
         if (!plain(e)) return;
         e.preventDefault();
         keep(opener);
-        navigate({ name: 'show', id }, { state: OPEN_SHOW });
+        navigate({ name: 'show', id }, { state: rate ? RATE_SHOW : OPEN_SHOW });
     };
 
     // Tonight use is counted on the first Surprise me tap that opens the card, once a mount.

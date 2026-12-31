@@ -619,3 +619,38 @@ it('back restores focus to a Your shows row', async () => {
     await vi.waitFor(() => expect(within(mine()).getAllByRole('link')).toHaveLength(2));
     await vi.waitFor(() => expect(document.activeElement).toBe(within(mine()).getAllByRole('link')[1]));
 });
+
+const rateIt = (region: HTMLElement) => within(region).getByRole('link', { name: /^Rate it/ });
+
+it('Rate it on a liked unrated show opens it to rate, from This week', async () => {
+    await setLiked(90002, true);
+    catalogue().airing = [allDayToday(90003), allDayToday(90002)];
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(others()).getAllByRole('link', { name: /^Rate it/ })).toHaveLength(1));
+    const rate = rateIt(others());
+    expect(rate.getAttribute('data-opener')).toMatch(/^air:\d{4}-\d{2}-\d{2}:\d+:rate$/);
+    await userEvent.click(rate);
+    expect(location.pathname).toBe('/show/90002');
+    expect(history.state).toEqual({ from: 'tonight', title: 'This week', path: '/', rate: true });
+});
+
+it('Back from Rate it focuses the same Rate it link, in Other shows and in Your shows', async () => {
+    await setLiked(90002, true);
+    await setLiked(90003, true);
+    await setOnWatchList(90003, true);
+    catalogue().airing = [allDayToday(90003), allDayToday(90002)];
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    for (const region of [others, mine]) {
+        open();
+        await loaded();
+        await vi.waitFor(() => expect(within(region()).getAllByRole('link', { name: /^Rate it/ })).toHaveLength(1));
+        const opener = rateIt(region()).getAttribute('data-opener');
+        await leaveAndComeBack(rateIt(region()));
+        await vi.waitFor(() => expect(within(region()).getAllByRole('link', { name: /^Rate it/ })).toHaveLength(1));
+        expect(rateIt(region()).getAttribute('data-opener')).toBe(opener);
+        await vi.waitFor(() => expect(document.activeElement).toBe(rateIt(region())));
+        cleanup();
+        history.replaceState(null, '', '/');
+    }
+});
