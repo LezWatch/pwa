@@ -29,6 +29,8 @@ export interface BackupPlaintext {
     /** Absent in backups made before the marks existed. */
     liked?: Array<{ showId: number; likedAt: number }>;
     hidden?: Array<{ showId: number; hiddenAt: number }>;
+    /** Absent in backups made before the watch list (#251); those import as an empty list. */
+    watchlist?: Array<{ showId: number; addedAt: number }>;
     identity: {
         alg: 'Ed25519';
         privateJwk: JsonWebKey;

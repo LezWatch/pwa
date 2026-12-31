@@ -1,4 +1,4 @@
-import { readDb, writeTx, type LikedRecord, type RatingRecord } from './db';
+import { readDb, writeTx, WATCHLIST_KEY, type LikedRecord, type RatingRecord, type WatchListRecord } from './db';
 
 export type RatingValue = 1 | 2 | 3 | 4 | 5;
 export type Rating = { showId: number; value: RatingValue; ratedAt: number };
@@ -10,7 +10,7 @@ export class ShowError extends Error {
     }
 }
 
-function checkId(showId: number): void {
+export function checkId(showId: number): void {
     if (!Number.isSafeInteger(showId) || showId <= 0) {
         throw new ShowError('Invalid show id.');
     }
@@ -121,10 +121,13 @@ export async function setLiked(showId: number, liked: boolean): Promise<void> {
     });
 }
 
-/** Sets or clears Not for me. Setting it clears Liked; watched and the rating stay. */
+/**
+ * Sets or clears Not for me. Setting it clears Liked and takes the show off the watch list;
+ * watched and the rating stay.
+ */
 export async function setHidden(showId: number, hidden: boolean): Promise<void> {
     checkId(showId);
-    await writeTx(['liked', 'hidden'], async (tx) => {
+    await writeTx(['liked', 'hidden', 'settings'], async (tx) => {
         if (!hidden) {
             await tx.objectStore('hidden').delete(showId);
             return;
@@ -133,5 +136,9 @@ export async function setHidden(showId: number, hidden: boolean): Promise<void> 
             await tx.objectStore('hidden').put({ showId, hiddenAt: Date.now() });
         }
         await tx.objectStore('liked').delete(showId);
+        const list = (await tx.objectStore('settings').get(WATCHLIST_KEY)) as WatchListRecord | undefined;
+        if (list?.shows.some((e) => e.showId === showId)) {
+            await tx.objectStore('settings').put({ shows: list.shows.filter((e) => e.showId !== showId) }, WATCHLIST_KEY);
+        }
     });
 }

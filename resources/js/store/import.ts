@@ -6,6 +6,8 @@ import {
     type HiddenRecord,
     type IdentityRecord,
     type LikedRecord,
+    type WatchListEntry,
+    WATCHLIST_KEY,
 } from './db';
 import { getIdentity } from './identity';
 import { fromBase64Url, toBase64Url } from './base64url';
@@ -21,6 +23,7 @@ interface Validated {
     ratings: Rating[];
     liked: LikedRecord[];
     hidden: HiddenRecord[];
+    watchlist: WatchListEntry[];
     identity: Omit<IdentityRecord, 'id'> | null;
 }
 
@@ -130,7 +133,20 @@ async function validate(plain: unknown): Promise<Validated> {
         if (!ratedIds.has(id)) liked.push({ showId: id, likedAt });
     }
 
-    return { settings, watched, ratings, liked, hidden, identity: await validateIdentity(plain.identity) };
+    // Backups made before the watch list have no key, and import as an empty list.
+    const watchlist: WatchListEntry[] = [];
+    const watchListIds = new Set<number>();
+    for (const item of plain.watchlist === undefined ? [] : list(plain.watchlist)) {
+        if (!isObject(item)) invalid();
+        const id = showId(item.showId);
+        if (watchListIds.has(id)) invalid();
+        watchListIds.add(id);
+        const addedAt = finite(item.addedAt);
+        // Not for me wins, so an entry beside one is dropped, not refused.
+        if (!hiddenIds.has(id)) watchlist.push({ showId: id, addedAt });
+    }
+
+    return { settings, watched, ratings, liked, hidden, watchlist, identity: await validateIdentity(plain.identity) };
 }
 
 /** True when importing `incoming` would drop or change the key the device already has. */
@@ -169,8 +185,10 @@ export async function importBackup(
             throw new BackupError('key-change-needs-confirmation');
         }
         await Promise.all([
-            // The Settings only: the usage counts' record (#171) is this phone's, not the backup's.
+            // The Settings and the watch list only: the usage counts' record (#171) is this
+            // phone's, not the backup's. The watch list is replaced even when the file has none.
             tx.objectStore('settings').delete('current'),
+            tx.objectStore('settings').delete(WATCHLIST_KEY),
             tx.objectStore('watched').clear(),
             tx.objectStore('ratings').clear(),
             tx.objectStore('liked').clear(),
@@ -178,6 +196,9 @@ export async function importBackup(
             tx.objectStore('identity').clear(),
         ]);
         await tx.objectStore('settings').put(data.settings, 'current');
+        if (data.watchlist.length > 0) {
+            await tx.objectStore('settings').put({ shows: data.watchlist }, WATCHLIST_KEY);
+        }
         for (const w of data.watched) await tx.objectStore('watched').put(w);
         for (const r of data.ratings) await tx.objectStore('ratings').put(r);
         for (const l of data.liked) await tx.objectStore('liked').put(l);
