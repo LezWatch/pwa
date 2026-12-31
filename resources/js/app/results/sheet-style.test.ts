@@ -56,3 +56,12 @@ it('drops the old trope chip styles', () => {
 it('keeps a sub-page at the sheet’s full height', () => {
     expect(rule('.lw-app-filters--sub')).toMatch(/height:\s*90dvh/);
 });
+
+// Setup renders the restore sheet inside its screen, before the sticky Continue bar. Both are
+// positioned, so without a z-index the bar drew over the sheet and took the Restore tap. Fixed in 1.3.0.
+it('stacks every sheet above the setup footer and the bottom nav', () => {
+    const z = Number(/z-index:\s*(\d+)/.exec(rule('.lw-app-sheet'))?.[1] ?? 0);
+    // Above anything else in app.css that sets one.
+    const others = [...css.matchAll(/z-index:\s*(\d+)/g)].map((m) => Number(m[1])).filter((n) => n !== z);
+    expect(z).toBeGreaterThan(Math.max(0, ...others));
+});
