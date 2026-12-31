@@ -5,11 +5,13 @@ import {
     getRating,
     isHidden,
     isLiked,
+    isOnWatchList,
     isWatched,
     noteFeature,
     RatingsApiError,
     setHidden,
     setLiked,
+    setOnWatchList,
     setWatched,
     withdrawRating,
     type RatingValue,
@@ -22,7 +24,7 @@ import { faceOf } from '../rating/faces';
 import { RateSheet } from '../rating/RateSheet';
 import { BottomNav } from '../results/BottomNav';
 import { showServices } from '../results/filter';
-import { BackIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, ThumbsUpIcon, WatchedIcon } from '../results/icons';
+import { BackIcon, BookmarkIcon, CheckIcon, LoveIcon, SkullIcon, StarFillIcon, ThumbsUpIcon, WatchedIcon } from '../results/icons';
 import { cardText, WE_LOVE_LABEL, type CardText } from '../results/labels';
 import { markLabel, useMarks } from '../results/marks';
 import { ViewerScore } from '../results/ViewerScore';
@@ -85,11 +87,13 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
     const [watched, setWatchedState] = useState<boolean | null>(null);
     const [liked, setLikedState] = useState<boolean | null>(null);
     const [hidden, setHiddenState] = useState<boolean | null>(null);
+    const [watchListed, setWatchListed] = useState<boolean | null>(null);
     const [rating, setRatingState] = useState<RatingValue | null>(null);
     // True once this show's own marks have answered, or failed: its buttons are drawn by then.
     const [ownRead, setOwnRead] = useState(false);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [watchError, setWatchError] = useState<string | null>(null);
+    const [listError, setListError] = useState<string | null>(null);
     const saving = useRef(false);
     const page = useRef<HTMLElement>(null);
     const rateButton = useRef<HTMLButtonElement>(null);
@@ -134,13 +138,14 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                 else report(e);
             },
         );
-        Promise.all([isWatched(id), getRating(id), isLiked(id), isHidden(id)]).then(
-            ([w, r, l, h]) => {
+        Promise.all([isWatched(id), getRating(id), isLiked(id), isHidden(id), isOnWatchList(id)]).then(
+            ([w, r, l, h, wl]) => {
                 if (!live) return;
                 setWatchedState(w);
                 setRatingState(r);
                 setLikedState(l);
                 setHiddenState(h);
+                setWatchListed(wl);
                 setOwnRead(true);
             },
             (e) => {
@@ -156,15 +161,18 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
 
     // One save at a time, so a double click can't change anything twice. `then` shows what the
     // store's rules did, without reading it back.
-    const save = (write: () => Promise<void>, then: () => void) => {
+    // `failed` takes an error the caller shows itself; anything else is reported.
+    const save = (write: () => Promise<void>, then: () => void, failed?: (e: unknown) => void) => {
         if (saving.current) return;
         saving.current = true;
         setWatchError(null);
+        setListError(null);
         write()
             .then(then)
             .catch((e) => {
+                if (failed) failed(e);
                 // Still watched and still rated: nothing changed on the server or the device.
-                if (e instanceof RatingsApiError) {
+                else if (e instanceof RatingsApiError) {
                     setWatchError(
                         "We couldn't take back your rating, so this show is still marked as watched. Check your connection and try again.",
                     );
@@ -213,8 +221,25 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
             () => setHidden(id, next),
             () => {
                 setHiddenState(next);
-                if (next) setLikedState(false);
+                if (!next) return;
+                setLikedState(false);
+                setWatchListed(false);
             },
+        );
+    };
+
+    // The watch list stays on this device too. Adding clears Not for me; it never touches Watched,
+    // Liked or the rating. It's the one write here with nothing to report: the device just said no.
+    const toggleWatchList = () => {
+        if (watchListed === null) return;
+        const next = !watchListed;
+        save(
+            () => setOnWatchList(id, next),
+            () => {
+                setWatchListed(next);
+                if (next) setHiddenState(false);
+            },
+            () => setListError("We couldn't change your watch list on this device. Try again."),
         );
     };
 
@@ -363,6 +388,29 @@ export function ShowDetail({ id, settings }: { id: number; settings: Settings })
                         <ViewerScore score={null} />
 
                         <div className="lw-app-show__actions">
+                            {/* Only once the device has answered, like Liked it. It sits apart from Liked
+                                and Not for me: you can follow a show before you've watched it. */}
+                            {watchListed !== null ? (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="lw-app-watchlist"
+                                        aria-pressed={watchListed}
+                                        onClick={toggleWatchList}
+                                    >
+                                        {watchListed ? <CheckIcon /> : <BookmarkIcon />}
+                                        {watchListed ? 'On your watch list' : 'Add to watch list'}
+                                    </button>
+                                    <p className="lw-app-show__hint lw-app-show__hint--list">
+                                        Your watch list shows come first on This week.
+                                    </p>
+                                    {listError ? (
+                                        <Alert tone="danger" label="Not changed">
+                                            {listError}
+                                        </Alert>
+                                    ) : null}
+                                </>
+                            ) : null}
                             <button
                                 type="button"
                                 className="lw-app-watch"

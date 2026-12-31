@@ -187,8 +187,15 @@ export const WatchedIcon = ({ className, label }: { className?: string; label: s
 );
 
 export const CheckIcon = () => (
-    <svg {...props}>
+    <svg {...props} data-icon="check">
         <path d="M5 12l5 5 9-10" />
+    </svg>
+);
+
+/** Add to watch list, before the show is on it. */
+export const BookmarkIcon = () => (
+    <svg {...props} data-icon="bookmark">
+        <path d="M6 4h12v16l-6-4-6 4z" />
     </svg>
 );
 
