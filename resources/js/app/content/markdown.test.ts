@@ -36,6 +36,7 @@ it('the Help copy has its FAQ sections in order, the availability credit, feedba
         'Where does the streaming information come from?',
         'What are ratings for?',
         'What are the circle scores?',
+        "What's the difference between liking a show and rating it?",
         "What's your data retention policy?",
         'Do you track usage counts?',
         'Who made this?',
