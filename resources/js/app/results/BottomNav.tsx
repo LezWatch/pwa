@@ -52,7 +52,7 @@ export function BottomNav({
         <nav aria-label="Main" className="lw-app-nav">
             <a href="/" aria-current={here('tonight')} className="lw-app-nav__item" onClick={onTonight}>
                 <MoonIcon />
-                Tonight
+                This week
             </a>
             <a
                 href="/shows"

@@ -21,11 +21,13 @@ It finds shows from the LezWatch.TV catalogue that you can watch where you live.
 
 Since this is a PWA (Progressive Web App) and not an app in the App Store, you have to add it manually. On iPhone or iPad, use Safari’s Share menu and tap "Add to Home Screen". On Android, use Chrome’s three-dot menu and tap "Add to Home screen." The PWA installs as a standalone app, with no app store and no download size.
 
-## What is "Tonight" for?
+## What is "This week" for?
 
-Tonight is for when you don't know what to watch. "Something new" finds shows you haven't watched, based on the shows you liked and your filters. "A comfort rewatch" lists shows you've watched and liked that have ended or have 10 seasons or more. "Surprise me" picks one show from your services at random.
+This week is for keeping up with your shows, and for when you don't know what to watch. Add a show to your watch list from its page and its new episodes come first, in your own time, whatever service it's on.
 
-On air this week lists every new episode of a show LezWatch.TV tracks, in your own time. It says "Also on" when the show streams on one of your services.
+Then there are three choices. "Something new" finds shows you haven't watched, based on the shows you liked and your filters. "A comfort rewatch" lists shows you've watched and liked that have ended or have 10 seasons or more. "Surprise me" picks one show from your services at random.
+
+Other shows on your services lists the rest of this week's new episodes LezWatch.TV tracks, for shows that stream on one of your services or air on TV. It says "Also on" when the show streams on one of your services. Shows you marked Not for me are left out.
 
 ## Where does the streaming information come from?
 
