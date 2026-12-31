@@ -775,19 +775,33 @@ If the key leaks, delete its `authorized_keys` line first, then rotate it (secti
 ## 9. Move from pwa.lezwatchtv.com
 
 The app was at `https://pwa.lezwatchtv.com` until 1.3.0. Its address is now
-`https://lezwatchtv.app`, and the old one answers every request with a `301` to the
-same path on the new one. These steps move a server that runs the old setup. Do them
-in this order: the deploy checks `https://lezwatchtv.app/up`, so the new address
-must work before the release that changes the check is merged.
+`https://lezwatchtv.app`. For a while both addresses serve the app, and the app on the
+old one shows people how to move. Then the old address answers every request with a
+`301` to the same path on the new one. These steps move a server that runs the old
+setup. Do them in this order: the deploy checks `https://lezwatchtv.app/up`, so the new
+address must work before the release that changes the check is merged.
 
-**What people notice.** A browser keeps each address's data apart, so the move
-can't take anything with it. Someone who set the app up on the old address starts
-again on the new one: the setup choices, likes, ratings key and offline copy stay
-behind. An installed app keeps opening the old address. When it's online, the old
-service worker loads the page from the network, gets the redirect, and the new
-address opens in a browser view inside the installed app. Installing again from
-`https://lezwatchtv.app` fixes that. Offline, the old install still opens its cached
-copy, and its data stops updating.
+**Why there's a notice first.** A browser keeps each address's data apart, so the move
+can't take anything with it: the setup choices, likes, ratings key and offline copy
+stay on the old address. A backup can carry them across, but only while the old
+address still serves the app. So from 1.3.0, the app on `pwa.lezwatchtv.com`
+(`resources/js/app/move.ts`):
+
+* sends anyone who hasn't finished setup straight to the same page on the new
+  address, since they have nothing to move;
+* shows everyone else a "We've moved" notice above every screen. Its **How to move**
+  sheet saves a backup, then says to open the new address, add it to the Home Screen
+  again, and restore the backup in setup.
+
+The notice can't be dismissed. Once the redirect is in, the app never loads on the old
+address again, so nobody sees the notice after that. Leave the notice up long enough
+for people to open the app: at least four weeks after 1.3.0 ships (step 6).
+
+**After the redirect.** An installed app keeps opening the old address. When it's
+online, the old service worker loads the page from the network, gets the redirect,
+and the new address opens in a browser view inside the installed app. Installing
+again from `https://lezwatchtv.app` fixes that. Offline, the old install still opens
+its cached copy, and its data stops updating.
 
 The old service worker stays on those phones. A browser won't follow a redirect
 when it checks `/sw.js` for an update, so it can't be replaced or removed. It only
@@ -807,8 +821,8 @@ answers on the old address, and only when offline, so leave it.
    server_name pwa.lezwatchtv.com lezwatchtv.app;
    ```
 
-   Then add the new name to the certificate. Certbot keeps the certificate's name,
-   so the files stay where they are:
+   Reload, then add the new name to the certificate. Certbot keeps the certificate's
+   name, so the files stay where they are:
 
    ```bash
    sudo nginx -t && sudo systemctl reload nginx
@@ -846,24 +860,32 @@ answers on the old address, and only when offline, so leave it.
    From now on the admin works only on the new address: its Google callback and its
    cookie are built from `APP_URL`.
 
-5. **Merge the 1.3.0 release.** Its deploy checks `https://lezwatchtv.app/up`.
+5. **Merge the 1.3.0 release.** Its deploy checks `https://lezwatchtv.app/up`, and it
+   turns on the notice on the old address. Check it: open `https://pwa.lezwatchtv.com`
+   on a device where setup is done, and the "We've moved" notice shows. On a device
+   where it isn't, the page goes to `https://lezwatchtv.app` instead.
 
-6. **Redirect the old address.** Take `pwa.lezwatchtv.com` out of the HTTPS block's
-   `server_name`, so that block is for `lezwatchtv.app` only. Then add this block to
-   the same file, below the others. It uses the same certificate, which covers both
-   names. Keep the ratings `access_log` line: an old install's votes and usage pings
-   still reach the old address, and the redirect must not log them either.
+   Leave both addresses serving the app for at least four weeks, so people see the
+   notice. The admin's usage page can't tell the two addresses apart, so there's no
+   count of who's left; pick the date and say it in the release notes.
+
+6. **Redirect the old address,** once the notice has been up for four weeks. The site file ends up with the map and three
+   server blocks: port 80 for both names, HTTPS for the app on `lezwatchtv.app`
+   only, and HTTPS for `pwa.lezwatchtv.com` that only redirects. Every block keeps
+   the ratings `access_log` line: an old install's votes and usage pings still reach
+   the old address, and the redirect must not log them either.
+
+   Replace the port 80 block with this one. It sends both names straight to the new
+   address over HTTPS, in one hop. Delete certbot's two `if ($host = ...)` blocks:
+   they run before the final `return`, so leaving them in sends `http://pwa...` to
+   `https://pwa...` first. Renewals don't need them; `certbot --nginx` adds its own
+   config for the challenge.
 
    ```nginx
    server {
-       listen 443 ssl;
-       listen [::]:443 ssl;
-       server_name pwa.lezwatchtv.com;
-
-       ssl_certificate /etc/letsencrypt/live/pwa.lezwatchtv.com/fullchain.pem;
-       ssl_certificate_key /etc/letsencrypt/live/pwa.lezwatchtv.com/privkey.pem;
-       include /etc/letsencrypt/options-ssl-nginx.conf;
-       ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+       listen 80;
+       listen [::]:80;
+       server_name pwa.lezwatchtv.com lezwatchtv.app;
 
        access_log /var/log/nginx/access.log combined if=$pwa_ratings_access_log;
 
@@ -871,22 +893,51 @@ answers on the old address, and only when offline, so leave it.
    }
    ```
 
-   Copy the four `ssl_` and `include` lines from the HTTPS block certbot made, in
-   case they differ. Leave the port 80 block with both names: it sends both to
-   HTTPS, and the old address then gets the redirect. Check that its
-   `if ($host = ...)` lines name both.
+   In the HTTPS block with the `location /` and `proxy_pass`, change `server_name` to:
+
+   ```nginx
+   server_name lezwatchtv.app;
+   ```
+
+   Then add this block at the end of the file. It uses the same certificate, which
+   covers both names. Copy the certificate lines from the app's HTTPS block, along
+   with any `include` or `ssl_dhparam` lines certbot put there:
+
+   ```nginx
+   server {
+       listen 443 ssl;
+       listen [::]:443 ssl;
+       http2 on;
+       server_name pwa.lezwatchtv.com;
+       ssl_certificate /etc/letsencrypt/live/pwa.lezwatchtv.com/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/pwa.lezwatchtv.com/privkey.pem;
+
+       access_log /var/log/nginx/access.log combined if=$pwa_ratings_access_log;
+
+       return 301 https://lezwatchtv.app$request_uri;
+   }
+   ```
 
    ```bash
    sudo nginx -t && sudo systemctl reload nginx
    ```
 
-   Check:
+   Check both schemes on the old address, and the app on the new one:
 
    ```bash
    curl -sI https://pwa.lezwatchtv.com/show/1 | grep -i -E '^(HTTP|location)'
    ```
 
-   It prints a `301` and `location: https://lezwatchtv.app/show/1`.
+   ```bash
+   curl -sI http://pwa.lezwatchtv.com/show/1 | grep -i -E '^(HTTP|location)'
+   ```
+
+   ```bash
+   curl -s -o /dev/null -w '%{http_code}\n' https://lezwatchtv.app/up
+   ```
+
+   The first two each print a `301` and `location: https://lezwatchtv.app/show/1`,
+   and the last prints `200`.
 
 7. **Remove the old callback.** Once the admin has worked on the new address for a
    day, delete `https://pwa.lezwatchtv.com/<ADMIN_PATH>/callback` from the Google

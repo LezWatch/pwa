@@ -3,7 +3,7 @@
 // 1. Every absolute URL in public/build/**/*.{js,css} must be on the allowlist. The
 //    allowed ones are text, not requests: React's error-decoder links, XML namespaces, the
 //    Floating UI link in Bootstrap's error messages, and the TMDB and JustWatch credit links, and the
-//    Help screen's feedback and privacy links.
+//    Help screen's feedback and privacy links, and the app's own address, for the move notice.
 // 2. Inside resources/js/app/**, only data.ts may call fetch(), XMLHttpRequest or
 //    sendBeacon, so the app's only requests are the two it makes there.
 //
@@ -37,6 +37,10 @@ const ALLOWED_EXACT = [
     'https://lezwatchtv.com/web-apps/#feedback',
     'https://lezwatchtv.com/web-apps/privacy/',
     'https://github.com/LezWatch/pwa',
+    // The app's own address since 1.3.0. On the old address, the move notice links to it
+    // and the app sends people with nothing to move there (resources/js/app/move.ts).
+    // A page to go to, not a request.
+    'https://lezwatchtv.app',
 ];
 
 function walk(dir, keep) {
