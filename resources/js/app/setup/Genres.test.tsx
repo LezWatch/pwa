@@ -47,19 +47,41 @@ it('is step 2 of 6, "Choose your genres", with the genre intro', async () => {
     expect(screen.getByRole('heading', { name: 'Choose your genres' })).toBeTruthy();
     const intro = document.querySelector('.lw-app-setup__intro');
     expect(intro?.textContent).toBe(
-        'Include means a show must have at least one of your included genres. Exclude hides any show that has it. Leave the rest as Any.',
+        'Optional. Pick nothing to see every genre. Include means a show must have at least one of your included genres. Exclude hides any show that has it. Change these any time in Filters.',
     );
     expect(intro?.querySelectorAll('strong')).toHaveLength(2);
     expect(screen.getByLabelText('Search genres')).toBeTruthy();
 });
 
-it('counts included and excluded in the footer', async () => {
+it('with nothing picked, says every genre shows and offers to continue with every genre', async () => {
     render(<Genres />);
     await ready();
-    expect(screen.getByText('0 included · 0 excluded')).toBeTruthy();
+    expect(screen.getByText('Showing every genre')).toBeTruthy();
+    expect(screen.queryByText('0 included · 0 excluded')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue with every genre' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
+});
+
+it('counts included and excluded once anything is picked, and goes back when cleared', async () => {
+    render(<Genres />);
+    await ready();
     await userEvent.click(radio('Include', 'Drama'));
     await userEvent.click(radio('Exclude', 'Comedy'));
     expect(screen.getByText('1 included · 1 excluded')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    await userEvent.click(radio('Any', 'Drama'));
+    await userEvent.click(radio('Any', 'Comedy'));
+    expect(screen.getByText('Showing every genre')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue with every genre' })).toBeTruthy();
+});
+
+it('continuing with every genre saves none and goes to step 3', async () => {
+    await saveSettings({ region: 'US' });
+    render(<Genres />);
+    await ready();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue with every genre' }));
+    await vi.waitFor(() => expect(location.pathname).toBe('/setup/3'));
+    expect((await getSettings()).genres).toEqual({});
 });
 
 it('saves to genres, leaves tropes alone, and goes to step 3', async () => {

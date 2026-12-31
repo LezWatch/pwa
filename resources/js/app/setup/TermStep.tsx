@@ -57,6 +57,9 @@ export function TermStep({ kind, step, title, next }: TermStepProps) {
     const values = Object.values(choices);
     const included = values.filter((v) => v === 'include').length;
     const excluded = values.filter((v) => v === 'exclude').length;
+    // Nothing picked is a fine answer: every show stays in, so the screen says so.
+    const none = included + excluded === 0;
+    const one = kind === 'genres' ? 'genre' : 'trope';
 
     const save = () => {
         saveSettings({ [kind]: cleanTerms(choices, catalogue.terms[kind]) })
@@ -69,12 +72,14 @@ export function TermStep({ kind, step, title, next }: TermStepProps) {
             {...layout}
             intro={
                 <>
-                    <strong>Include</strong> means a show must have at least one of your included {kind}.{' '}
-                    <strong>Exclude</strong> hides any show that has it. Leave the rest as Any.
+                    Optional. Pick nothing to see every {one}. <strong>Include</strong> means a show must have at
+                    least one of your included {kind}. <strong>Exclude</strong> hides any show that has it. Change
+                    these any time in Filters.
                 </>
             }
-            footer={`${included} included · ${excluded} excluded`}
+            footer={none ? `Showing every ${one}` : `${included} included · ${excluded} excluded`}
             onContinue={save}
+            continueLabel={none ? `Continue with every ${one}` : 'Continue'}
         >
             <TermList
                 dictionary={catalogue.terms[kind]}

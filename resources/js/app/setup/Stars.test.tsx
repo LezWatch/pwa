@@ -119,3 +119,11 @@ it('is step 6 of 6', async () => {
     await starred();
     expect(screen.getByText('Step 6 of 6')).toBeTruthy();
 });
+
+it('says leaving it off shows everything, and where to change it later', async () => {
+    render(<Stars />);
+    await starred();
+    expect(document.querySelector('.lw-app-setup__intro')?.textContent).toBe(
+        'Stars mark standout shows. Leave this off to see everything, starred or not. Change this any time in Filters.',
+    );
+});
