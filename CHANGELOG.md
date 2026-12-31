@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Add the watch list's storage, for the shows you're keeping up with (#251). It's its own mark: adding a show never changes Watched, Liked or a rating. Adding a show clears Not for me, and marking a show Not for me takes it off the list. The list stays on the phone: it's never sent to the server or counted in the usage counts.
 - Carry the watch list in backups, in a new optional field, so the backup format stays at version 1 (#251). Importing a backup replaces the phone's watch list, and a backup made before the watch list leaves it empty.
+- Add to watch list from a show's page (#252). The button sits above Mark as watched, since you can follow a show before you've watched it. Once pressed it reads "On your watch list" with a check, in green, and the line under it says your watch list shows come first on This week. Adding a show clears Not for me, and Not for me takes it back off.
 
 ### Changed
 
