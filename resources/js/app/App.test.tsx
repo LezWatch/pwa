@@ -89,10 +89,10 @@ it('renders step 1 for a fresh store and fixes the URL', async () => {
     expect(location.pathname).toBe('/setup/1');
 });
 
-it('renders Tonight at / once setup is complete', async () => {
+it('renders This week at / once setup is complete', async () => {
     await saveSettings({ setupComplete: true, region: 'US' });
     render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Tonight' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Browse all shows' }).getAttribute('href')).toBe('/shows');
 });
 
@@ -236,7 +236,7 @@ it('does not redirect on stale settings after finishing setup (step 6 to Tonight
     const replace = vi.spyOn(history, 'replaceState');
     failure.renders.length = 0;
     await userEvent.click(screen.getByRole('button', { name: 'Save and go' }));
-    await screen.findByRole('heading', { name: 'Tonight' });
+    await screen.findByRole('heading', { name: 'This week' });
     await new Promise((r) => setTimeout(r, 50));
     expect(location.pathname).toBe('/');
     expect(failure.renders).not.toContain(1);
@@ -310,7 +310,7 @@ it('on the old address once set up, shows the move notice above the screen and s
     address.old = true;
     await saveSettings({ setupComplete: true, region: 'US' });
     render(<App />);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Tonight' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'This week' })).toBeTruthy();
     expect(screen.getByRole('complementary', { name: 'LezWatch.TV has moved' })).toBeTruthy();
     expect(goToNewAddress).not.toHaveBeenCalled();
 });
@@ -318,7 +318,7 @@ it('on the old address once set up, shows the move notice above the screen and s
 it('shows no move notice on the new address', async () => {
     await saveSettings({ setupComplete: true, region: 'US' });
     render(<App />);
-    await screen.findByRole('heading', { level: 1, name: 'Tonight' });
+    await screen.findByRole('heading', { level: 1, name: 'This week' });
     expect(screen.queryByRole('complementary', { name: 'LezWatch.TV has moved' })).toBeNull();
     expect(goToNewAddress).not.toHaveBeenCalled();
 });

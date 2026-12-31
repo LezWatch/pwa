@@ -5,7 +5,7 @@ import { BottomNav, OPEN_FILTERS_STATE } from '../results/BottomNav';
 import { ChevronIcon, DieIcon, MugIcon, SparkleIcon } from '../results/icons';
 import { cardText, headerLine } from '../results/labels';
 import { navigate, routePath, SHOW_FROM_TONIGHT, showFromTonight, type Route } from '../router';
-import { airingDays } from '../tonight/airing';
+import { airingDays, splitWeek } from '../tonight/airing';
 import { OnAir } from '../tonight/OnAir';
 import { nextSurprise, rewatchShows, surprisePool } from '../tonight/picks';
 import { SurpriseCard } from '../tonight/SurpriseCard';
@@ -15,11 +15,11 @@ type Surprise = { id: number; shown: number[] };
 
 /**
  * What was tapped to leave, as its `data-opener` key: 'see' (the Surprise card), 'new' or
- * 'rewatch' (a choice), or an On air row's `air:<day>:<index>`. Not a show's id, since one show
- * can be in the card and on several rows at once.
+ * 'rewatch' (a choice), a Your shows row's `mine:<day>:<index>` or an Other shows row's
+ * `air:<day>:<index>`. Not a show's id, since one show can be in the card and on several rows at once.
  */
 type Opener = string;
-const OPENER = /^(see|new|rewatch|air:\d{4}-\d{2}-\d{2}:\d{1,3})$/;
+const OPENER = /^(see|new|rewatch|(?:air|mine):\d{4}-\d{2}-\d{2}:\d{1,3})$/;
 
 /**
  * What this screen keeps in its own history entry, so Back brings it back as it was left: the
@@ -46,7 +46,7 @@ function saved(): Saved | null {
 
 const SURPRISE_ID = 'lw-app-tonight-surprise';
 
-/** Shows open with Tonight's name and path, for their back link. */
+/** Shows open with This week's name and path, for their back link. */
 const OPEN_SHOW = showFromTonight({ name: 'tonight' });
 
 const sameDay = (a: Date, b: Date) =>
@@ -145,6 +145,7 @@ export function Tonight({ settings }: { settings: Settings }) {
                 : null,
         [catalogue, availability, settings, now],
     );
+    const week = useMemo(() => (days ? splitWeek(days, marks, availability, settings) : null), [days, marks, availability, settings]);
 
     // The screen as it is now, kept beside whatever else the entry holds just before leaving it,
     // for Back to bring back.
@@ -229,7 +230,7 @@ export function Tonight({ settings }: { settings: Settings }) {
             }}
         >
             <header className="lw-app-tonight__top">
-                <h1 className="lw-app-home__title">Tonight</h1>
+                <h1 className="lw-app-home__title">This week</h1>
                 {availability ? <p className="lw-app-home__sub">{headerLine(availability, settings)}</p> : null}
             </header>
 
@@ -237,6 +238,26 @@ export function Tonight({ settings }: { settings: Settings }) {
                 <Alert tone="warning" label="Offline">
                     You're offline, and the show list hasn't downloaded yet. Connect once to see your shows.
                 </Alert>
+            ) : null}
+
+            {week ? (
+                <OnAir
+                    id="lw-app-tonight-mine"
+                    heading="Your shows on air this week"
+                    // No line until the device has answered, so the wrong one never flashes.
+                    empty={
+                        marks === null
+                            ? null
+                            : marks.watchList.size === 0
+                              ? 'Add shows to your watch list to see them here first.'
+                              : 'None of your shows air this week.'
+                    }
+                    prefix="mine"
+                    mine
+                    days={week.yours}
+                    marks={marks}
+                    onShow={openShow}
+                />
             ) : null}
 
             <section className="lw-app-tonight__choices" aria-labelledby="lw-app-tonight-mood">
@@ -298,7 +319,17 @@ export function Tonight({ settings }: { settings: Settings }) {
                 </a>
             </section>
 
-            {days ? <OnAir days={days} marks={marks} onShow={openShow} /> : null}
+            {week ? (
+                <OnAir
+                    id="lw-app-tonight-onair"
+                    heading="Other shows on your services"
+                    empty="Nothing else on your services this week."
+                    prefix="air"
+                    days={week.others}
+                    marks={marks}
+                    onShow={openShow}
+                />
+            ) : null}
 
             <BottomNav current="tonight" />
         </main>

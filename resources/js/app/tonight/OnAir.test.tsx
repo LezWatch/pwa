@@ -38,6 +38,8 @@ const marks: Marks = {
     hidden: new Set([hidden.id, ratedHidden.id]),
 };
 
+const section = { id: 'lw-test-onair', heading: 'Other shows on your services', empty: 'Nothing else on your services this week.', prefix: 'air' } as const;
+
 const card = (title: string) => screen.getByText(title, { selector: '.lw-app-tonight__ep-show' }).closest('a') as HTMLElement;
 
 const score = (title: string) => card(title).querySelector('.lw-app-tonight__score')?.textContent;
@@ -45,7 +47,7 @@ const score = (title: string) => card(title).querySelector('.lw-app-tonight__sco
 const ring = (title: string) => card(title).querySelector('.lw-app-tonight__score');
 
 it("shows each card's LWTV score in a ring that fills to it, and a dash in an empty ring for none", () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     expect(score('Rated Show')).toBe('LWTV score 84 out of 100');
     expect(score('Liked Show')).toBe('LWTV score 61 out of 100');
     expect(ring('Rated Show')?.querySelector('.lw-app-tonight__ring-arc')?.getAttribute('stroke-dasharray')).toBe('84 100');
@@ -56,7 +58,7 @@ it("shows each card's LWTV score in a ring that fills to it, and a dash in an em
 });
 
 it("boxes every ring as LWTV's, with the label for the eye only, and keeps the face outside the box", () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     for (const title of ['Rated Show', 'Hidden Show']) {
         const box = card(title).querySelector('.lw-app-tonight__lwtv');
         expect(box?.querySelector('.lw-app-tonight__lwtv-label')?.textContent).toBe('LWTV');
@@ -68,7 +70,7 @@ it("boxes every ring as LWTV's, with the label for the eye only, and keeps the f
 });
 
 it('colors the ring by the score, red to green, and leaves an empty ring uncolored', () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     expect(ring('Rated Show')?.classList).toContain('lw-app-tone--5');
     expect(ring('Liked Show')?.classList).toContain('lw-app-tone--4');
     expect(ring('Plain Show')?.classList).toContain('lw-app-tone--3');
@@ -77,13 +79,13 @@ it('colors the ring by the score, red to green, and leaves an empty ring uncolor
 });
 
 it("colors a rating's face by the rating: Love green, Hate red", () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     expect(within(card('Rated Show')).getByRole('img', { name: 'Your rating: Love' }).classList).toContain('lw-app-tone--5');
     expect(within(card('Rated Hidden Show')).getByRole('img', { name: 'Your rating: Hate' }).classList).toContain('lw-app-tone--1');
 });
 
 it('mutes a Not for me card, rated or not, and marks it with the Not for me pill', () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     for (const title of ['Hidden Show', 'Rated Hidden Show']) {
         expect(card(title).classList).toContain('lw-app-tonight__row--hidden');
         expect(card(title).querySelector('.lw-app-tonight__mark--hidden')?.textContent).toBe('Not for me');
@@ -93,7 +95,7 @@ it('mutes a Not for me card, rated or not, and marks it with the Not for me pill
 });
 
 it("puts a rated show's face above its score, named for screen readers, and no Liked line", () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     const rated = card('Rated Show');
     const face = within(rated).getByRole('img', { name: 'Your rating: Love' });
     expect(face.closest('.lw-app-tonight__side')?.lastElementChild?.classList).toContain('lw-app-tonight__lwtv');
@@ -102,16 +104,44 @@ it("puts a rated show's face above its score, named for screen readers, and no L
 });
 
 it('says Liked for an unrated liked show, and Not for me for a hidden one', () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     expect(card('Liked Show').textContent).toContain('Liked');
     expect(card('Hidden Show').textContent).toContain('Not for me');
 });
 
 it('shows no mark or face for a show with none, nor any while the device is still being read', () => {
-    render(<OnAir days={days} marks={marks} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} marks={marks} onShow={vi.fn()} />);
     expect(card('Plain Show').querySelector('.lw-app-tonight__mark, .lw-app-tonight__face')).toBeNull();
     cleanup();
-    render(<OnAir days={days} onShow={vi.fn()} />);
+    render(<OnAir {...section} days={days} onShow={vi.fn()} />);
     expect(document.querySelector('.lw-app-tonight__mark, .lw-app-tonight__face')).toBeNull();
     expect(score('Rated Show')).toBe('LWTV score 84 out of 100');
+});
+
+it('uses the given heading and empty text', () => {
+    render(<OnAir {...section} heading="Your shows on air this week" empty="None of your shows air this week." days={[]} onShow={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Your shows on air this week' })).toBeTruthy();
+    expect(screen.getByText('None of your shows air this week.')).toBeTruthy();
+});
+
+it('shows no empty line when given none', () => {
+    render(<OnAir {...section} empty={null} days={[]} onShow={vi.fn()} />);
+    expect(screen.getByRole('region', { name: 'Other shows on your services' })).toBeTruthy();
+    expect(document.querySelector('.lw-app-tonight__none')).toBeNull();
+});
+
+it('opener uses the prefix, and mine marks every row', () => {
+    const onShow = vi.fn((e: { preventDefault(): void }) => e.preventDefault());
+    render(<OnAir {...section} prefix="mine" mine days={days} onShow={onShow} />);
+    const row = card('Plain Show');
+    expect(row.getAttribute('data-opener')).toBe('mine:2027-01-01:3');
+    expect(row.classList).toContain('lw-app-tonight__row--mine');
+    row.click();
+    expect(onShow).toHaveBeenCalledWith(expect.anything(), plain.id, 'mine:2027-01-01:3');
+});
+
+it('leaves rows unmarked without mine', () => {
+    render(<OnAir {...section} days={days} onShow={vi.fn()} />);
+    expect(card('Plain Show').getAttribute('data-opener')).toBe('air:2027-01-01:3');
+    expect(document.querySelector('.lw-app-tonight__row--mine')).toBeNull();
 });

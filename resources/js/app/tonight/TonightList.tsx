@@ -49,7 +49,7 @@ export function useListPlace(main: RefObject<HTMLElement | null>, ready: boolean
     return { initialShown: initial?.shown, keep };
 }
 
-/** The back link to Tonight, the title, and the list under them. */
+/** The back link to This week, the title, and the list under them. */
 export function TonightList({
     title,
     line,
@@ -76,9 +76,9 @@ export function TonightList({
     return (
         <main className="lw-app-tonight-list lw-app-has-nav" ref={main}>
             <header>
-                <a href={routePath({ name: 'tonight' })} className="lw-app-tonight__back" onClick={back} aria-label="Back to Tonight">
+                <a href={routePath({ name: 'tonight' })} className="lw-app-tonight__back" onClick={back} aria-label="Back to This week">
                     <BackIcon />
-                    Tonight
+                    This week
                 </a>
                 <h1 className="lw-app-home__title">{title}</h1>
                 {line ? <p className="lw-app-home__sub">{line}</p> : null}

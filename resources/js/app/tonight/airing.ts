@@ -1,4 +1,5 @@
-// On air this week, by the phone's own days. Every entry counts: no filters, not even Not for me.
+// On air this week, by the phone's own days. airingDays lists every entry; splitWeek then puts
+// watch-listed shows first and keeps the rest to shows on the person's services or on TV.
 import type { RatingValue, Settings } from '../../store';
 import { byName, showServices } from '../results/filter';
 import type { Marks } from '../results/marks';
@@ -114,4 +115,36 @@ export function airingDays(
         });
     }
     return days;
+}
+
+/**
+ * Whether a show counts for "Other shows on your services": it streams on one of the person's
+ * services in their region, or it has a TV station. Station shows count with no availability
+ * loaded or no region set, so the section is never emptied by a first run offline.
+ */
+export function onYourServices(show: Show, a: Availability | null, s: Settings): boolean {
+    return show.stations.length > 0 || (a !== null && showServices(show, a, s).length > 0);
+}
+
+/**
+ * The week split for This week. `yours` is every airing of a watch-listed show, on any service.
+ * `others` is the rest, leaving out Not for me shows and shows not on the person's services or TV.
+ * Each keeps the days' order and labels and drops days left empty. With no marks yet, `yours` is empty.
+ */
+export function splitWeek(
+    days: AiringDay[],
+    marks: Marks | null,
+    a: Availability | null,
+    s: Settings,
+): { yours: AiringDay[]; others: AiringDay[] } {
+    const pick = (keep: (row: AiringRow) => boolean) =>
+        days.flatMap((day) => {
+            const rows = day.rows.filter(keep);
+            return rows.length === 0 ? [] : [{ ...day, rows }];
+        });
+    const mine = (id: number) => marks?.watchList.has(id) ?? false;
+    return {
+        yours: marks ? pick((row) => mine(row.show.id)) : [],
+        others: pick((row) => !mine(row.show.id) && !marks?.hidden.has(row.show.id) && onYourServices(row.show, a, s)),
+    };
 }

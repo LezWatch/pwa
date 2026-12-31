@@ -32,7 +32,7 @@ it('the Help copy has its FAQ sections in order, the availability credit, feedba
     expect(sections.map((s) => s.heading)).toEqual([
         'What is this app?',
         'How do I install it?',
-        'What is "Tonight" for?',
+        'What is "This week" for?',
         'Where does the streaming information come from?',
         'What are ratings for?',
         'What are the circle scores?',

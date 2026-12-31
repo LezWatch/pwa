@@ -92,7 +92,7 @@ it('has the nav with Help current, and Tab reaches the feedback link before the 
     await userEvent.tab();
     expect(document.activeElement?.textContent).toContain('Send feedback');
     await userEvent.tab();
-    expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'Tonight' }));
+    expect(document.activeElement).toBe(within(nav).getByRole('link', { name: 'This week' }));
 });
 
 it('with usage counts on, opening Help is noted as the help flag', async () => {

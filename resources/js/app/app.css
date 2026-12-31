@@ -2003,6 +2003,14 @@ h2 {
     width: 0.75rem;
     height: 0.75rem;
 }
+/* A watch-listed show's card, in Your shows: a light accent fill, and the section's heading says why.
+   Pink light at half strength, so the muted time and episode line stay 4.5:1 on it. */
+.lw-app-tonight__row--mine {
+    border-color: var(--pink);
+    /* Without color-mix, a plain card with the pink edge. */
+    background: var(--surface-subtle);
+    background: color-mix(in srgb, var(--pink-light) 50%, var(--surface));
+}
 /* A Not for me card steps back: no fill, a dashed edge, grey text, and its face and ring in grey.
    Colors change rather than opacity, so the text stays readable. */
 .lw-app-tonight__row--hidden {

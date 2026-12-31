@@ -430,7 +430,7 @@ it('leaves a modified click on Back to the browser', async () => {
 });
 
 it.each([
-    [{ name: 'tonight' } as const, 'Back to Tonight', '/'],
+    [{ name: 'tonight' } as const, 'Back to This week', '/'],
     [{ name: 'tonight-new' } as const, 'Back to Something new', '/tonight/new'],
     [{ name: 'tonight-rewatch' } as const, 'Back to A comfort rewatch', '/tonight/rewatch'],
 ])('opened from %o, Back is named for that screen, links to it and goes back', async (route, name, path) => {
@@ -459,8 +459,8 @@ it('opened from Tonight while offline, the way back is named for Tonight', async
     history.replaceState(showFromTonight({ name: 'tonight' }), '', '/show/90001');
     await open();
     expect(await screen.findByText(/You're offline/)).toBeTruthy();
-    const link = screen.getByRole('link', { name: 'Back to Tonight' });
-    expect(link.textContent).toBe('Back to Tonight');
+    const link = screen.getByRole('link', { name: 'Back to This week' });
+    expect(link.textContent).toBe('Back to This week');
     expect(link.getAttribute('href')).toBe('/');
 });
 

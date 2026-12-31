@@ -3,7 +3,7 @@ import { defaultSettings, type Settings } from '../../store';
 import { catalogue, show } from '../search/test-helpers';
 import type { AiringEntry, Availability, Show } from '../types';
 import { NO_MARKS, type Marks } from '../results/marks';
-import { airingDays, airingMark, scoreTone } from './airing';
+import { airingDays, airingMark, onYourServices, scoreTone, splitWeek } from './airing';
 
 const now = new Date('2026-12-30T22:00:00Z');
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: ['netflix'] };
@@ -126,6 +126,89 @@ describe('airingDays', () => {
             ['Gamma', false],
             ['Alpha', false],
         ]);
+    });
+});
+
+describe('onYourServices', () => {
+    const delta = show('Delta');
+    const onNetflix: Availability = { ...availability, shows: { [delta.id]: { US: { flatrate: [1] } } } };
+
+    it('counts a show streaming on one of your services', () => {
+        expect(onYourServices(delta, onNetflix, settings)).toBe(true);
+        expect(onYourServices(delta, onNetflix, { ...settings, services: ['hulu'] })).toBe(false);
+    });
+
+    it('counts a show with a TV station, with or without availability', () => {
+        expect(onYourServices(alpha, null, settings)).toBe(true);
+        expect(onYourServices(alpha, availability, { ...settings, region: null })).toBe(true);
+    });
+
+    it('leaves out a show with no station and none of your services', () => {
+        expect(onYourServices(beta, availability, settings)).toBe(false);
+        expect(onYourServices(beta, null, settings)).toBe(false);
+    });
+});
+
+describe('splitWeek', () => {
+    const delta = show('Delta');
+    const a: Availability = { ...availability, shows: { ...availability.shows, [delta.id]: { US: { flatrate: [1] } } } };
+    const marks = (p: Partial<Marks>): Marks => ({ ...NO_MARKS, ...p });
+    const week = (airing: AiringEntry[], av: Availability | null = a) => {
+        const c = { ...catalogue([alpha, beta, gamma, delta], { stations: { 1: 'The CW', 2: 'Netflix' } }), airing };
+        return airingDays(c, av, settings, now, 'America/New_York', 'en-GB');
+    };
+    const titles = (got: { rows: { show: Show }[] }[]) => got.map((d) => d.rows.map((r) => r.show.title));
+
+    it('yours holds watch-listed shows, every service', () => {
+        const { yours } = splitWeek(week([entry(beta), entry(delta)]), marks({ watchList: new Set([beta.id]) }), a, settings);
+        expect(titles(yours)).toEqual([['Beta']]);
+    });
+
+    it('yours keeps every airing', () => {
+        const d = week([allDay(alpha, '2027-01-01'), allDay(alpha, '2027-01-03')]);
+        const { yours } = splitWeek(d, marks({ watchList: new Set([alpha.id]) }), a, settings);
+        expect(yours.map((x) => x.rows.length)).toEqual([1, 1]);
+        expect(yours.map((x) => x.key)).toEqual(['2027-01-01', '2027-01-03']);
+    });
+
+    it('others leaves out watch-listed and Not for me shows', () => {
+        const d = week([entry(alpha), entry(delta)]);
+        const { others } = splitWeek(d, marks({ watchList: new Set([alpha.id]), hidden: new Set([delta.id]) }), a, settings);
+        expect(others).toEqual([]);
+    });
+
+    it('others keeps a station show not on your services', () => {
+        const { others } = splitWeek(week([entry(alpha)]), NO_MARKS, a, { ...settings, services: ['hulu'] });
+        expect(titles(others)).toEqual([['Alpha']]);
+    });
+
+    it('others drops a show with no station and none of your services', () => {
+        const { others } = splitWeek(week([entry(alpha), entry(beta), entry(delta)]), NO_MARKS, a, settings);
+        expect(titles(others)).toEqual([['Alpha', 'Delta']]);
+    });
+
+    it('others keeps station shows without availability', () => {
+        const { others } = splitWeek(week([entry(alpha), entry(delta)], null), NO_MARKS, null, settings);
+        expect(titles(others)).toEqual([['Alpha']]);
+    });
+
+    it('with no marks yet, yours is empty and others applies the services rule only', () => {
+        const { yours, others } = splitWeek(week([entry(alpha), entry(beta)]), null, a, settings);
+        expect(yours).toEqual([]);
+        expect(titles(others)).toEqual([['Alpha']]);
+    });
+
+    it('empty days are dropped from each side', () => {
+        const d = week([allDay(beta, '2027-01-01'), allDay(delta, '2027-01-02')]);
+        const { yours, others } = splitWeek(d, marks({ watchList: new Set([beta.id]) }), a, settings);
+        expect(yours.map((x) => x.key)).toEqual(['2027-01-01']);
+        expect(others.map((x) => x.key)).toEqual(['2027-01-02']);
+    });
+
+    it('day labels are kept', () => {
+        const d = week([allDay(beta, '2026-12-30')]);
+        const { yours } = splitWeek(d, marks({ watchList: new Set([beta.id]) }), a, settings);
+        expect(yours[0].label).toBe('Tonight · Wed 30 Dec');
     });
 });
 

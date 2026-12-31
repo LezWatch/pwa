@@ -72,7 +72,7 @@ it('lists the picks under its heading, with the count line and why each is there
     expect(cards()).toHaveLength(1);
     expect(within(cards()[0]).getByText('Because you liked Wynonna Earp · Drama, Supernatural')).toBeTruthy();
     expect(within(cards()[0]).getByText('Netflix')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Tonight', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'This week', current: 'page' })).toBeTruthy();
 });
 
 it('shows 20, then Show more adds 20 and focuses the first added', async () => {
@@ -144,7 +144,7 @@ it('opens a card from tonight, and Back restores the page, scroll and focus', as
 it('Tonight goes back when opened from Tonight', async () => {
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     open();
-    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Tonight' }));
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to This week' }));
     expect(back).toHaveBeenCalledOnce();
 });
 
@@ -152,7 +152,7 @@ it('Tonight goes to / when opened any other way', async () => {
     history.replaceState(null, '', '/tonight/new');
     const back = vi.spyOn(history, 'back');
     open();
-    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to Tonight' }));
+    await userEvent.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Back to This week' }));
     expect(location.pathname).toBe('/');
     expect(back).not.toHaveBeenCalled();
 });
@@ -161,7 +161,7 @@ it('Tonight goes to / when opened any other way', async () => {
 it('counts Tonight use once when opened', async () => {
     open();
     expect(noteFeature).toHaveBeenCalledWith('tonight');
-    await screen.findByRole('link', { name: 'Tonight', current: 'page' });
+    await screen.findByRole('link', { name: 'This week', current: 'page' });
     expect(noteFeature).toHaveBeenCalledTimes(1);
 });
 
