@@ -112,7 +112,7 @@ setup, deploying or rolling back by hand, and what to do when a deploy fails.
 1. Copy `.env.example` to `.env` and keep its production defaults:
    `APP_ENV=production`, `APP_DEBUG=false`,
    `LWTV_API_URL=https://lezwatchtv.com`, `LWTV_API_VERIFY_TLS=true`.
-   Set `APP_URL` to the public address, `https://pwa.lezwatchtv.com`.
+   Set `APP_URL` to the public address, `https://lezwatchtv.app`.
 
 2. Build, then generate an app key and paste it into `.env` as `APP_KEY=`:
 
@@ -248,7 +248,7 @@ rotating secrets, and troubleshooting, use the runbook:
    {APP_URL}/{ADMIN_PATH}/callback
    ```
 
-   For example `https://pwa.lezwatchtv.com/<secret>/callback`, and
+   For example `https://lezwatchtv.app/<secret>/callback`, and
    `http://localhost:8069/<secret>/callback` locally.
 3. Create a **service account** with no project roles, and download a JSON key
    for it. Save it as `secrets/google-service-account.json` next to

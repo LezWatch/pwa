@@ -102,13 +102,13 @@ jobs:
       - name: Public check
         run: |
           for try in 1 2 3 4 5; do
-            if curl -fsS -o /dev/null https://pwa.lezwatchtv.com/up; then
-              echo "https://pwa.lezwatchtv.com/up answers 200"
+            if curl -fsS -o /dev/null https://lezwatchtv.app/up; then
+              echo "https://lezwatchtv.app/up answers 200"
               exit 0
             fi
             sleep 10
           done
-          echo "::error::https://pwa.lezwatchtv.com/up isn't answering 200. The server's own check passed, so look at the host nginx, TLS or DNS."
+          echo "::error::https://lezwatchtv.app/up isn't answering 200. The server's own check passed, so look at the host nginx, TLS or DNS."
           exit 1
 
       - name: Clean up

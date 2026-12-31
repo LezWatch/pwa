@@ -1,7 +1,7 @@
 # Deploy runbook
 
 When a PR merges into `production` and CI passes on it, GitHub deploys that commit to
-the server at `https://pwa.lezwatchtv.com`. If the new version fails its check, the
+the server at `https://lezwatchtv.app`. If the new version fails its check, the
 server puts the old one back by itself. This page covers setting that up, deploying
 or rolling back by hand, and fixing it when it goes wrong.
 
@@ -14,7 +14,8 @@ or rolling back by hand, and fixing it when it goes wrong.
 * [Roll back by hand](#5-roll-back-by-hand) ·
 * [Troubleshooting](#6-troubleshooting-by-symptom) ·
 * [Rotate the deploy key](#7-rotate-the-deploy-key) ·
-* [What a leaked key can do](#8-what-a-leaked-key-can-do)
+* [What a leaked key can do](#8-what-a-leaked-key-can-do) ·
+* [Move from pwa.lezwatchtv.com](#9-move-from-pwalezwatchtvcom)
 
 Design: `docs/superpowers/specs/2026-12-02-auto-deploy-design.md`.
 
@@ -67,7 +68,7 @@ Design: `docs/superpowers/specs/2026-12-02-auto-deploy-design.md`.
 **If step 6 or 7 fails,** nothing has restarted. The script puts the `:latest` tags and
 the checkout back, and the rollback target stays what it was.
 
-The workflow then checks `https://pwa.lezwatchtv.com/up` from GitHub. That covers the
+The workflow then checks `https://lezwatchtv.app/up` from GitHub. That covers the
 host nginx and TLS. If only that check fails, the job goes red, but nothing is
 rolled back.
 
@@ -253,14 +254,14 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    If that prints anything, pick a free port, set `APP_PORT` in the checkout's `.env`,
    and use that port below. The deploy's smoke check reads `APP_PORT` from `.env`.
 
-   Create `/etc/nginx/sites-available/pwa.lezwatchtv.com`, with HTTP only. Certbot adds
+   Create `/etc/nginx/sites-available/lezwatchtv.app`, with HTTP only. Certbot adds
    the TLS lines and the redirect to HTTPS in the next step:
 
    ```nginx
    server {
        listen 80;
        listen [::]:80;
-       server_name pwa.lezwatchtv.com;
+       server_name lezwatchtv.app;
 
        location / {
            proxy_pass http://127.0.0.1:8069;
@@ -285,7 +286,7 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    Turn the site on, check the config, and reload:
 
    ```bash
-   sudo ln -s /etc/nginx/sites-available/pwa.lezwatchtv.com /etc/nginx/sites-enabled/
+   sudo ln -s /etc/nginx/sites-available/lezwatchtv.app /etc/nginx/sites-enabled/
    ```
 
    ```bash
@@ -296,11 +297,14 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    and renews the certificate on its own:
 
    ```bash
-   sudo certbot --nginx -d pwa.lezwatchtv.com
+   sudo certbot --nginx -d lezwatchtv.app
    ```
 
-   The DNS for `pwa.lezwatchtv.com` must already point at the server, or certbot can't
+   The DNS for `lezwatchtv.app` must already point at the server, or certbot can't
    verify it. Until the first deploy, the site answers 502. That's expected.
+
+   The old address, `pwa.lezwatchtv.com`, only redirects here. Its server block is in
+   [section 9](#9-move-from-pwalezwatchtvcom).
 
    **Check the forwarding.** The ratings limits depend on it. Do these once the first
    deploy is up, and again after any change to the host nginx.
@@ -322,7 +326,7 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    ranges:
 
    ```bash
-   for i in $(seq 1 35); do curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H 'Content-Type: application/json' -H "X-Forwarded-For: 192.0.2.$i" -d '{}' https://pwa.lezwatchtv.com/api/ratings; done | sort | uniq -c
+   for i in $(seq 1 35); do curl -s -o /dev/null -w '%{http_code}\n' -X DELETE -H 'Content-Type: application/json' -H "X-Forwarded-For: 192.0.2.$i" -d '{}' https://lezwatchtv.app/api/ratings; done | sort | uniq -c
    ```
 
    Expect 30 answers of `422` and 5 of `429`. The body is empty on purpose, so every
@@ -349,7 +353,7 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    c. Check that the app's own nginx doesn't log the ratings paths. Make one request:
 
    ```bash
-   curl -s -o /dev/null https://pwa.lezwatchtv.com/api/enroll/challenge
+   curl -s -o /dev/null https://lezwatchtv.app/api/enroll/challenge
    ```
 
    Then read the app nginx's log:
@@ -382,7 +386,7 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    sudo nginx -T | grep -n -E 'access_log|log_format'
    ```
 
-   Add this map at the top of `/etc/nginx/sites-available/pwa.lezwatchtv.com`, above
+   Add this map at the top of `/etc/nginx/sites-available/lezwatchtv.app`, above
    the first `server {`. It's the app nginx's map from `docker/nginx/default.conf`,
    under its own name, since every map name on the host must be unique. It fails
    closed the same way: a path with a `%` or a `#`, or under `/index.php/`, isn't
@@ -418,11 +422,11 @@ any of this is missing, the job fails at its first SSH step, and the server is u
    The second is an empty usage ping: it is refused with `422` and counts nothing.
 
    ```bash
-   curl -s -o /dev/null https://pwa.lezwatchtv.com/api/enroll/challenge
+   curl -s -o /dev/null https://lezwatchtv.app/api/enroll/challenge
    ```
 
    ```bash
-   curl -s -o /dev/null -X POST https://pwa.lezwatchtv.com/api/usage
+   curl -s -o /dev/null -X POST https://lezwatchtv.app/api/usage
    ```
 
    ```bash
@@ -767,3 +771,127 @@ They can't:
   server.
 
 If the key leaks, delete its `authorized_keys` line first, then rotate it (section 7).
+
+## 9. Move from pwa.lezwatchtv.com
+
+The app was at `https://pwa.lezwatchtv.com` until 1.3.0. Its address is now
+`https://lezwatchtv.app`, and the old one answers every request with a `301` to the
+same path on the new one. These steps move a server that runs the old setup. Do them
+in this order: the deploy checks `https://lezwatchtv.app/up`, so the new address
+must work before the release that changes the check is merged.
+
+**What people notice.** A browser keeps each address's data apart, so the move
+can't take anything with it. Someone who set the app up on the old address starts
+again on the new one: the setup choices, likes, ratings key and offline copy stay
+behind. An installed app keeps opening the old address. When it's online, the old
+service worker loads the page from the network, gets the redirect, and the new
+address opens in a browser view inside the installed app. Installing again from
+`https://lezwatchtv.app` fixes that. Offline, the old install still opens its cached
+copy, and its data stops updating.
+
+The old service worker stays on those phones. A browser won't follow a redirect
+when it checks `/sw.js` for an update, so it can't be replaced or removed. It only
+answers on the old address, and only when offline, so leave it.
+
+1. **DNS.** Point `lezwatchtv.app` (an `A` record, and `AAAA` if the server has
+   IPv6) at the server. Check it from the server before going on:
+
+   ```bash
+   dig +short lezwatchtv.app
+   ```
+
+2. **Serve both addresses for now.** In `/etc/nginx/sites-available/pwa.lezwatchtv.com`,
+   change `server_name` in both blocks, the HTTPS one and the port 80 one, to:
+
+   ```nginx
+   server_name pwa.lezwatchtv.com lezwatchtv.app;
+   ```
+
+   Then add the new name to the certificate. Certbot keeps the certificate's name,
+   so the files stay where they are:
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   ```bash
+   sudo certbot --nginx --expand -d pwa.lezwatchtv.com -d lezwatchtv.app
+   ```
+
+   `.app` is on every browser's HSTS preload list, so browsers only load it over
+   HTTPS. Until certbot is done, a browser shows a certificate error on it. Certbot
+   checks the name over port 80 itself, so the preload list doesn't stop it.
+
+   Check: `curl -fsS -o /dev/null -w '%{http_code}\n' https://lezwatchtv.app/up`
+   prints `200`.
+
+3. **Google sign-in.** In the Google Cloud console, under **Google Auth Platform →
+   Clients → LWTV PWA admin**, add `https://lezwatchtv.app/<ADMIN_PATH>/callback`
+   to **Authorized redirect URIs**. Keep the old one until step 7. If **Branding**
+   lists authorized domains, add `lezwatchtv.app` there too.
+
+4. **`APP_URL`.** In the checkout's `.env`, set:
+
+   ```env
+   APP_URL=https://lezwatchtv.app
+   ```
+
+   Then recreate `app`, so `config:cache` picks it up:
+
+   ```bash
+   docker compose -f compose.yaml up -d --force-recreate app
+   ```
+
+   Sign in to the admin at `https://lezwatchtv.app/<ADMIN_PATH>/login` to check it.
+   From now on the admin works only on the new address: its Google callback and its
+   cookie are built from `APP_URL`.
+
+5. **Merge the 1.3.0 release.** Its deploy checks `https://lezwatchtv.app/up`.
+
+6. **Redirect the old address.** Take `pwa.lezwatchtv.com` out of the HTTPS block's
+   `server_name`, so that block is for `lezwatchtv.app` only. Then add this block to
+   the same file, below the others. It uses the same certificate, which covers both
+   names. Keep the ratings `access_log` line: an old install's votes and usage pings
+   still reach the old address, and the redirect must not log them either.
+
+   ```nginx
+   server {
+       listen 443 ssl;
+       listen [::]:443 ssl;
+       server_name pwa.lezwatchtv.com;
+
+       ssl_certificate /etc/letsencrypt/live/pwa.lezwatchtv.com/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/pwa.lezwatchtv.com/privkey.pem;
+       include /etc/letsencrypt/options-ssl-nginx.conf;
+       ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+       access_log /var/log/nginx/access.log combined if=$pwa_ratings_access_log;
+
+       return 301 https://lezwatchtv.app$request_uri;
+   }
+   ```
+
+   Copy the four `ssl_` and `include` lines from the HTTPS block certbot made, in
+   case they differ. Leave the port 80 block with both names: it sends both to
+   HTTPS, and the old address then gets the redirect. Check that its
+   `if ($host = ...)` lines name both.
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   Check:
+
+   ```bash
+   curl -sI https://pwa.lezwatchtv.com/show/1 | grep -i -E '^(HTTP|location)'
+   ```
+
+   It prints a `301` and `location: https://lezwatchtv.app/show/1`.
+
+7. **Remove the old callback.** Once the admin has worked on the new address for a
+   day, delete `https://pwa.lezwatchtv.com/<ADMIN_PATH>/callback` from the Google
+   client.
+
+Keep the redirect, and keep `pwa.lezwatchtv.com` on the certificate, for as long as
+old links and installs might be out there. Removing it breaks them with a
+certificate error, not a redirect.
