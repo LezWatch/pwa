@@ -97,7 +97,8 @@ TMDB on its own schedule, and it's the bigger file.
       "season": 4,
       "episode": 7,
       "episode_title": "Low Tide",
-      "all_day": false
+      "all_day": false,
+      "all_day_reason": null
     }
   ]
 }
@@ -176,6 +177,7 @@ catalogue is rebuilt; the catalogue cache ends at site midnight at the latest.
 | `season`, `episode` | whole number or null | `null` when TVmaze has none (specials). |
 | `episode_title` | string or null | Plain text. |
 | `all_day` | bool | `true` when TVmaze has no time, or the show is a streaming (web channel) release, whose TVmaze times aren't real. |
+| `all_day_reason` | `"streaming"`, `"no_time"` or null | Why an entry is all-day. `"streaming"` when the show is a TVmaze web channel release, even one TVmaze gives no time; `"no_time"` when a broadcast episode has no time; `null` when `all_day` is `false`. The station doesn't decide it: a show can have a broadcast LWTV station (Yellowjackets, Showtime) and still be a Paramount+ web channel drop on TVmaze. |
 
 Every episode airing is listed, whatever station or country: the phone adds "Also on [service]" from
 availability.
@@ -186,6 +188,13 @@ availability.
 `seasons` and `added`, they stay schema 1, and the sync requires both: it rejects a catalogue without
 `airing`, or with a trope that lacks a known `category`. Phones can still hold a catalogue cached before
 1.2.0, so the app alone reads a missing `airing` as `[]` and a missing or unknown `category` as `"na"`.
+
+`all_day_reason` was added for [LezWatch/pwa#247](https://github.com/LezWatch/pwa/issues/247), WordPress
+side in LezWatch.TV 8.4.1 ([LezWatch/lwtv-underscores#947](https://github.com/LezWatch/lwtv-underscores/issues/947),
+[LezWatch/lwtv-underscores#948](https://github.com/LezWatch/lwtv-underscores/pull/948)). It stays schema 1.
+WordPress sends it on every airing entry, but the sync doesn't require it: catalogues built before 8.4.1
+lack it. The app reads a missing or unknown `all_day_reason` as unknown, and then uses wording that fits
+both all-day cases.
 
 ## Availability
 
