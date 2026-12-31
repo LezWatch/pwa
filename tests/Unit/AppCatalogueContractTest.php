@@ -148,6 +148,26 @@ class AppCatalogueContractTest extends TestCase
         $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue));
     }
 
+    /**
+     * all_day_reason is optional: catalogues built before LezWatch.TV 8.4.1 lack it, and the app reads a
+     * missing or unknown value as unknown, so the sync must not reject either.
+     */
+    public function test_any_all_day_reason_is_accepted(): void
+    {
+        foreach (['streaming', 'no_time', null, 'premiere', 7] as $reason) {
+            $catalogue = self::setAiring(self::sample('catalogue'), 'all_day_reason', $reason);
+
+            $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue), var_export($reason, true));
+        }
+
+        $catalogue = self::sample('catalogue');
+        foreach (array_keys($catalogue['airing']) as $i) {
+            unset($catalogue['airing'][$i]['all_day_reason']);
+        }
+
+        $this->assertSame([], AppCatalogueContract::catalogueViolations($catalogue), 'missing');
+    }
+
     public function test_every_trope_category_is_accepted(): void
     {
         foreach (['good', 'maybe', 'bad', 'ploy', 'na'] as $category) {

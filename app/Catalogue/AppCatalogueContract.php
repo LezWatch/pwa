@@ -36,7 +36,11 @@ final class AppCatalogueContract
     /** A trope's category on LezWatch.TV's show score; `na` is "not scored either way". */
     public const TROPE_CATEGORIES = ['good', 'maybe', 'bad', 'ploy', 'na'];
 
-    /** Every airing entry field, in the doc's order. */
+    /**
+     * Every required airing entry field, in the doc's order. `all_day_reason` comes after them but isn't
+     * required or checked: catalogues built before LezWatch.TV 8.4.1 lack it, and the app reads a missing
+     * or unknown value as unknown.
+     */
     public const AIRING_FIELDS = ['show_id', 'airs_at', 'air_date', 'season', 'episode', 'episode_title', 'all_day'];
 
     public const QUEER_DEATH_TROPE = 'dead-queers';
