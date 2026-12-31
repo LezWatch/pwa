@@ -72,7 +72,7 @@ it('lists the picks under its heading, with the count line and why each is there
     expect(cards()).toHaveLength(1);
     expect(within(cards()[0]).getByText('Because you liked Wynonna Earp · Drama, Supernatural')).toBeTruthy();
     expect(within(cards()[0]).getByText('Netflix')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'This week', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'On Now', current: 'page' })).toBeTruthy();
 });
 
 it('shows 20, then Show more adds 20 and focuses the first added', async () => {
@@ -161,7 +161,7 @@ it('Tonight goes to / when opened any other way', async () => {
 it('counts Tonight use once when opened', async () => {
     open();
     expect(noteFeature).toHaveBeenCalledWith('tonight');
-    await screen.findByRole('link', { name: 'This week', current: 'page' });
+    await screen.findByRole('link', { name: 'On Now', current: 'page' });
     expect(noteFeature).toHaveBeenCalledTimes(1);
 });
 

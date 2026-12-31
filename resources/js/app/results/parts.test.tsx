@@ -107,17 +107,17 @@ it('names chips accessibly and reports the clicked button', async () => {
     expect(onOpen).toHaveBeenLastCalledWith(filters);
 });
 
-it('reads This week, Shows, Filters, Settings, Help, with no Region item: region and services are in Settings', () => {
+it('reads On Now, Shows, Filters, Settings, Help, with no Region item: region and services are in Settings', () => {
     render(<BottomNav current="shows" onFilters={() => {}} />);
     const nav = screen.getByRole('navigation', { name: 'Main' });
     const items = [...nav.querySelectorAll('a, button')].map((el) => el.textContent);
-    expect(items).toEqual(['This week', 'Shows', 'Filters', 'Settings', 'Help']);
+    expect(items).toEqual(['On Now', 'Shows', 'Filters', 'Settings', 'Help']);
     expect(within(nav).queryByRole('link', { name: 'Region' })).toBeNull();
 });
 
 it.each([
-    ['tonight', 'This week'],
-    ['tonight-list', 'This week'],
+    ['tonight', 'On Now'],
+    ['tonight-list', 'On Now'],
     ['shows', 'Shows'],
     ['show', 'Shows'],
     ['search', 'Shows'],
@@ -131,14 +131,14 @@ it.each([
 it('on Shows, Tonight goes to /', async () => {
     history.replaceState(null, '', '/shows');
     render(<BottomNav current="shows" onFilters={() => {}} />);
-    await userEvent.click(screen.getByRole('link', { name: 'This week' }));
+    await userEvent.click(screen.getByRole('link', { name: 'On Now' }));
     expect(location.pathname).toBe('/');
 });
 
 it('on Tonight, Shows goes to /shows and Tonight stays put', async () => {
     render(<BottomNav current="tonight" />);
     const push = vi.spyOn(history, 'pushState');
-    await userEvent.click(screen.getByRole('link', { name: 'This week' }));
+    await userEvent.click(screen.getByRole('link', { name: 'On Now' }));
     expect(push).not.toHaveBeenCalled();
     push.mockRestore();
     await userEvent.click(screen.getByRole('link', { name: 'Shows' }));
@@ -149,7 +149,7 @@ it('on a Tonight list opened from Tonight, the Tonight tab goes back', async () 
     history.replaceState({ from: 'tonight' }, '', '/tonight/new');
     const back = vi.spyOn(history, 'back').mockImplementation(() => {});
     render(<BottomNav current="tonight-list" />);
-    await userEvent.click(screen.getByRole('link', { name: 'This week' }));
+    await userEvent.click(screen.getByRole('link', { name: 'On Now' }));
     expect(back).toHaveBeenCalledOnce();
     back.mockRestore();
 });
@@ -157,7 +157,7 @@ it('on a Tonight list opened from Tonight, the Tonight tab goes back', async () 
 it('on a Tonight list opened any other way, the Tonight tab goes to /', async () => {
     history.replaceState(null, '', '/tonight/rewatch');
     render(<BottomNav current="tonight-list" />);
-    await userEvent.click(screen.getByRole('link', { name: 'This week' }));
+    await userEvent.click(screen.getByRole('link', { name: 'On Now' }));
     expect(location.pathname).toBe('/');
 });
 
