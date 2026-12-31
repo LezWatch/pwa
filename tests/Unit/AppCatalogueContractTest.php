@@ -224,10 +224,10 @@ class AppCatalogueContractTest extends TestCase
                 return $d;
             }, 'shows.90001.US.flatrate'],
             'region not in regions' => [function ($d) {
-                $d['shows']['90001']['CA'] = ['flatrate' => [8]];
+                $d['shows']['90001']['AU'] = ['flatrate' => [8]];
 
                 return $d;
-            }, 'shows.90001.CA'],
+            }, 'shows.90001.AU'],
             'show not in catalogue' => [function ($d) {
                 $d['shows']['12345'] = ['US' => ['flatrate' => [8]]];
 
