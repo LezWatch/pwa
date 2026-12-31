@@ -362,7 +362,7 @@ describe('reason', () => {
 
 describe('watched and rated suggestions', () => {
     // 1 and 2 are watched; 2 and 3 are rated Meh or lower.
-    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]), ratings: new Map(), liked: new Set(), likedAt: new Map(), hidden: new Set() };
+    const marks: Marks = { watched: new Set([1, 2]), rated: new Set([2, 3]), lowRated: new Set([2, 3]), ratings: new Map(), liked: new Set(), likedAt: new Map(), hidden: new Set(), watchList: new Set() };
     const three = () => [show({ id: 1 }), show({ id: 2 }), show({ id: 3 })];
     const a = () => avail({ ...onNetflix(1), ...onNetflix(2), ...onNetflix(3) });
 

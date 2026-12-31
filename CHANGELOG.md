@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Add the watch list's storage, for the shows you're keeping up with (#251). It's its own mark: adding a show never changes Watched, Liked or a rating. Adding a show clears Not for me, and marking a show Not for me takes it off the list. The list stays on the phone: it's never sent to the server or counted in the usage counts.
+- Carry the watch list in backups, in a new optional field, so the backup format stays at version 1 (#251). Importing a backup replaces the phone's watch list, and a backup made before the watch list leaves it empty.
+
 ## [1.2.1] - 2026-12-31
 
 ### Added
