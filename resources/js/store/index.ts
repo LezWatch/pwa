@@ -30,6 +30,13 @@ export {
     type Rating,
 } from './shows';
 export {
+    isOnWatchList,
+    listWatchList,
+    listWatchListRecords,
+    setOnWatchList,
+    type WatchListEntry,
+} from './watchlist';
+export {
     keySupport,
     getIdentity,
     getOrCreateIdentity,

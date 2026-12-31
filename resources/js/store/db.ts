@@ -32,6 +32,20 @@ export interface HiddenRecord {
     hiddenAt: number;
 }
 
+/** One show on the watch list: the shows someone is keeping up with. */
+export interface WatchListEntry {
+    showId: number;
+    addedAt: number;
+}
+
+/** The watch list's key in the `settings` store, beside `current` (the Settings) and `usage`. */
+export const WATCHLIST_KEY = 'watchlist';
+
+/** The watch list, kept under the `watchlist` key in `settings` (the database version is frozen). */
+export interface WatchListRecord {
+    shows: WatchListEntry[];
+}
+
 export interface IdentityRecord {
     id: string;
     alg: 'Ed25519';
@@ -44,9 +58,10 @@ export interface IdentityRecord {
 export interface LwtvSchema extends DBSchema {
     /**
      * `current` is the Settings, the only key the backup reads. `usage` is the anonymous usage
-     * counts' state (#171): kept apart from Settings and never in the backup.
+     * counts' state (#171): kept apart from Settings and never in the backup. `watchlist` is
+     * the watch list (#251): on the device only, carried in the backup under its own field.
      */
-    settings: { key: 'current' | 'usage'; value: Settings | UsageRecord };
+    settings: { key: 'current' | 'usage' | 'watchlist'; value: Settings | UsageRecord | WatchListRecord };
     watched: { key: number; value: WatchedRecord };
     ratings: { key: number; value: RatingRecord };
     identity: { key: 'primary'; value: IdentityRecord };
