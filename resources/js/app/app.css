@@ -2198,3 +2198,10 @@ h2 {
 .lw-app-tonight__surprise--empty .lw-btn {
     min-height: 2.75rem;
 }
+[data-theme='dark'] .lw-app-tonight__row--mine,
+[data-theme='dark'] .lw-app-tonight__row--mine + .lw-app-tonight__rate-row {
+    background: color-mix(in srgb, var(--pink-light) 16%, var(--surface));
+}
+[data-theme='dark'] .lw-app-tonight__row--mine + .lw-app-tonight__rate-row .lw-app-tonight__rate {
+    color: var(--pink-light);
+}
