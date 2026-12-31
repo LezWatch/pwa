@@ -1988,6 +1988,11 @@ h2 {
     width: 0.75rem;
     height: 0.75rem;
 }
+/* A watch-listed show's card, in Your shows: a light accent fill. The section's heading says why. */
+.lw-app-tonight__row--mine {
+    border-color: var(--pink);
+    background: var(--pink-light);
+}
 /* A Not for me card steps back: no fill, a dashed edge, grey text, and its face and ring in grey.
    Colors change rather than opacity, so the text stays readable. */
 .lw-app-tonight__row--hidden {

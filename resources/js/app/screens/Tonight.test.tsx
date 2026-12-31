@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import availabilityFixture from '../../../../tests/Fixtures/app/availability.json';
 import catalogueFixture from '../../../../tests/Fixtures/app/catalogue.json';
-import { defaultSettings, noteFeature, setHidden, setLiked, setWatched, type Settings } from '../../store';
+import { defaultSettings, listWatchList, noteFeature, setHidden, setLiked, setOnWatchList, setWatched, type Settings } from '../../store';
 import { __resetForTests, closeDb } from '../../store/db';
 import { ReportContext } from '../errors';
 import { OPEN_FILTERS_STATE } from '../results/BottomNav';
@@ -43,6 +43,7 @@ vi.mock('../data', async (orig) => {
 vi.mock('../../store', async (orig) => ({
     ...(await orig<typeof import('../../store')>()),
     noteFeature: vi.fn(async () => {}),
+    listWatchList: vi.fn((await orig<typeof import('../../store')>()).listWatchList),
 }));
 
 const settings: Settings = { ...defaultSettings(), setupComplete: true, region: 'US', services: 'all' };
@@ -62,10 +63,10 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-function open() {
+function open(s: Settings = settings) {
     render(
         <ReportContext.Provider value={vi.fn()}>
-            <Tonight settings={settings} />
+            <Tonight settings={s} />
         </ReportContext.Provider>,
     );
 }
@@ -303,7 +304,7 @@ it('lists On air this week under its days, with Also on for a show on the servic
     ];
     catalogue().airing = airing;
     open();
-    const section = await screen.findByRole('region', { name: 'On air this week' });
+    const section = await screen.findByRole('region', { name: 'Other shows on your services' });
     const days = within(section).getAllByRole('heading', { level: 3 });
     expect(days).toHaveLength(2);
     expect(days[0].textContent).toMatch(/^Tonight · /);
@@ -327,10 +328,10 @@ it('lists On air this week under its days, with Also on for a show on the servic
     expect(history.state).toEqual({ from: 'tonight', title: 'Tonight', path: '/' });
 });
 
-it('says when nothing is airing, for an older catalogue with no airing at all', async () => {
+it('says when nothing else is airing, for an older catalogue with no airing at all', async () => {
     delete (catalogue() as Partial<Catalogue>).airing;
     open();
-    expect(await screen.findByText('Nothing airing this week that we track.')).toBeTruthy();
+    expect(await screen.findByText('Nothing else on your services this week.')).toBeTruthy();
 });
 
 /** Leaves Tonight with a plain click, then comes Back to its entry, remounted. */
@@ -354,12 +355,12 @@ it('Back from an On air row focuses that row', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     open();
     await loaded();
-    const section = await screen.findByRole('region', { name: 'On air this week' });
+    const section = await screen.findByRole('region', { name: 'Other shows on your services' });
     // The second row, so focus isn't just landing on the first.
     const row = within(section).getAllByRole('link')[1];
     const href = row.getAttribute('href');
     await leaveAndComeBack(row);
-    const again = within(await screen.findByRole('region', { name: 'On air this week' })).getAllByRole('link')[1];
+    const again = within(await screen.findByRole('region', { name: 'Other shows on your services' })).getAllByRole('link')[1];
     expect(again.getAttribute('href')).toBe(href);
     await vi.waitFor(() => expect(document.activeElement).toBe(again));
 });
@@ -374,7 +375,7 @@ it('Back from the second row of a show that airs twice focuses that row, not the
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     open();
     await loaded();
-    const rows = () => within(screen.getByRole('region', { name: 'On air this week' })).getAllByRole('link');
+    const rows = () => within(screen.getByRole('region', { name: 'Other shows on your services' })).getAllByRole('link');
     await vi.waitFor(() => expect(rows()).toHaveLength(2));
     await leaveAndComeBack(rows()[1]);
     await vi.waitFor(() => expect(document.activeElement).toBe(rows()[1]));
@@ -392,7 +393,7 @@ it('Back from an On air row focuses that row, even with the same show in the Sur
     await loaded();
     await userEvent.click(surpriseButton());
     expect(within(card()!).getByRole('link', { name: 'See the show' }).getAttribute('href')).toBe(`/show/${first}`);
-    const row = () => within(screen.getByRole('region', { name: 'On air this week' })).getByRole('link');
+    const row = () => within(screen.getByRole('region', { name: 'Other shows on your services' })).getByRole('link');
     await leaveAndComeBack(row());
     await vi.waitFor(() => expect(document.activeElement).toBe(row()));
 });
@@ -454,7 +455,7 @@ it("moves On air's Tonight on when the screen comes back into view on a later da
         { show_id: 90002, airs_at: `${localDay(tomorrow)}T05:00:00Z`, air_date: localDay(tomorrow), season: 1, episode: 2, episode_title: null, all_day: true },
     ];
     open();
-    const section = await screen.findByRole('region', { name: 'On air this week' });
+    const section = await screen.findByRole('region', { name: 'Other shows on your services' });
     const label = () => within(section).getAllByRole('heading', { level: 3 })[0].textContent;
     expect(label()).toMatch(/^Tonight · /);
     expect(within(section).getAllByRole('link')).toHaveLength(2);
@@ -472,4 +473,111 @@ it("moves On air's Tonight on when the screen comes back into view on a later da
     } finally {
         vi.useRealTimers();
     }
+});
+
+const allDayToday = (show_id: number, episode = 1): AiringEntry => {
+    const today = localDay(new Date());
+    return { show_id, airs_at: `${today}T05:00:00Z`, air_date: today, season: 1, episode, episode_title: null, all_day: true };
+};
+const mine = () => screen.getByRole('region', { name: 'Your shows on air this week' });
+const others = () => screen.getByRole('region', { name: 'Other shows on your services' });
+
+it('Your shows comes first, then the mood choices, then Other shows', async () => {
+    open();
+    await loaded();
+    const headings = screen.getAllByRole('heading').filter((h) => h.tagName === 'H1' || h.tagName === 'H2');
+    expect(headings.map((h) => h.textContent)).toEqual([
+        'Tonight',
+        'Your shows on air this week',
+        'What are you in the mood for?',
+        'Other shows on your services',
+    ]);
+});
+
+it('lists watch-listed shows in Your shows only, highlighted, and every airing', async () => {
+    await setOnWatchList(90003, true);
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    catalogue().airing = [
+        allDayToday(90003),
+        { ...allDayToday(90003, 2), air_date: localDay(tomorrow), airs_at: `${localDay(tomorrow)}T05:00:00Z` },
+        allDayToday(90002),
+    ];
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(mine()).getAllByRole('link')).toHaveLength(2));
+    for (const row of within(mine()).getAllByRole('link')) {
+        expect(row.getAttribute('href')).toBe('/show/90003');
+        expect(row.classList).toContain('lw-app-tonight__row--mine');
+    }
+    expect(within(others()).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/show/90002']);
+    expect(others().querySelector('.lw-app-tonight__row--mine')).toBeNull();
+});
+
+it('asks for watch list shows when the list is empty', async () => {
+    catalogue().airing = [allDayToday(90003)];
+    open();
+    await loaded();
+    expect(await within(mine()).findByText('Add shows to your watch list to see them here first.')).toBeTruthy();
+});
+
+it('says none of your shows air when the list has shows but none airing', async () => {
+    await setOnWatchList(90001, true);
+    catalogue().airing = [allDayToday(90003)];
+    open();
+    await loaded();
+    expect(await within(mine()).findByText('None of your shows air this week.')).toBeTruthy();
+    expect(within(mine()).queryByText('Add shows to your watch list to see them here first.')).toBeNull();
+});
+
+it('shows no Your shows line before the device has answered', async () => {
+    vi.mocked(listWatchList).mockImplementationOnce(() => new Promise(() => {}));
+    catalogue().airing = [allDayToday(90003)];
+    open();
+    // The catalogue has loaded: Other shows is listed, but the marks are still being read.
+    await vi.waitFor(() => expect(within(others()).getAllByRole('link')).toHaveLength(1));
+    expect(within(mine()).queryByText(/watch list|None of your shows/)).toBeNull();
+    expect(mine().querySelector('.lw-app-tonight__none')).toBeNull();
+});
+
+it('leaves Not for me shows out of both lists', async () => {
+    await setHidden(90003, true);
+    catalogue().airing = [allDayToday(90003), allDayToday(90002)];
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(others()).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/show/90002']));
+    expect(within(mine()).queryAllByRole('link')).toHaveLength(0);
+});
+
+it('keeps a station show off your services in Other shows, and drops one with neither', async () => {
+    // In Britain only Precinct Nine streams. Diamond Girls still has its station, as 9-1-1 has ABC.
+    const noStation = catalogue().shows.find((s) => s.id === 90004)!;
+    noStation.stations = [];
+    catalogue().airing = [allDayToday(90002), allDayToday(90004)];
+    open({ ...settings, region: 'GB' });
+    await screen.findByRole('button', { name: /One pick from/ });
+    await vi.waitFor(() => expect(within(others()).getAllByRole('link').map((a) => a.getAttribute('href'))).toEqual(['/show/90002']));
+});
+
+it('says when nothing else is on your services', async () => {
+    await setOnWatchList(90003, true);
+    catalogue().airing = [allDayToday(90003)];
+    open();
+    await loaded();
+    expect(await within(others()).findByText('Nothing else on your services this week.')).toBeTruthy();
+});
+
+it('back restores focus to a Your shows row', async () => {
+    await setOnWatchList(90003, true);
+    await setOnWatchList(90002, true);
+    // The same shows' second rows sit at the same index in Other shows, to catch a mix-up.
+    catalogue().airing = [allDayToday(90002), allDayToday(90003), allDayToday(90004), allDayToday(90005)];
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    open();
+    await loaded();
+    await vi.waitFor(() => expect(within(mine()).getAllByRole('link')).toHaveLength(2));
+    const row = within(mine()).getAllByRole('link')[1];
+    expect(row.getAttribute('data-opener')).toMatch(/^mine:\d{4}-\d{2}-\d{2}:1$/);
+    await leaveAndComeBack(row);
+    await vi.waitFor(() => expect(within(mine()).getAllByRole('link')).toHaveLength(2));
+    await vi.waitFor(() => expect(document.activeElement).toBe(within(mine()).getAllByRole('link')[1]));
 });

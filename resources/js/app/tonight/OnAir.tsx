@@ -71,25 +71,42 @@ function Side({ mark, score }: { mark: AiringMark | null; score: number | null }
     );
 }
 
-/** On air this week: every episode airing, by the phone's own days. Not filtered. */
+/**
+ * One section of the week's airings, by the phone's own days: Your shows or Other shows.
+ * `days` is already split (see splitWeek); this lists what it's given.
+ */
 export function OnAir({
     days,
     marks = null,
     onShow,
+    id,
+    heading,
+    empty,
+    prefix,
+    mine = false,
 }: {
     days: AiringDay[];
     /** This device's marks. None show while they're still being read. */
     marks?: Marks | null;
-    /** `opener` is the row's own key, `air:<day>:<index>`, for Back to focus that row again. */
+    /** `opener` is the row's own key, `<prefix>:<day>:<index>`, for Back to focus that row again. */
     onShow(e: MouseEvent<HTMLAnchorElement>, id: number, opener: string): void;
+    /** The heading's id, for the section's name. */
+    id: string;
+    heading: string;
+    /** The line shown with no days, or null for none (while the device is still being read). */
+    empty: string | null;
+    /** Keeps each section's openers apart, so Back focuses the row in the section it left. */
+    prefix: 'mine' | 'air';
+    /** Watch-listed rows: a light accent background. */
+    mine?: boolean;
 }) {
     return (
-        <section className="lw-app-tonight__onair" aria-labelledby="lw-app-tonight-onair">
-            <h2 id="lw-app-tonight-onair" className="lw-app-tonight__heading">
-                On air this week
+        <section className="lw-app-tonight__onair" aria-labelledby={id}>
+            <h2 id={id} className="lw-app-tonight__heading">
+                {heading}
             </h2>
             {days.length === 0 ? (
-                <p className="lw-app-tonight__none">Nothing airing this week that we track.</p>
+                empty === null ? null : <p className="lw-app-tonight__none">{empty}</p>
             ) : (
                 days.map((day) => (
                     <div key={day.key} className="lw-app-tonight__day">
@@ -97,13 +114,15 @@ export function OnAir({
                         <ul className="lw-app-tonight__rows">
                             {day.rows.map((row, i) => {
                                 const mark = airingMark(marks, row.show.id);
+                                const opener = `${prefix}:${day.key}:${i}`;
+                                const modifiers = `${mine ? ' lw-app-tonight__row--mine' : ''}${mark?.line === 'hidden' ? ' lw-app-tonight__row--hidden' : ''}`;
                                 return (
                                     <li key={`${row.show.id}-${i}`}>
                                         <a
-                                            className={`lw-app-tonight__row${mark?.line === 'hidden' ? ' lw-app-tonight__row--hidden' : ''}`}
+                                            className={`lw-app-tonight__row${modifiers}`}
                                             href={routePath({ name: 'show', id: row.show.id })}
-                                            data-opener={`air:${day.key}:${i}`}
-                                            onClick={(e) => onShow(e, row.show.id, `air:${day.key}:${i}`)}
+                                            data-opener={opener}
+                                            onClick={(e) => onShow(e, row.show.id, opener)}
                                         >
                                             <span className="lw-app-tonight__time">{row.time}</span>
                                             <div className="lw-app-tonight__ep">
