@@ -97,7 +97,7 @@ export function Stars() {
         <>
             <SetupLayout
                 {...layout}
-                intro="Stars mark standout shows. Leave this off to see everything, starred or not."
+                intro="Stars mark standout shows. Leave this off to see everything, starred or not. Change this any time in Filters."
                 footer={noTier ? 'Pick at least one star, or turn this off.' : undefined}
                 onContinue={finish}
                 continueLabel="Show My List"
