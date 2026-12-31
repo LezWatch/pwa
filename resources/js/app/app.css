@@ -2006,24 +2006,29 @@ h2 {
 /* A liked show with no rating: the card's link, then a strip under it with a light Rate it link, drawn
    as one card. The strip is the link's neighbour, never inside it, and lines up with the episode column. */
 .lw-app-tonight__item--rate .lw-app-tonight__row {
-    padding-bottom: 0.25rem;
+    padding-bottom: 0;
     border-bottom: none;
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
 }
 .lw-app-tonight__rate-row {
-    /* The row's padding, the time column and the gap, so Rate it sits under "✓ Liked". */
-    padding: 0 0.75rem 0.375rem 5.5rem;
+    /* The row's padding, the time column and the gap, less the link's own padding, so Rate it sits under
+       "✓ Liked". */
+    padding: 0 0.75rem 0 5.25rem;
     border: 1px solid var(--surface-border);
     border-top: none;
     border-bottom-left-radius: var(--radius-md);
     border-bottom-right-radius: var(--radius-md);
     background: var(--surface-subtle);
 }
+/* 44px each way, as the app's other tap targets, while the text stays small. */
 .lw-app-tonight__rate {
     display: inline-flex;
     align-items: center;
-    min-height: 1.75rem;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.25rem;
     color: var(--pink-deep);
     font: var(--text-small);
     font-weight: 600;
