@@ -1,14 +1,85 @@
 import type { MouseEvent } from 'react';
-import { CheckIcon } from '../results/icons';
+import { faceOf } from '../rating/faces';
+import { CheckIcon, XIcon } from '../results/icons';
+import type { Marks } from '../results/marks';
 import { routePath } from '../router';
-import type { AiringDay } from './airing';
+import { airingMark, scoreTone, type AiringDay, type AiringMark } from './airing';
+
+/** "✓ Liked", or a grey "× Not for me" pill, under the episode. A rating's face is on the right instead. */
+function MarkLine({ line }: { line: NonNullable<AiringMark['line']> }) {
+    if (line === 'liked') {
+        return (
+            <span className="lw-app-tonight__mark lw-app-tonight__mark--liked">
+                <CheckIcon />
+                Liked
+            </span>
+        );
+    }
+    return (
+        <span className="lw-app-tonight__mark lw-app-tonight__mark--hidden">
+            <XIcon />
+            Not for me
+        </span>
+    );
+}
+
+/**
+ * The right column: this device's face for the show, if rated, above the LWTV score in a ring, boxed as LWTV's.
+ * Both take their color from the red-to-green scale; the face's name and the number carry the meaning.
+ * No score, an empty ring with a dash.
+ */
+function Side({ mark, score }: { mark: AiringMark | null; score: number | null }) {
+    const value = mark?.rating ?? null;
+    const face = value === null ? null : faceOf(value);
+    return (
+        <span className="lw-app-tonight__side">
+            {face ? (
+                <span className={`lw-app-tonight__face lw-app-tone--${face.value}`} role="img" aria-label={`Your rating: ${face.word}`}>
+                    <face.Icon />
+                </span>
+            ) : null}
+            {/* Boxed and labelled LWTV, so it doesn't read as this device's own score. The label is for the
+                eye; a screen reader already hears "LWTV score". */}
+            <span className="lw-app-tonight__lwtv">
+                <span className="lw-app-tonight__lwtv-label" aria-hidden="true">
+                    LWTV
+                </span>
+                <span className={`lw-app-tonight__score${score === null ? '' : ` lw-app-tone--${scoreTone(score)}`}`}>
+                    <svg className="lw-app-tonight__ring" viewBox="0 0 36 36" aria-hidden="true" focusable="false">
+                        <circle className="lw-app-tonight__ring-track" cx="18" cy="18" r="16" />
+                        {score === null ? null : (
+                            <circle className="lw-app-tonight__ring-arc" cx="18" cy="18" r="16" pathLength={100} strokeDasharray={`${score} 100`} />
+                        )}
+                    </svg>
+                    {score === null ? (
+                        <>
+                            <span className="lw-app-visually-hidden">No LWTV score</span>
+                            <span className="lw-app-tonight__score-num" aria-hidden="true">
+                                –
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            <span className="lw-app-visually-hidden">LWTV score </span>
+                            <span className="lw-app-tonight__score-num">{score}</span>
+                            <span className="lw-app-visually-hidden"> out of 100</span>
+                        </>
+                    )}
+                </span>
+            </span>
+        </span>
+    );
+}
 
 /** On air this week: every episode airing, by the phone's own days. Not filtered. */
 export function OnAir({
     days,
+    marks = null,
     onShow,
 }: {
     days: AiringDay[];
+    /** This device's marks. None show while they're still being read. */
+    marks?: Marks | null;
     /** `opener` is the row's own key, `air:<day>:<index>`, for Back to focus that row again. */
     onShow(e: MouseEvent<HTMLAnchorElement>, id: number, opener: string): void;
 }) {
@@ -24,30 +95,35 @@ export function OnAir({
                     <div key={day.key} className="lw-app-tonight__day">
                         <h3 className="lw-app-tonight__day-label">{day.label}</h3>
                         <ul className="lw-app-tonight__rows">
-                            {day.rows.map((row, i) => (
-                                <li key={`${row.show.id}-${i}`}>
-                                    <a
-                                        className="lw-app-tonight__row"
-                                        href={routePath({ name: 'show', id: row.show.id })}
-                                        data-opener={`air:${day.key}:${i}`}
-                                        onClick={(e) => onShow(e, row.show.id, `air:${day.key}:${i}`)}
-                                    >
-                                        <span className="lw-app-tonight__time">{row.time}</span>
-                                        <span className="lw-app-tonight__ep">
-                                            <span className="lw-app-tonight__ep-show">{row.show.title}</span>
-                                            <span className="lw-app-tonight__ep-line">
-                                                {[row.episode, row.title, row.station].filter(Boolean).join(' · ')}
-                                            </span>
-                                            {row.service ? (
-                                                <span className="lw-app-tonight__also">
-                                                    <CheckIcon />
-                                                    {`Also on ${row.service}`}
+                            {day.rows.map((row, i) => {
+                                const mark = airingMark(marks, row.show.id);
+                                return (
+                                    <li key={`${row.show.id}-${i}`}>
+                                        <a
+                                            className={`lw-app-tonight__row${mark?.line === 'hidden' ? ' lw-app-tonight__row--hidden' : ''}`}
+                                            href={routePath({ name: 'show', id: row.show.id })}
+                                            data-opener={`air:${day.key}:${i}`}
+                                            onClick={(e) => onShow(e, row.show.id, `air:${day.key}:${i}`)}
+                                        >
+                                            <span className="lw-app-tonight__time">{row.time}</span>
+                                            <div className="lw-app-tonight__ep">
+                                                <span className="lw-app-tonight__ep-show">{row.show.title}</span>
+                                                <span className="lw-app-tonight__ep-line">
+                                                    {[row.episode, row.title, row.station].filter(Boolean).join(' · ')}
                                                 </span>
-                                            ) : null}
-                                        </span>
-                                    </a>
-                                </li>
-                            ))}
+                                                {row.service ? (
+                                                    <span className="lw-app-tonight__also">
+                                                        <CheckIcon />
+                                                        {`Also on ${row.service}`}
+                                                    </span>
+                                                ) : null}
+                                                {mark?.line ? <MarkLine line={mark.line} /> : null}
+                                            </div>
+                                            <Side mark={mark} score={row.score} />
+                                        </a>
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
                 ))

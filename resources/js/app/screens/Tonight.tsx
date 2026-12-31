@@ -298,7 +298,7 @@ export function Tonight({ settings }: { settings: Settings }) {
                 </a>
             </section>
 
-            {days ? <OnAir days={days} onShow={openShow} /> : null}
+            {days ? <OnAir days={days} marks={marks} onShow={openShow} /> : null}
 
             <BottomNav current="tonight" />
         </main>

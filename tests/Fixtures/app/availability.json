@@ -33,6 +33,12 @@
     },
     "bbc-iplayer": {
       "name": "BBC iPlayer"
+    },
+    "crave": {
+      "name": "Crave"
+    },
+    "cbc-gem": {
+      "name": "CBC Gem"
     }
   },
   "providers": {
@@ -90,6 +96,16 @@
       "name": "Amazon Video",
       "service": null,
       "logo": "/sample-10.jpg"
+    },
+    "230": {
+      "name": "Crave",
+      "service": "crave",
+      "logo": "/sample-230.jpg"
+    },
+    "314": {
+      "name": "CBC Gem",
+      "service": "cbc-gem",
+      "logo": "/sample-314.jpg"
     }
   },
   "regions": {
@@ -114,6 +130,16 @@
         "prime-video",
         "disney-plus"
       ]
+    },
+    "CA": {
+      "name": "Canada",
+      "services": [
+        "crave",
+        "netflix",
+        "cbc-gem",
+        "prime-video",
+        "disney-plus"
+      ]
     }
   },
   "shows": {
@@ -121,6 +147,11 @@
       "US": {
         "flatrate": [
           1899
+        ]
+      },
+      "CA": {
+        "flatrate": [
+          230
         ]
       }
     },
@@ -144,6 +175,11 @@
         "flatrate": [
           8
         ]
+      },
+      "CA": {
+        "flatrate": [
+          8
+        ]
       }
     },
     "90004": {
@@ -157,6 +193,11 @@
       "US": {
         "flatrate": [
           8
+        ]
+      },
+      "CA": {
+        "flatrate": [
+          314
         ]
       }
     },

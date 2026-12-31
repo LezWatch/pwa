@@ -1937,6 +1937,139 @@ h2 {
     height: 0.75rem;
     color: var(--green);
 }
+/* The device's own mark under the episode: "✓ Liked", or a muted "Not for me". */
+.lw-app-tonight__mark {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--ink);
+    font: var(--text-small);
+}
+.lw-app-tonight__mark--liked svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--green);
+}
+/* Not for me: a grey pill, shaped like "Also on". */
+.lw-app-tonight__mark--hidden {
+    align-self: flex-start;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: var(--radius-pill);
+    background: var(--surface-border);
+    color: var(--ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.lw-app-tonight__mark--hidden svg {
+    width: 0.75rem;
+    height: 0.75rem;
+}
+/* A Not for me card steps back: no fill, a dashed edge, grey text, and its face and ring in grey.
+   Colors change rather than opacity, so the text stays readable. */
+.lw-app-tonight__row--hidden {
+    border-style: dashed;
+    background: var(--surface);
+    color: var(--ink-muted);
+}
+.lw-app-tonight__row--hidden .lw-app-tonight__ep-show,
+.lw-app-tonight__row--hidden .lw-app-tonight__score-num {
+    color: var(--ink-muted);
+    font-weight: 400;
+}
+.lw-app-tonight__row--hidden .lw-app-tonight__face,
+.lw-app-tonight__row--hidden .lw-app-tonight__ring-arc {
+    color: var(--ink-muted);
+}
+.lw-app-tonight__row--hidden .lw-app-tonight__also {
+    background: var(--surface-border);
+}
+.lw-app-tonight__row--hidden .lw-app-tonight__also svg {
+    color: var(--ink-muted);
+}
+/* The red-to-green scale, Hate to Love, for the On air faces and score rings. The token red and
+   green at the ends; each step is 3:1 or better on a card. Color never carries the meaning alone. */
+.lw-app-tone--1 {
+    color: var(--red);
+}
+.lw-app-tone--2 {
+    color: #d35400;
+}
+.lw-app-tone--3 {
+    color: #b8860b;
+}
+.lw-app-tone--4 {
+    color: #6a9a1f;
+}
+.lw-app-tone--5 {
+    color: var(--green);
+}
+/* The right column: the rating's face, if rated, above the LWTV score in its ring. */
+.lw-app-tonight__side {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+}
+.lw-app-tonight__face svg {
+    display: block;
+    width: 1.75rem;
+    height: 1.75rem;
+}
+/* The LWTV box around the ring, so the site's score never reads as the device's own. */
+.lw-app-tonight__lwtv {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    padding: 0.25rem 0.375rem 0.375rem;
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+.lw-app-tonight__lwtv-label {
+    color: var(--ink-muted);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+}
+.lw-app-tonight__score {
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    height: 3.25rem;
+}
+/* The ring and the number share one grid cell, so the number sits in the middle. */
+.lw-app-tonight__ring,
+.lw-app-tonight__score-num {
+    grid-area: 1 / 1;
+}
+.lw-app-tonight__ring {
+    width: 100%;
+    height: 100%;
+    /* The arc starts at the top and runs clockwise. */
+    transform: rotate(-90deg);
+}
+.lw-app-tonight__ring circle {
+    stroke-width: 3;
+}
+.lw-app-tonight__ring .lw-app-tonight__ring-track {
+    fill: var(--surface);
+    stroke: var(--surface-border);
+}
+.lw-app-tonight__ring .lw-app-tonight__ring-arc {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+}
+/* Positioned, so it paints over the rotated ring rather than under it. */
+.lw-app-tonight__score-num {
+    position: relative;
+    color: var(--ink);
+    font: 400 1.25rem/1 var(--font-display);
+    font-variant-numeric: tabular-nums;
+}
 .lw-app-tonight__surprise--empty .lw-btn {
     min-height: 2.75rem;
 }
