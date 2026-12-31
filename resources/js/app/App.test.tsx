@@ -6,9 +6,17 @@ import { saveSettings, setHidden, setUsageCounts, StoreWipedError } from '../sto
 import { CatalogueError } from './data';
 import { __resetForTests, closeDb } from '../store/db';
 import { App } from './App';
+import { goToNewAddress } from './move';
 import { reload } from './reload';
 
 vi.mock('./reload', () => ({ reload: vi.fn() }));
+// jsdom is always on localhost; this flag stands in for being on pwa.lezwatchtv.com.
+const address = vi.hoisted(() => ({ old: false }));
+vi.mock('./move', async (orig) => ({
+    ...(await orig<typeof import('./move')>()),
+    onOldAddress: () => address.old,
+    goToNewAddress: vi.fn(),
+}));
 vi.mock('./data', async (orig) => {
     const catalogue = (await import('../../../tests/Fixtures/app/catalogue.json')).default;
     const availability = (await import('../../../tests/Fixtures/app/availability.json')).default;
@@ -70,6 +78,8 @@ beforeEach(() => {
     failure.renders.length = 0;
     history.replaceState(null, '', '/');
     vi.mocked(reload).mockClear();
+    vi.mocked(goToNewAddress).mockClear();
+    address.old = false;
 });
 afterEach(cleanup);
 
@@ -286,4 +296,29 @@ it('with usage counts off, opening the app and an error send nothing', async () 
     } finally {
         vi.unstubAllGlobals();
     }
+});
+
+it('on the old address with setup not done, goes to the new address and shows nothing', async () => {
+    address.old = true;
+    history.replaceState(null, '', '/setup/1');
+    render(<App />);
+    await vi.waitFor(() => expect(goToNewAddress).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('heading', { name: 'Where are you watching?' })).toBeNull();
+});
+
+it('on the old address once set up, shows the move notice above the screen and stays', async () => {
+    address.old = true;
+    await saveSettings({ setupComplete: true, region: 'US' });
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Tonight' })).toBeTruthy();
+    expect(screen.getByRole('complementary', { name: 'LezWatch.TV has moved' })).toBeTruthy();
+    expect(goToNewAddress).not.toHaveBeenCalled();
+});
+
+it('shows no move notice on the new address', async () => {
+    await saveSettings({ setupComplete: true, region: 'US' });
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: 'Tonight' });
+    expect(screen.queryByRole('complementary', { name: 'LezWatch.TV has moved' })).toBeNull();
+    expect(goToNewAddress).not.toHaveBeenCalled();
 });

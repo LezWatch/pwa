@@ -3,6 +3,8 @@ import { flushUsage, getSettings, noteError, onWiped, StoreWipedError, type Sett
 import { Alert, Button } from './design';
 import { errorKind } from './errorKind';
 import { ReportContext } from './errors';
+import { goToNewAddress, onOldAddress } from './move';
+import { MoveNotice } from './MoveNotice';
 import { reload } from './reload';
 import { navigate, parseRoute, resolveRoute, routePath, useRoute, type Route } from './router';
 import { Help } from './screens/Help';
@@ -89,6 +91,12 @@ export function App() {
         if (target) navigate(target, { replace: true });
     }, [fresh, resolvedPath]);
 
+    // On the old address with setup not done there's nothing to move: go straight to the new one.
+    const leaving = read !== null && fresh && onOldAddress() && !read.settings.setupComplete;
+    useEffect(() => {
+        if (leaving) goToNewAddress();
+    }, [leaving]);
+
     if (error) {
         return (
             <main>
@@ -107,10 +115,11 @@ export function App() {
         );
     }
     // A pending redirect renders nothing too: the screen waits for the read of the route it lands on.
-    if (!read || !resolved || !fresh || resolvedPath !== path) return null;
+    if (!read || !resolved || !fresh || resolvedPath !== path || leaving) return null;
 
     return (
         <ReportContext.Provider value={report}>
+            {onOldAddress() ? <MoveNotice /> : null}
             {resolved.name === 'tonight' ? (
                 <Tonight key={attempt} settings={read.settings} />
             ) : resolved.name === 'tonight-new' ? (
